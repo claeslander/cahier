@@ -1,3 +1,16 @@
 dist/
 __pycache__/
 *.pyc
+
+# Personal notes data. The app keeps it in ~/.local/share/debian-notes,
+# but never commit it if a NOTES_DATA_DIR ever points inside the repo.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+icloud-cache.json
+icloud-import-log.json
+attachments/
+mediakeys/
+icloud-web/
