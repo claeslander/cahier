@@ -401,7 +401,7 @@ body.list-focused:not(.window-inactive) .note-list.multi .note-row.selected::aft
 }
 .link-btn { color: var(--accent-text); font-weight: 600; font-size: 12px; }
 .link-btn:hover { text-decoration: underline; }
-body.privacy-blur #editor, body.privacy-blur #table-tools { filter: blur(9px); }
+body.privacy-blur #editor, body.privacy-blur #table-tools, body.privacy-blur #img-frame { filter: blur(9px); }
 
 .editor {
   outline: none;
@@ -487,6 +487,18 @@ body.privacy-blur #editor, body.privacy-blur #table-tools { filter: blur(9px); }
 .table-tools button { width: 28px; height: 26px; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: var(--icon); }
 .table-tools button:hover { background: var(--hover); color: var(--text); }
 .table-tools .icon { width: 17px; height: 17px; }
+.img-frame { position: absolute; z-index: 4; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
+.img-handle {
+  position: absolute; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%;
+  background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); pointer-events: auto;
+}
+.img-handle.nw { left: -7px; top: -7px; cursor: nwse-resize; }
+.img-handle.ne { right: -7px; top: -7px; cursor: nesw-resize; }
+.img-handle.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.img-handle.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+body.img-resizing, body.img-resizing * { user-select: none !important; }
+body.resize-nw *, body.resize-se * { cursor: nwse-resize !important; }
+body.resize-ne *, body.resize-sw * { cursor: nesw-resize !important; }
 .tt-sep { width: 1px; height: 16px; background: var(--separator); margin: 0 3px; }
 
 .import-scratch { position: fixed; left: -10000px; top: 0; width: 600px; }
@@ -884,7 +896,7 @@ body.no-transparency .toast { background: #28282a; }
   }
   @page { margin: 0; }  /* margins come from the page setup (A4, 20 mm) */
   html, body { height: auto; overflow: visible; background: #fff !important; }
-  #sidebar, #list-pane, .divider, .toolbar, #table-tools, #trash-banner, #icloud-banner, #icloud-pane, #icloud-freeze, #overlay-root,
+  #sidebar, #list-pane, .divider, .toolbar, #table-tools, #img-frame, #trash-banner, #icloud-banner, #icloud-pane, #icloud-freeze, #overlay-root,
   .locked-view, .empty-view, #multi-view { display: none !important; }
   #app { display: block; height: auto; background: #fff !important; }
   #editor-pane { display: block !important; background: #fff; }

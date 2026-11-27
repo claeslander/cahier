@@ -171,6 +171,7 @@
       this.apply(this.stack[this.index]);
     }
     apply(snap) {
+      hideImageFrame();
       root.innerHTML = snap.html;
       hydrateAudio(root);
       restoreSelection(snap.sel);
@@ -210,6 +211,7 @@
     history = new History();
     document.execCommand('defaultParagraphSeparator', false, 'div');
     hideTableTools();
+    hideImageFrame();
     E.refreshHighlights(true);
     if (opts.focus) {
       root.focus({ preventScroll: true });
@@ -233,6 +235,7 @@
     root = ed;
     history = null;
     hideTableTools();
+    hideImageFrame();
   };
 
   E.focus = function (where = 'end') {
@@ -700,6 +703,97 @@
     tools.hidden = false;
     tools.style.left = Math.max(8, tr.left - sr.left) + 'px';
     tools.style.top = (tr.top - sr.top + scroller.scrollTop - tools.offsetHeight - 6) + 'px';
+  }
+
+  // -------------------------------------------------------- image resizing
+
+  // Clicking a photo shows a frame with corner handles; dragging one sets the photo's width.
+  let imgSel = null;
+  const MIN_IMG_WIDTH = 40;
+
+  function hideImageFrame() {
+    imgSel = null;
+    const frame = document.getElementById('img-frame');
+    if (frame) frame.hidden = true;
+  }
+
+  function updateImageFrame() {
+    const frame = document.getElementById('img-frame');
+    if (!imgSel || !root || !root.contains(imgSel) || readOnly) { hideImageFrame(); return; }
+    if (!frame.firstChild) {
+      frame.innerHTML = ['nw', 'ne', 'sw', 'se'].map((c) => `<span class="img-handle ${c}" data-corner="${c}"></span>`).join('');
+      frame.addEventListener('mousedown', startImageResize);
+    }
+    const scroller = document.getElementById('editor-scroll');
+    const ir = imgSel.getBoundingClientRect();
+    const sr = scroller.getBoundingClientRect();
+    frame.hidden = false;
+    frame.style.left = (ir.left - sr.left) + 'px';
+    frame.style.top = (ir.top - sr.top + scroller.scrollTop) + 'px';
+    frame.style.width = ir.width + 'px';
+    frame.style.height = ir.height + 'px';
+  }
+
+  function selectImage(img) {
+    imgSel = img;
+    updateImageFrame();
+  }
+
+  function startImageResize(e) {
+    const handle = e.target.closest('[data-corner]');
+    if (!handle || !imgSel || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    history.commit();
+    const img = imgSel;
+    const startWidth = img.getBoundingClientRect().width;
+    const startX = e.clientX;
+    const dir = handle.dataset.corner.endsWith('w') ? -1 : 1;
+    const container = img.parentElement || root;
+    const cs = getComputedStyle(container);
+    const maxWidth = Math.max(MIN_IMG_WIDTH, container.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+    const before = img.getAttribute('width');
+    let width = startWidth;
+    const cursorClass = 'resize-' + handle.dataset.corner;
+    document.body.classList.add('img-resizing', cursorClass);
+    const move = (ev) => {
+      width = Math.round(Math.min(maxWidth, Math.max(MIN_IMG_WIDTH, startWidth + dir * (ev.clientX - startX))));
+      img.setAttribute('width', width);
+      updateImageFrame();
+    };
+    const up = () => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      document.body.classList.remove('img-resizing', cursorClass);
+      // Full width on a photo at least that wide is its default size: keep no width then.
+      if (width >= maxWidth && img.naturalWidth >= maxWidth) img.removeAttribute('width');
+      updateImageFrame();
+      if (img.getAttribute('width') !== before) E.changed();
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  }
+
+  // Backspace or Delete with a photo selected removes it (and its line, if that held only the photo).
+  function deleteSelectedImage() {
+    const img = imgSel;
+    history.commit();
+    hideImageFrame();
+    const line = img.parentElement;
+    if (line && line !== root && line.tagName === 'DIV' && !line.textContent.trim() && line.querySelectorAll('img, table, .nt-file').length === 1) {
+      const next = line.nextElementSibling || line.previousElementSibling;
+      line.remove();
+      if (!root.firstChild) root.innerHTML = '<div><br></div>';
+      placeCaret(next && root.contains(next) ? next : root.firstChild, 0);
+    } else {
+      const r = document.createRange();
+      r.setStartBefore(img);
+      r.collapse(true);
+      img.remove();
+      sel().removeAllRanges();
+      sel().addRange(r);
+    }
+    E.changed();
   }
 
   // ----------------------------------------------------------- attachments
@@ -1175,6 +1269,10 @@
     if (mod && !e.altKey && key === 'z') { e.preventDefault(); if (e.shiftKey) E.redo(); else E.undo(); return; }
     if (mod && !e.altKey && key === 'y') { e.preventDefault(); E.redo(); return; }
     if (readOnly) return;
+    if (imgSel) {
+      if ((e.key === 'Backspace' || e.key === 'Delete') && !mod) { e.preventDefault(); deleteSelectedImage(); return; }
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) hideImageFrame();
+    }
     if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       moveToParagraph(e.key === 'ArrowDown' ? 1 : -1);
@@ -1245,6 +1343,7 @@
       root.innerHTML = '<div><br></div>';
       placeCaret(root.firstChild, 0);
     }
+    if (imgSel) updateImageFrame();
     E.changed();
   }
 
@@ -1380,6 +1479,9 @@
 
   function onMouseDown(e) {
     if (!root || readOnly) return;
+    const img = e.target.closest && e.target.closest('img.nt-img');
+    if (img && root.contains(img) && e.button === 0) selectImage(img);
+    else if (!(e.target.closest && e.target.closest('#img-frame'))) hideImageFrame();
     const li = e.target.closest && e.target.closest('ul.checklist > li');
     if (li && root.contains(li)) {
       const r = li.getBoundingClientRect();
@@ -1520,7 +1622,11 @@
     scroller.addEventListener('scroll', () => {
       const tools = document.getElementById('table-tools');
       if (!tools.hidden) updateTableTools();
+      if (imgSel) updateImageFrame();
     });
+    window.addEventListener('resize', () => { if (imgSel) updateImageFrame(); });
+    // Photos load after the note is shown: keep the frame on its photo.
+    scroller.addEventListener('load', () => { if (imgSel) updateImageFrame(); }, true);
     document.addEventListener('selectionchange', () => {
       const r = rangeInEditor();
       if (r) savedRange = r.cloneRange();

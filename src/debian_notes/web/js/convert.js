@@ -157,6 +157,9 @@
           if (!/^(https?:|file:|notes-locked:|data:image\/)/i.test(src)) continue;
           el.setAttribute('src', src);
           el.className = node.classList.contains('nt-sketch') ? 'nt-img nt-sketch' : 'nt-img';
+          // A photo resized in Notes keeps its width when copied within the app.
+          const w = node.getAttribute('width') || '';
+          if (node.classList.contains('nt-img') && /^\d{1,5}$/.test(w)) el.setAttribute('width', w);
           dst.appendChild(el);
           continue;
         }
