@@ -796,6 +796,14 @@
     E.changed();
   }
 
+  // Right-clicking a photo selects it, like a left click.
+  function onContextMenu(e) {
+    if (!root || readOnly) return;
+    const img = e.target.closest && e.target.closest('img.nt-img');
+    if (img && root.contains(img)) selectImage(img);
+    else hideImageFrame();
+  }
+
   // ----------------------------------------------------------- attachments
 
   function fileCard(name, size, uri) {
@@ -1271,6 +1279,7 @@
     if (readOnly) return;
     if (imgSel) {
       if ((e.key === 'Backspace' || e.key === 'Delete') && !mod) { e.preventDefault(); deleteSelectedImage(); return; }
+      if (mod && !e.altKey && !e.shiftKey && key === 'c') { e.preventDefault(); N.send('copyImage', imgSel.getAttribute('src')); return; }
       if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) hideImageFrame();
     }
     if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -1617,6 +1626,7 @@
     scroller.addEventListener('mousedown', onMouseDown);
     scroller.addEventListener('click', onClick);
     scroller.addEventListener('dblclick', onDblClick);
+    scroller.addEventListener('contextmenu', onContextMenu);
     scroller.addEventListener('dragover', onDragOver);
     scroller.addEventListener('drop', onDrop);
     scroller.addEventListener('scroll', () => {

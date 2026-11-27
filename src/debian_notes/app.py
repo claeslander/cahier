@@ -16,8 +16,9 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("WebKit2", "4.1")
-from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, WebKit2  # noqa: E402
 
 from . import __version__, crypto  # noqa: E402
 from .store import Store  # noqa: E402
@@ -525,6 +526,17 @@ class Api:
             except (OSError, ValueError) as exc:
                 self.log("attach failed", path, exc)
         return out
+
+    def copyImage(self, uri):
+        """Put a photo on the clipboard as an image, so other apps can paste it."""
+        if uri.startswith(LOCKED_PREFIX):
+            data = self.read_locked(uri)
+        else:
+            data = Gio.File.new_for_uri(uri).load_contents(None)[1]
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(data)
+        loader.close()
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_image(loader.get_pixbuf())
 
     def openExternal(self, uri):
         if uri.startswith(LOCKED_PREFIX):
@@ -1165,8 +1177,9 @@ class NotesWindow(Gtk.ApplicationWindow):
         mime = mimetypes.guess_type(self.api._plain_name(request.get_path()))[0] or "application/octet-stream"
         request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data)), len(data), mime)
 
-    def _on_context_menu(self, _view, menu, _event, _hit):
+    def _on_context_menu(self, _view, menu, _event, hit):
         unwanted = {
+            WebKit2.ContextMenuAction.COPY_IMAGE_TO_CLIPBOARD, WebKit2.ContextMenuAction.COPY_IMAGE_URL_TO_CLIPBOARD,
             WebKit2.ContextMenuAction.RELOAD, WebKit2.ContextMenuAction.GO_BACK,
             WebKit2.ContextMenuAction.GO_FORWARD, WebKit2.ContextMenuAction.STOP,
             WebKit2.ContextMenuAction.OPEN_LINK, WebKit2.ContextMenuAction.OPEN_LINK_IN_NEW_WINDOW,
@@ -1190,7 +1203,29 @@ class NotesWindow(Gtk.ApplicationWindow):
         items = menu.get_items()
         if items and items[-1].is_separator():
             menu.remove(items[-1])
+        # Right-clicking a photo: Copy copies the photo itself (WebKit's would copy the text selection).
+        # Cut is left out: the photo would be gone before it is pasted. Copy, then Delete, does that.
+        uri = hit.get_image_uri() if hit.context_is_image() else None
+        if uri:
+            self._photo_copy_item(menu, uri)
         return menu.get_n_items() == 0
+
+    def _photo_copy_item(self, menu, uri):
+        action = Gio.SimpleAction.new("copy-image", None)
+        action.connect("activate", lambda *_a: self.api.copyImage(uri))
+        copy = WebKit2.ContextMenuItem.new_from_gaction(action, "_Copy", None)
+        stock = (WebKit2.ContextMenuAction.CUT, WebKit2.ContextMenuAction.COPY)
+        items = menu.get_items()
+        at = next((i for i, it in enumerate(items) if it.get_stock_action() in stock), None)
+        for it in items:
+            if it.get_stock_action() in stock:
+                menu.remove(it)
+        if at is None:
+            at = 0
+            rest = menu.get_items()
+            if rest and not rest[0].is_separator():
+                menu.prepend(WebKit2.ContextMenuItem.new_separator())
+        menu.insert(copy, at)
 
     def _on_load_changed(self, _view, event):
         if event != WebKit2.LoadEvent.FINISHED:
