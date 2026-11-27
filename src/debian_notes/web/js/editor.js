@@ -1255,16 +1255,172 @@
   E.closeSlash = closeSlash;
 
   // Ctrl+Up / Ctrl+Down: the caret goes to the start of the previous / next paragraph (list item, cell, ...).
+  // Arrow keys in a table move between cells: Up/Down to the cell above/below in the same column,
+  // Left/Right past the start or end of a cell's text to the previous/next cell. Beyond the
+  // table's edge the caret leaves the table. Within a cell of several lines they move as usual.
+  function tableArrow(e) {
+    const r = rangeInEditor();
+    if (!r || !r.collapsed) return false;
+    const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown';
+    const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+    const td = closestIn(r.startContainer, 'td');
+    if (!td) return vertical && enterTable(r, back, e);
+    const s = sel();
+    const before = r.cloneRange();
+    const caretX = caretRect(before, td).left;
+    s.modify('move', back ? 'backward' : 'forward', vertical ? 'line' : 'character');
+    const after = rangeInEditor();
+    const moved = after && (after.startContainer !== before.startContainer || after.startOffset !== before.startOffset);
+    e.preventDefault();
+    if (moved && td.contains(after.startContainer)) return true;
+    s.removeAllRanges();
+    s.addRange(before);
+    const table = td.closest('table');
+    let target = null;
+    if (vertical) {
+      const rows = Array.from(table.rows);
+      const row = rows[rows.indexOf(td.parentElement) + (back ? -1 : 1)];
+      if (row) target = row.cells[Math.min(td.cellIndex, row.cells.length - 1)];
+    } else {
+      const cells = N.$$('td', table).filter((c) => c.closest('table') === table);
+      target = cells[cells.indexOf(td) + (back ? -1 : 1)];
+    }
+    if (!target) { leaveTable(table, back, vertical ? caretX : null); return true; }
+    if (!vertical) { target.scrollIntoView({ block: 'nearest' }); back ? placeCaretAtEnd(target) : placeCaretAtStart(target); return true; }
+    caretToCell(target, caretX, back);
+    return true;
+  }
+
+  // Up from the line under a table, or Down from the line above it: into the cell in the caret's column.
+  function enterTable(r, back, e) {
+    const block = blockOf(r.startContainer);
+    const top = block && block.parentElement === root ? block : null;
+    const table = top && (back ? top.previousElementSibling : top.nextElementSibling);
+    if (!table || table.tagName !== 'TABLE' || !table.rows.length) return false;
+    const s = sel();
+    const before = r.cloneRange();
+    const caretX = caretRect(before, top).left;
+    s.modify('move', back ? 'backward' : 'forward', 'line');
+    const after = rangeInEditor();
+    const stayed = after && top.contains(after.startContainer) &&
+      (after.startContainer !== before.startContainer || after.startOffset !== before.startOffset);
+    e.preventDefault();
+    if (stayed) return true;  // a wrapped line: still moving within it
+    const row = table.rows[back ? table.rows.length - 1 : 0];
+    const cells = Array.from(row.cells);
+    const target = cells.find((c) => caretX < c.getBoundingClientRect().right) || cells[cells.length - 1];
+    caretToCell(target, caretX, back);
+    return true;
+  }
+
+  // Up lands on the cell's (or line's) last line, Down on its first, as close as possible to where the caret was.
+  function caretToCell(target, caretX, back) {
+    const s = sel();
+    target.scrollIntoView({ block: 'nearest' });
+    const tr = target.getBoundingClientRect();
+    // The first or last line of its text: a cell can be taller than its text when its row is.
+    const content = document.createRange();
+    content.selectNodeContents(target);
+    const lines = Array.from(content.getClientRects()).filter((rc) => rc.height > 0);
+    const line = lines.reduce((best, rc) => (!best || (back ? rc.top > best.top : rc.top < best.top) ? rc : best), null);
+    const y = line ? line.top + Math.min(8, line.height / 2) : (tr.top + tr.bottom) / 2;
+    const x = Math.min(tr.right - 2, Math.max(tr.left + 2, caretX));
+    const hit = document.caretRangeFromPoint(x, y);
+    if (hit && target.contains(hit.startContainer)) {
+      s.removeAllRanges();
+      s.addRange(hit);
+    } else if (back) placeCaretAtEnd(target);
+    else placeCaretAtStart(target);
+  }
+
+  function caretRect(range, fallback) {
+    const rects = range.getClientRects();
+    if (rects.length) return rects[0];
+    const rect = range.getBoundingClientRect();
+    if (rect.height) return rect;
+    const node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    return (node || fallback).getBoundingClientRect();
+  }
+
+  function placeCaretAtStart(el) {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(true);
+    sel().removeAllRanges();
+    sel().addRange(r);
+  }
+
+  // Past the table's first or last cell: the line before or after it. A table that ends the note
+  // gets an empty line after it, so there is always somewhere to type below.
+  function leaveTable(table, back, caretX) {
+    let next = back ? table.previousElementSibling : table.nextElementSibling;
+    if (!next && !back) {
+      history.commit();
+      next = document.createElement('div');
+      next.innerHTML = '<br>';
+      table.after(next);
+      E.changed();
+    }
+    if (!next) return;
+    if (caretX !== null) caretToCell(next, caretX, back);
+    else if (back) placeCaretAtEnd(next);
+    else placeCaretAtStart(next);
+    next.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Paragraphs: blocks that hold no other blocks.
+  const leafBlocks = (scope) => [...scope.querySelectorAll('*')].filter((el) =>
+    BLOCK_RE.test(el.tagName) && !el.querySelector('h1, h2, h3, div, p, pre, li, blockquote, td'));
+
+  // Ctrl+Up/Down in a table follow the column: the next paragraph in the cell, then the cell
+  // below (or above), then the line after (or before) the table.
+  function moveToParagraphInTable(td, step) {
+    const r = rangeInEditor();
+    const inCell = (cell) => { const ps = leafBlocks(cell); return ps.length ? ps : [cell]; };
+    const paras = inCell(td);
+    const i = paras.findIndex((p) => p === td || p.contains(r.startContainer));
+    let target = paras[i + step];
+    const table = td.closest('table');
+    if (!target) {
+      const rows = Array.from(table.rows);
+      const row = rows[rows.indexOf(td.parentElement) + step];
+      if (row) {
+        const ps = inCell(row.cells[Math.min(td.cellIndex, row.cells.length - 1)]);
+        target = ps[step > 0 ? 0 : ps.length - 1];
+      }
+    }
+    if (!target) {
+      const outside = leafBlocks(root).filter((p) => !table.contains(p));
+      target = step > 0
+        ? outside.find((p) => table.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING)
+        : outside.reverse().find((p) => table.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_PRECEDING);
+      if (!target) {
+        if (step > 0) leaveTable(table, false, null);
+        return;
+      }
+    }
+    placeCaretAtStart(target);
+    target.scrollIntoView({ block: 'nearest' });
+  }
+
   function moveToParagraph(step) {
     const r = rangeInEditor();
     if (!r) return;
-    const paragraphs = [...root.querySelectorAll('*')].filter((el) =>
-      BLOCK_RE.test(el.tagName) && !el.querySelector('h1, h2, h3, div, p, pre, li, blockquote, td'));
+    const td = closestIn(r.startContainer, 'td');
+    if (td) { moveToParagraphInTable(td, step); return; }
+    const paragraphs = leafBlocks(root);
     if (!paragraphs.length) return;
     const here = blockOf(r.startContainer);
     let i = paragraphs.findIndex((p) => p === here || p.contains(r.startContainer));
     if (i < 0) i = step > 0 ? -1 : paragraphs.length;
-    const target = paragraphs[Math.min(paragraphs.length - 1, Math.max(0, i + step))];
+    let target = paragraphs[Math.min(paragraphs.length - 1, Math.max(0, i + step))];
+    // Into a table: its first column, in the row nearest to where the caret comes from.
+    const table = target.closest('td') && target.closest('table');
+    if (table) {
+      const row = table.rows[step > 0 ? 0 : table.rows.length - 1];
+      const ps = leafBlocks(row.cells[0]);
+      target = ps.length ? ps[step > 0 ? 0 : ps.length - 1] : row.cells[0];
+    }
     placeCaret(target, 0);
     target.scrollIntoView({ block: 'nearest' });
   }
@@ -1282,6 +1438,7 @@
       if (mod && !e.altKey && !e.shiftKey && key === 'c') { e.preventDefault(); N.send('copyImage', imgSel.getAttribute('src')); return; }
       if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) hideImageFrame();
     }
+    if (!mod && !e.shiftKey && !e.altKey && /^Arrow(Up|Down|Left|Right)$/.test(e.key) && tableArrow(e)) return;
     if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       moveToParagraph(e.key === 'ArrowDown' ? 1 : -1);
