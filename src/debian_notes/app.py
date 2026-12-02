@@ -323,32 +323,42 @@ class Api:
             self._discard_plain(originals)
 
     def changeLockPassword(self, old, new, hint=""):
+        if not new:
+            raise ValueError("Password can't be empty")
         if not self.unlock(old):
             return False
         old_keys = self.keys
         salt = crypto.new_salt()
         new_keys = crypto.derive(new, salt)
-        for row in self.store.locked_notes():
-            plain = crypto.decrypt(old_keys, row["locked_payload"])
-            self.store.update_locked_payload(row["id"], crypto.encrypt(new_keys, plain))
-        # Attachments are rewritten next to the old files first and only swapped in once the notes
-        # are saved with the new password.
         swaps = []
-        for name in os.listdir(self.store.attachments_dir):
-            path = os.path.join(self.store.attachments_dir, name)
-            if not name.endswith(".locked"):
-                continue
-            try:
-                with open(path, "rb") as fh:
-                    data = crypto.decrypt_bytes(old_keys, fh.read())
-            except (OSError, ValueError):
-                continue
-            with open(path + ".new", "wb") as fh:
-                fh.write(crypto.encrypt_bytes(new_keys, data))
-            swaps.append(path)
-        self.store.set_setting("lock.salt", salt)
-        self.store.set_setting("lock.verifier", crypto.verifier(new_keys))
-        self.store.set_setting("lock.hint", hint)
+        try:
+            for row in self.store.locked_notes():
+                plain = crypto.decrypt(old_keys, row["locked_payload"])
+                self.store.update_locked_payload(row["id"], crypto.encrypt(new_keys, plain))
+            # Attachments are rewritten next to the old files first and only swapped in once the notes
+            # are saved with the new password.
+            for name in os.listdir(self.store.attachments_dir):
+                path = os.path.join(self.store.attachments_dir, name)
+                if not name.endswith(".locked"):
+                    continue
+                try:
+                    with open(path, "rb") as fh:
+                        data = crypto.decrypt_bytes(old_keys, fh.read())
+                except (OSError, ValueError):
+                    continue
+                with open(path + ".new", "wb") as fh:
+                    fh.write(crypto.encrypt_bytes(new_keys, data))
+                swaps.append(path)
+        except Exception:
+            # Without this, the next commit (any setting) would save notes encrypted with a password
+            # that was never stored, and they could not be opened again.
+            self.store.db.rollback()
+            for path in swaps:
+                wipe_file(path + ".new")
+            raise
+        for key, value in (("lock.salt", salt), ("lock.verifier", crypto.verifier(new_keys)), ("lock.hint", hint)):
+            self.store.db.execute("INSERT INTO settings (key, value) VALUES (?, ?)"
+                                  " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, json.dumps(value)))
         self.store.commit()
         for path in swaps:
             os.replace(path + ".new", path)
@@ -373,9 +383,7 @@ class Api:
             raise PermissionError("locked")
         row = self.store.note_row(note_id)
         body = self._unseal_attachments(crypto.decrypt(self.keys, row["locked_payload"]))
-        self.store.set_locked(note_id, None)
-        self.store.set_body(note_id, body)
-        return {"body": body, "meta": self.store.note_meta(note_id)}
+        return {"body": body, "meta": self.store.remove_lock(note_id, body)}
 
     # ------------------------------------------- attachments of locked notes
 

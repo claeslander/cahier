@@ -107,6 +107,20 @@ class LockingTest(unittest.TestCase):
         self.assertEqual(self.api.read_locked(locked_uri), SECRET)
         self.assertFalse(any(f.endswith(".new") for f in self.files()))
 
+    def test_failed_password_change_keeps_notes_readable(self):
+        good = self.note("<div>first</div>")
+        self.api.lockNote(good, {"title": "Bank", "body": "<div>first</div>"})
+        bad = self.note("<div>second</div>")
+        self.api.lockNote(bad, {"title": "Other", "body": "<div>second</div>"})
+        self.store.update_locked_payload(bad, "damaged")
+        self.store.commit()
+        with self.assertRaises(Exception):
+            self.api.changeLockPassword("pw", "new")
+        self.store.set_setting("unrelated", 1)  # a later commit must not save half a password change
+        self.api.closeLockedNotes()
+        self.assertTrue(self.api.unlock("pw"))
+        self.assertEqual(self.api.getNote(good)["body"], "<div>first</div>")
+
     def test_unlock_encrypts_attachments_of_older_locked_notes(self):
         uri = self.attachment()
         body = f'<img src="{uri}">'

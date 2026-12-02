@@ -276,9 +276,12 @@ class Store:
             self.flush_journal()
         return self.note_meta(note_id)
 
-    def set_body(self, note_id, body):
-        self.db.execute("UPDATE notes SET body = ? WHERE id = ?", (body, note_id))
+    def remove_lock(self, note_id, body):
+        """Unlock a note and put its plaintext body back in one step: a crash in between would
+        otherwise leave a note with neither its encrypted nor its plain content."""
+        self.db.execute("UPDATE notes SET locked = 0, locked_payload = NULL, body = ? WHERE id = ?", (body, note_id))
         self.db.commit()
+        return self.note_meta(note_id)
 
     def references(self, needle):
         """Notes and versions (plaintext ones) whose content mentions needle, such as an attachment file name."""
