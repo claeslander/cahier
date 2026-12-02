@@ -297,9 +297,9 @@
       updateToolbar();
       return;
     }
-    let content = '';
+    let content = N.editor.pendingBody(id);
     try {
-      content = (await N.call('getNote', id)).body;
+      if (content == null) content = (await N.call('getNote', id)).body;
     } catch (err) {
       if (err.message === 'locked') {
         S.lock.unlocked = false;
@@ -923,7 +923,7 @@
     if (n.icloud) { readOnlyToast(); return; }
     if (!(await ensureUnlocked())) return;
     if (N.editor.noteId() !== id) await A.selectNote(id);
-    await N.editor.flush();
+    if (!(await N.editor.flush())) return;  // not over edits that are still waiting to be saved
     const meta = await N.call('lockNote', id, N.editor.serialize());
     S.notes.set(id, meta);
     await openNote(id);  // its photos and files now point at their encrypted copies
@@ -936,7 +936,7 @@
     const n = S.notes.get(id);
     if (!n || !n.locked) return;
     if (!(await ensureUnlocked())) return;
-    await N.editor.flush();
+    if (!(await N.editor.flush())) return;
     const res = await N.call('removeLock', id);
     S.notes.set(id, res.meta);
     if (N.editor.noteId() !== id) await A.selectNote(id, { force: true });
@@ -1444,6 +1444,7 @@
     modeLocal: () => A.setMode('local'),
     newFolder: () => A.newFolder(),
     newNote: () => A.newNote(),
+    retrySaves: () => N.editor.retrySaves(),
     deleteNote: () => (S.selection.size > 1 ? A.deleteSelected() : A.deleteNote()),
     deleteSelected: () => A.deleteSelected(),
     localCopy: () => A.localCopy(),
@@ -1532,6 +1533,12 @@
 
   N.beforeQuit = async function () {
     try { await leaveCurrent(); } catch (_) { /* quitting anyway */ }
+    if (N.editor.hasUnsaved() && !(await N.editor.retrySaves())) {
+      N.send('holdQuit');  // Python would otherwise close the window after a few seconds
+      const quit = await N.ui.confirm('Some changes couldn’t be saved',
+        'If you quit now, the latest edits are lost. Keep Notes open to let it try again.', 'Quit Anyway', true);
+      if (!quit) return;
+    }
     N.send('quitReady');
   };
 

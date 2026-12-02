@@ -279,22 +279,88 @@
     };
   };
 
+  // Edits that have not reached the database yet, by note id: the newest content of each note.
+  // A failed save stays here and is retried, also after another note was opened, until it succeeds;
+  // a warning is shown meanwhile. Every save sends the newest content, so a late retry never
+  // overwrites newer text.
+  const unsaved = new Map();
+  let retryTimer = null;
+  let retryDelay = 0;
+  const RETRY_MAX = 15000;
+  // Failures that a retry can't fix: the note is gone or can't be edited here.
+  const PERMANENT = /^'?(No note|readonly)/;  // a KeyError arrives quoted
+
+  async function saveNow(id) {
+    const entry = unsaved.get(id);
+    if (!entry) return true;
+    try {
+      const meta = await N.call('saveNote', id, entry.data);
+      if (unsaved.get(id) === entry) unsaved.delete(id);
+      N.app.noteSaved(meta);
+      return true;
+    } catch (err) {
+      N.send('log', 'save failed', id, String(err && err.message || err));
+      if (PERMANENT.test(String(err && err.message))) {
+        if (unsaved.get(id) === entry) unsaved.delete(id);
+        return true;
+      }
+      entry.error = String(err && err.message || err);
+      return false;
+    }
+  }
+
+  async function saveAll() {
+    let ok = true;
+    for (const id of Array.from(unsaved.keys())) ok = (await saveNow(id)) && ok;
+    showSaveState();
+    return ok;
+  }
+
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    if (!unsaved.size) { retryDelay = 0; return; }
+    retryDelay = Math.min(RETRY_MAX, retryDelay ? retryDelay * 2 : 1000);
+    retryTimer = setTimeout(async () => { retryTimer = null; await saveAll(); scheduleRetry(); }, retryDelay);
+  }
+
+  function showSaveState() {
+    let banner = document.getElementById('save-banner');
+    if (!unsaved.size) {
+      if (banner) { banner.remove(); N.ui.toast('All changes saved'); }
+      return;
+    }
+    if (!banner) {
+      banner = N.el('<div id="save-banner" class="save-banner" role="alert"><span></span>' +
+        '<button class="link-btn" data-action="retrySaves">Try Again</button></div>');
+      document.body.appendChild(banner);
+    }
+    const entries = Array.from(unsaved.values());
+    const name = entries.length === 1 ? `“${entries[0].data.title || 'New Note'}”` : `${entries.length} notes`;
+    const why = entries.some((e) => e.error === 'locked') ? ' Open locked notes again to save it.' : ' Notes keeps trying.';
+    banner.firstChild.textContent = `Changes to ${name} couldn’t be saved yet.${why}`;
+  }
+
   E.flush = async function () {
     clearTimeout(saveTimer);
-    if (!dirty || !note || readOnly) return;
-    dirty = false;
-    const id = note.id;
-    const data = E.serialize();
-    try {
-      const meta = await N.call('saveNote', id, data);
-      N.app.noteSaved(meta);
-    } catch (err) {
-      dirty = true;
-      N.send('log', 'save failed', String(err));
+    if (dirty && note && !readOnly) {
+      dirty = false;
+      unsaved.set(note.id, { data: E.serialize() });
     }
+    if (!unsaved.size) return true;
+    const ok = await saveAll();
+    if (ok) { clearTimeout(retryTimer); retryTimer = null; retryDelay = 0; }
+    else if (!retryTimer) scheduleRetry();
+    return ok;
   };
 
-  E.isDirty = () => dirty;
+  // The body to open a note with while its last edits are still waiting to be saved.
+  E.pendingBody = (id) => (unsaved.has(id) ? unsaved.get(id).data.body : null);
+
+  E.retrySaves = function () { retryDelay = 0; return E.flush(); };
+
+  E.hasUnsaved = () => dirty || unsaved.size > 0;
+  E.isDirty = () => dirty || (note != null && unsaved.has(note.id));
 
   E.isEmpty = function () {
     if (!root) return true;

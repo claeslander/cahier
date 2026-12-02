@@ -721,6 +721,10 @@ class Api:
     def quitReady(self):
         GLib.idle_add(self.win.finish_close)
 
+    def holdQuit(self):
+        """The page has unsaved edits and asks the user first: don't close on the fallback timer."""
+        self.win.hold_close()
+
 
 EXPOSED = {name for name in dir(Api) if not name.startswith("_")}
 
@@ -735,6 +739,7 @@ class NotesWindow(Gtk.ApplicationWindow):
         self._closing = False
         self._closed = False
         self._quitting = False
+        self._close_timer = 0
         self._iface_settings = None
 
         self.set_icon_name("debian-notes")
@@ -1329,8 +1334,15 @@ class NotesWindow(Gtk.ApplicationWindow):
         self._closing = True
         self.eval_js("N.beforeQuit ? N.beforeQuit() : window.webkit.messageHandlers.bridge.postMessage("
                      "JSON.stringify({id: null, method: 'quitReady', args: []}))")
-        GLib.timeout_add(2500, self.finish_close)
+        # Fallback for a page that never answers; the page cancels it when it asks about unsaved edits.
+        self._close_timer = GLib.timeout_add(2500, self.finish_close)
         return True
+
+    def hold_close(self):
+        if self._close_timer:
+            GLib.source_remove(self._close_timer)
+            self._close_timer = 0
+        self._closing = self._quitting = False
 
     def quit_app(self):
         """Really quit, also in background mode (Ctrl+Q, Quit Notes). The open note is saved first."""
@@ -1349,6 +1361,7 @@ class NotesWindow(Gtk.ApplicationWindow):
         if self._closed:
             return False
         self._closed = True
+        self._close_timer = 0
         self.forget_frozen_icloud()
         self._save_geometry()
         self.destroy()

@@ -689,6 +689,14 @@ body.single-part .mode-switch { display: none; }  /* iCloud or Local turned off 
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); pointer-events: none !important;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* Stays until the edits are saved; no animation, so it shows in an unfocused window too. */
+.save-banner {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 48px);
+  padding: 8px 14px; border-radius: 9px; font-size: 13px; color: #fff; background: #c0392b;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); cursor: default;
+}
+.save-banner .link-btn { color: #fff; font-size: 13px; text-decoration: underline; white-space: nowrap; }
 
 /* ------------------------------------------------------- iCloud importer */
 
@@ -907,7 +915,7 @@ body.no-transparency .toast { background: #28282a; }
   }
   @page { margin: 0; }  /* margins come from the page setup (A4, 20 mm) */
   html, body { height: auto; overflow: visible; background: #fff !important; }
-  #sidebar, #list-pane, .divider, .toolbar, #table-tools, #img-frame, #trash-banner, #icloud-banner, #icloud-pane, #icloud-freeze, #overlay-root,
+  #sidebar, #list-pane, .divider, .toolbar, #table-tools, #img-frame, #trash-banner, #icloud-banner, #save-banner, #icloud-pane, #icloud-freeze, #overlay-root,
   .locked-view, .empty-view, #multi-view { display: none !important; }
   #app { display: block; height: auto; background: #fff !important; }
   #editor-pane { display: block !important; background: #fff; }
