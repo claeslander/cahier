@@ -356,6 +356,7 @@
     s = s.replace(/(^|\W)_([^_\s][^_]*)_(?=\W|$)/g, '$1<i>$2</i>');
     s = s.replace(/~~([^~]+)~~/g, '<s>$1</s>');
     s = s.replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
+    s = s.replace(/&lt;(sup|sub)&gt;(.*?)&lt;\/\1&gt;/g, '<$1>$2</$1>');
     if (!/<a /.test(s)) s = linkifyEscaped(s);
     return s;
   }
@@ -441,6 +442,8 @@
       case 'I': case 'EM': return wrap(inner(), '*');
       case 'S': case 'STRIKE': case 'DEL': return wrap(inner(), '~~');
       case 'U': return `<u>${inner()}</u>`;
+      case 'SUP': return `<sup>${inner()}</sup>`;
+      case 'SUB': return `<sub>${inner()}</sub>`;
       case 'A': return node.classList.contains('nt-file')
         ? `[${node.querySelector('.nt-file-name')?.textContent || node.getAttribute('title') || 'Attachment'}](${node.getAttribute('href')})`
         : `[${inner()}](${node.getAttribute('href')})`;

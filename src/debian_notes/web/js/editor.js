@@ -315,6 +315,7 @@
       style: closestIn(n, 'h1') ? 'title' : closestIn(n, 'h2') ? 'heading' : closestIn(n, 'h3') ? 'subheading'
         : closestIn(n, 'pre') ? 'mono' : 'body',
       bold: !heading && q('bold'), italic: q('italic'), underline: q('underline'), strike: q('strikeThrough'),
+      superscript: q('superscript'), subscript: q('subscript'),
       list: list ? kindOf(list) : null,
       quote: !!(n && closestIn(n, 'blockquote')),
     };
@@ -331,9 +332,13 @@
     history.commit();
   };
 
+  const INLINE_STATE = { bold: 'bold', italic: 'italic', underline: 'underline', strike: 'strikeThrough',
+    superscript: 'superscript', subscript: 'subscript' };
+
   E.toggleInline = function (kind) {
     if (readOnly) return;
-    exec({ bold: 'bold', italic: 'italic', underline: 'underline', strike: 'strikeThrough' }[kind]);
+    exec(INLINE_STATE[kind]);
+    updateScriptCaret();
   };
 
   E.setColor = function (color) {
@@ -1092,6 +1097,8 @@
     { id: 'italic', label: 'Italic', icon: 'textItalic', keys: 'cursief schuin i', inline: 'italic' },
     { id: 'underline', label: 'Underline', icon: 'textUnderline', keys: 'onderstreept u', inline: 'underline' },
     { id: 'strike', label: 'Strikethrough', icon: 'textStrike', keys: 'doorstreept doorhalen s', inline: 'strike' },
+    { id: 'superscript', label: 'Superscript', icon: 'textSup', keys: 'sup exponent macht hoger boven', inline: 'superscript', anywhere: true },
+    { id: 'subscript', label: 'Subscript', icon: 'textSubscript', keys: 'sub index lager onder', inline: 'subscript', anywhere: true },
     { id: 'checklist', label: 'Checklist', icon: 'checklist', keys: 'todo task taken vinkje', run: () => E.toggleList('checklist') },
     { id: 'bullet', label: 'Bulleted List', icon: 'bulleted', keys: 'lijst list ul', run: () => E.toggleList('bullet') },
     { id: 'dashed', label: 'Dashed List', icon: 'dashed', keys: 'lijst list streepjes', run: () => E.toggleList('dashed') },
@@ -1124,14 +1131,16 @@
 
   const slashEnabled = () => !!(N.state && N.state.settings.slashCommands);
 
-  const INLINE_STATE = { bold: 'bold', italic: 'italic', underline: 'underline', strike: 'strikeThrough' };
   const inlineOn = (kind) => { try { return document.queryCommandState(INLINE_STATE[kind]); } catch (_) { return false; } };
 
-  function slashMatches(query, all = SLASH_COMMANDS) {
+  // After a word, superscript and subscript (when not on already) only show once the typed name
+  // starts like theirs: "x/sup" offers Superscript, while "1/2" and "km/u" stay quiet.
+  function slashMatches(query, all = SLASH_COMMANDS, on = null) {
     const q = query.toLowerCase();
+    const starts = (c) => c.label.toLowerCase().startsWith(q) || c.id.startsWith(q) || c.keys.split(' ').some((k) => k.startsWith(q));
+    if (on) return all.filter((c) => (on.has(c.id) ? !q || c.label.toLowerCase().includes(q) || starts(c) : q && starts(c)));
     if (!q) return all;
-    return all.filter((c) => c.label.toLowerCase().includes(q) || c.id.includes(q) ||
-      c.keys.split(' ').some((k) => k.startsWith(q)))
+    return all.filter((c) => c.label.toLowerCase().includes(q) || c.id.includes(q) || starts(c))
       .sort((a, b) => (b.label.toLowerCase().startsWith(q) - a.label.toLowerCase().startsWith(q)));
   }
 
@@ -1144,13 +1153,15 @@
     const before = node.nodeValue.slice(0, offset);
     if (closestIn(node, 'pre, a')) return;
     // At the start of a line or after whitespace. Right after a word ("schuin/italic") it only offers to end
-    // the bold/italic/... you are typing in, so URLs, dates like 1/2 and km/u never open it.
+    // the bold/italic/... you are typing in, and superscript and subscript ("x/sup2"), so URLs, dates
+    // like 1/2 and km/u don't open it.
     let all = SLASH_COMMANDS;
+    let on = null;
     if (before && !/\s$/.test(before)) {
-      all = SLASH_COMMANDS.filter((c) => c.inline && inlineOn(c.inline));
-      if (!all.length) return;
+      all = SLASH_COMMANDS.filter((c) => c.inline && (c.anywhere || inlineOn(c.inline)));
+      on = new Set(all.filter((c) => inlineOn(c.inline)).map((c) => c.id));
     }
-    slash = { node, offset, query: '', all, items: all, index: 0, el: null };
+    slash = { node, offset, query: '', all, on, items: slashMatches('', all, on), index: 0, el: null };
     renderSlash();
   }
 
@@ -1166,7 +1177,7 @@
       return;
     }
     slash.query = query;
-    slash.items = slashMatches(query.trim(), slash.all);
+    slash.items = slashMatches(query.trim(), slash.all, slash.on);
     slash.index = Math.min(slash.index, Math.max(0, slash.items.length - 1));
     renderSlash();
   }
@@ -1425,6 +1436,110 @@
     target.scrollIntoView({ block: 'nearest' });
   }
 
+  // ------------------------------------------------- superscript and subscript
+
+  // The superscript or subscript whose start the caret is at, inside or just before it (nothing
+  // typed between). WebKit types there outside of it, even with the caret inside.
+  function scriptAtStart(r) {
+    if (!r || !r.collapsed) return null;
+    let next = r.startContainer;
+    if (next.nodeType !== 3 || r.startOffset >= next.length) {
+      const block = blockOf(r.startContainer) || root;
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      next = null;
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+        if (t.length && r.comparePoint(t, 0) >= 0 && !(t === r.startContainer && r.startOffset >= t.length)) { next = t; break; }
+      }
+    }
+    const script = next && closestIn(next, 'sup, sub');
+    if (!script) return null;
+    const start = document.createRange();
+    start.selectNodeContents(script);
+    start.collapse(true);
+    const gap = document.createRange();
+    if (start.comparePoint(r.startContainer, r.startOffset) < 0) { gap.setStart(r.startContainer, r.startOffset); gap.setEnd(start.startContainer, 0); }
+    else { gap.setStart(script, 0); gap.setEnd(r.startContainer, r.startOffset); }
+    return gap.toString() === '' ? script : null;
+  }
+
+  // Put the caret at the start of a superscript/subscript so that typing continues in it.
+  function enterScript(script) {
+    const walker = document.createTreeWalker(script, NodeFilter.SHOW_TEXT);
+    let t = walker.nextNode();
+    while (t && !t.length) t = walker.nextNode();
+    if (t) placeCaret(t, 0); else placeCaret(script, 0);
+    const cmd = script.tagName === 'SUP' ? 'superscript' : 'subscript';
+    if (!inlineOn(cmd)) document.execCommand(cmd, false, null);
+    updateScriptCaret();
+  }
+
+  // WebKit draws the caret as tall as the whole line. In superscript and subscript a caret of the
+  // small text's own size is drawn instead, and the real one is hidden.
+  let scriptCaret = null;
+
+  function updateScriptCaret() {
+    const r = rangeInEditor();
+    const kind = r && r.collapsed && document.activeElement === root && !readOnly &&
+      (inlineOn('superscript') ? 'sup' : inlineOn('subscript') ? 'sub' : null);
+    const rect = kind && scriptCaretRect(r, kind);
+    if (!rect) {
+      if (scriptCaret) { scriptCaret.remove(); scriptCaret = null; }
+      if (root) root.classList.remove('script-caret-on');
+      return;
+    }
+    if (!scriptCaret) {
+      scriptCaret = document.createElement('div');
+      scriptCaret.id = 'script-caret';
+      document.body.appendChild(scriptCaret);
+    }
+    root.classList.add('script-caret-on');
+    Object.assign(scriptCaret.style, { left: rect.left + 'px', top: rect.top + 'px', height: rect.height + 'px' });
+    // Restart the blink, so the caret is visible right after it moved.
+    scriptCaret.style.animation = 'none';
+    void scriptCaret.offsetWidth;
+    scriptCaret.style.animation = '';
+  }
+
+  // Where the small caret goes: the caret's own spot inside the small text, or, when superscript or
+  // subscript is switched on but nothing is typed yet, a raised or lowered spot in the normal line.
+  function scriptCaretRect(r, kind) {
+    let rect = r.getClientRects()[0] || r.getBoundingClientRect();
+    if (!rect.height) {
+      const node = r.startContainer.nodeType === 1 ? r.startContainer.childNodes[r.startOffset] || r.startContainer : r.startContainer;
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      if (!b.height) return null;
+      rect = { left: r.startOffset && node === r.startContainer ? b.right : b.left, top: b.top, height: b.height };
+    }
+    if (closestIn(r.startContainer, kind)) return { left: rect.left, top: rect.top, height: rect.height };
+    const h = rect.height * 0.72;
+    return { left: rect.left, top: kind === 'sup' ? rect.top - rect.height * 0.08 : rect.top + rect.height * 0.42, height: h };
+  }
+
+  // Left arrow inside a superscript/subscript stops at its start, still inside it.
+  function scriptArrowLeft(e) {
+    const r = rangeInEditor();
+    const script = r && r.collapsed && closestIn(r.startContainer, 'sup, sub');
+    if (!script || scriptAtStart(r) === script) return false;
+    e.preventDefault();
+    sel().modify('move', 'left', 'character');
+    if (scriptAtStart(rangeInEditor()) === script) enterScript(script);
+    return true;
+  }
+
+  // Text typed at a superscript's start lands in a new <sup> next to it: join the two.
+  function joinScripts() {
+    const r = rangeInEditor();
+    const script = r && closestIn(r.startContainer, 'sup, sub');
+    if (!script) return;
+    const next = script.nextSibling;
+    if (next && next.nodeType === 1 && next.tagName === script.tagName && !next.attributes.length && !script.attributes.length) {
+      while (next.firstChild) script.appendChild(next.firstChild);
+      next.remove();
+    }
+  }
+
   function onKeyDown(e) {
     if (!root || !(e.target === root || root.contains(e.target))) return;
     if (slashKey(e)) { e.stopPropagation(); return; }
@@ -1439,6 +1554,7 @@
       if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) hideImageFrame();
     }
     if (!mod && !e.shiftKey && !e.altKey && /^Arrow(Up|Down|Left|Right)$/.test(e.key) && tableArrow(e)) return;
+    if (!mod && !e.shiftKey && !e.altKey && e.key === 'ArrowLeft' && scriptArrowLeft(e)) return;
     if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       moveToParagraph(e.key === 'ArrowDown' ? 1 : -1);
@@ -1447,6 +1563,13 @@
     if (mod && !e.shiftKey && !e.altKey && (key === 'b' || key === 'i' || key === 'u')) {
       e.preventDefault();
       E.toggleInline({ b: 'bold', i: 'italic', u: 'underline' }[key]);
+      return;
+    }
+    // Ctrl+Alt+= superscript, Ctrl+Alt+- subscript, like Ctrl+Cmd+= and Ctrl+Cmd+- in Apple Notes.
+    // Ctrl+= and Ctrl+- already change the text size; AltGr (typing a character) is left alone.
+    if (mod && e.altKey && !e.getModifierState('AltGraph') && ['=', '+', '-', '_'].includes(key)) {
+      e.preventDefault();
+      E.toggleInline(key === '=' || key === '+' ? 'superscript' : 'subscript');
       return;
     }
     if (mod && e.shiftKey && key === 'v') { plainPaste = true; return; }
@@ -1497,6 +1620,7 @@
 
   function onInput(e) {
     if (!root || e.target !== root) return;
+    if (e.inputType === 'insertText') joinScripts();
     if (slash) setTimeout(updateSlash, 0);
     else maybeOpenSlash(e);
     if (e.inputType === 'insertParagraph') {
@@ -1510,6 +1634,7 @@
       placeCaret(root.firstChild, 0);
     }
     if (imgSel) updateImageFrame();
+    updateScriptCaret();
     E.changed();
   }
 
@@ -1667,6 +1792,9 @@
 
   function onClick(e) {
     if (!root) return;
+    // A click on the first character of a superscript/subscript puts the caret in it.
+    const script = !readOnly && e.target.closest && e.target.closest('sup, sub');
+    if (script && root.contains(script) && scriptAtStart(rangeInEditor()) === script) enterScript(script);
     const a = e.target.closest && e.target.closest('a[href]');
     if (a && root.contains(a)) {
       e.preventDefault();
@@ -1790,8 +1918,9 @@
       const tools = document.getElementById('table-tools');
       if (!tools.hidden) updateTableTools();
       if (imgSel) updateImageFrame();
+      updateScriptCaret();
     });
-    window.addEventListener('resize', () => { if (imgSel) updateImageFrame(); });
+    window.addEventListener('resize', () => { if (imgSel) updateImageFrame(); updateScriptCaret(); });
     // Photos load after the note is shown: keep the frame on its photo.
     scroller.addEventListener('load', () => { if (imgSel) updateImageFrame(); }, true);
     document.addEventListener('selectionchange', () => {
@@ -1799,6 +1928,9 @@
       if (r) savedRange = r.cloneRange();
       if (slash) updateSlash();
       updateTableTools();
+      updateScriptCaret();
     });
+    scroller.addEventListener('focusin', () => updateScriptCaret());
+    scroller.addEventListener('focusout', () => setTimeout(updateScriptCaret, 0));
   };
 })(window.N = window.N || {});

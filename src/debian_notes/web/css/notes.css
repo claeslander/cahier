@@ -424,6 +424,13 @@ body.privacy-blur #editor, body.privacy-blur #table-tools, body.privacy-blur #im
 .editor h3 { font-size: 1.13em; font-weight: 600; line-height: 1.3; margin: 0.3em 0 0.05em; }
 .editor div, .editor p { margin: 0; }
 .editor pre { font-family: var(--mono-font); font-size: 0.88em; line-height: 1.5; margin: 0; white-space: pre-wrap; }
+/* Superscript and subscript keep the line height of the rest of the line. */
+.editor sup, .editor sub { font-size: 0.72em; line-height: 0; }
+/* In superscript and subscript a caret of their size replaces WebKit's line-high one (editor.js). */
+.editor.script-caret-on { caret-color: transparent; }
+#script-caret { position: fixed; width: 2px; margin-left: -1px; background: var(--caret); pointer-events: none; z-index: 5; animation: script-caret-blink 1.1s steps(1) infinite; }
+body.window-inactive #script-caret { display: none; }
+@keyframes script-caret-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
 .editor blockquote { margin: 0.15em 0; padding-left: 12px; border-left: 3px solid var(--quote-bar); }
 .editor ul, .editor ol { margin: 0; padding-left: 28px; }
 .editor li { position: relative; }
@@ -590,6 +597,7 @@ body.resize-ne *, body.resize-sw * { cursor: nesw-resize !important; }
 .fmt-inline { margin-bottom: 8px; }
 .fmt-inline b { font-weight: 800; }
 .fmt-inline i { font-family: Georgia, serif; }
+.fmt-inline sup, .fmt-inline sub { font-size: 0.6em; line-height: 0; }
 .fmt-row { display: flex; gap: 8px; }
 .fmt-row .fmt-group:nth-child(1) { flex: 3; }
 .fmt-row .fmt-group:nth-child(2) { flex: 2; }

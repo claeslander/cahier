@@ -1012,6 +1012,8 @@
           <button data-inline="italic" title="Italic (Ctrl+I)"><i>I</i></button>
           <button data-inline="underline" title="Underline (Ctrl+U)"><u>U</u></button>
           <button data-inline="strike" title="Strikethrough"><s>S</s></button>
+          <button data-inline="superscript" title="Superscript (Ctrl+Alt+=)"><span>x<sup>2</sup></span></button>
+          <button data-inline="subscript" title="Subscript (Ctrl+Alt+-)"><span>x<sub>2</sub></span></button>
         </div>
         <div class="fmt-row">
           <div class="fmt-group">
@@ -1290,7 +1292,7 @@
       ['Checklist', 'Ctrl+Shift+L'], ['Mark as checked', 'Ctrl+Shift+U'], ['Bulleted list', 'Ctrl+Shift+7'],
       ['Dashed list', 'Ctrl+Shift+8'], ['Numbered list', 'Ctrl+Shift+9'], ['Block quote', "Ctrl+'"],
       ['Table', 'Ctrl+Alt+T'], ['Indent / outdent', 'Ctrl+] / Ctrl+['], ['Bold / italic / underline', 'Ctrl+B / I / U'],
-      ['Paste and match style', 'Ctrl+Shift+V'], ['List / gallery view', 'Ctrl+1 / Ctrl+2'],
+      ['Superscript / subscript', 'Ctrl+Alt+= / Ctrl+Alt+-'], ['Paste and match style', 'Ctrl+Shift+V'], ['List / gallery view', 'Ctrl+1 / Ctrl+2'],
       ['Bigger / smaller text', 'Ctrl+= / Ctrl+-'], ['iCloud / Local', 'Ctrl+← / Ctrl+→, or Ctrl+Tab'], ['Quit', 'Ctrl+Q'],
       ['Command menu (enable in Settings)', '/'],
     ];
