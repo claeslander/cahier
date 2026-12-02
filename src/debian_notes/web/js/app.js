@@ -1126,6 +1126,12 @@
     N.ui.menuFor(anchor, [
       { label: 'New Folder', shortcut: 'Ctrl+Shift+N', action: () => A.newFolder() },
       { label: 'Import Files…', action: () => importNotes() },
+      {
+        label: 'Export All Notes', submenu: [
+          { label: 'As Markdown…', action: () => exportAll('md') },
+          { label: 'As HTML…', action: () => exportAll('html') },
+        ],
+      },
       '-',
       { label: 'View as List', checked: S.view === 'list', shortcut: 'Ctrl+1', action: () => setView('list') },
       { label: 'View as Gallery', checked: S.view === 'gallery', shortcut: 'Ctrl+2', action: () => setView('gallery') },
@@ -1160,6 +1166,47 @@
     else if (fmt === 'text') content = root.innerText;
     const ok = await N.call('exportNote', fmt, content, title);
     if (ok && fmt !== 'pdf') N.ui.toast('Note exported');
+  }
+
+  // Every note (not the Recently Deleted ones) as files in a new folder, with its folders as
+  // subfolders and its photos and files next to it: a copy that opens without Notes.
+  // Locked notes are left out: their content must not end up on disk unencrypted.
+  async function exportAll(fmt) {
+    await N.editor.flush();
+    const dir = await N.call('chooseExportFolder');
+    if (!dir) return;
+    const folders = new Map(S.folders.map((f) => [f.id, f]));
+    const pathOf = (id) => {
+      const out = [];
+      for (let f = folders.get(id), guard = 0; f && guard < 50; f = folders.get(f.parentId), guard++) out.unshift(f.name);
+      return out;
+    };
+    const notes = Array.from(S.notes.values()).filter((n) => !n.deletedAt);
+    let written = 0;
+    let locked = 0;
+    const failed = [];
+    N.ui.toast(`Exporting ${notes.length} notes…`);
+    for (const n of notes) {
+      if (n.locked) { locked++; continue; }
+      try {
+        const body = N.editor.pendingBody(n.id) ?? (await N.call('getNote', n.id)).body;
+        // An inert document: nothing in the note loads or runs while it is converted.
+        const doc = document.implementation.createHTMLDocument('');
+        doc.body.innerHTML = body;
+        const title = n.title || 'New Note';
+        const content = fmt === 'md' ? N.convert.toMarkdown(doc.body) : N.convert.toHtmlDocument(title, doc.body.innerHTML);
+        await N.call('exportWrite', pathOf(n.folderId), title, fmt, content, n.updatedAt);
+        written++;
+      } catch (err) {
+        failed.push(n.title || 'New Note');
+        N.send('log', 'export failed', n.id, String(err && err.message || err));
+      }
+    }
+    N.send('finishExport', true);
+    const extra = [locked && `${locked} locked ${locked === 1 ? 'note was' : 'notes were'} left out.`,
+      failed.length && `Couldn’t export: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`].filter(Boolean);
+    if (extra.length) N.ui.alert(`Exported ${written} ${written === 1 ? 'note' : 'notes'} to “${dir}”`, extra.join(' '));
+    else N.ui.toast(`Exported ${written} ${written === 1 ? 'note' : 'notes'}`);
   }
 
   function copyText(text) {

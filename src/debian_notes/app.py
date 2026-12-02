@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import traceback
 import urllib.parse
 import uuid
@@ -73,6 +74,13 @@ def wipe_file(path):
         os.remove(path)
     except OSError:
         pass
+
+
+def _safe_name(name, fallback):
+    """A file or folder name made from a note title or folder name, valid on Linux, Windows and macOS."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(name or ""))
+    name = re.sub(r"\s+", " ", name).strip(". ")
+    return name or fallback
 
 
 def data_dir():
@@ -153,6 +161,7 @@ class Api:
         self.store = store
         self.keys = None  # session keys while locked notes are open
         self._icloud_importer = None
+        self._export = None  # the export of all notes being written
 
     # ------------------------------------------------------------ bootstrap
 
@@ -579,6 +588,75 @@ class Api:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(content)
         return True
+
+    # ------------------------------------------------------ export all notes
+
+    def chooseExportFolder(self):
+        """Ask where to export every note; creates a new dated folder there. Returns its name, or None."""
+        parent = self.win.choose_folder("Export All Notes")
+        return self._begin_export(parent) if parent else None
+
+    def _begin_export(self, parent):
+        base = os.path.join(parent, time.strftime("Notes Export %Y-%m-%d"))
+        path, n = base, 2
+        while os.path.exists(path):
+            path, n = f"{base} {n}", n + 1
+        os.makedirs(path)
+        self._export = {"dir": path, "copied": {}, "taken": set()}
+        return os.path.basename(path)
+
+    def exportWrite(self, folders, title, ext, content, mtime=None):
+        """Write one note of an export: folders is its folder path (names), photos and files it shows
+        are copied into the export's attachments folder and linked relatively, so the copy stands alone."""
+        exp = self._export
+        if exp is None:
+            raise ValueError("No export in progress")
+        if ext not in ("md", "html"):
+            raise ValueError(f"Unknown format {ext}")
+        parts = [_safe_name(f, "Folder") for f in folders or []]
+        folder = os.path.join(exp["dir"], *parts)
+        os.makedirs(folder, exist_ok=True)
+        stem = _safe_name(title, "New Note")[:80].rstrip()
+        name, n = f"{stem}.{ext}", 2
+        while os.path.join(folder, name).lower() in exp["taken"]:
+            name, n = f"{stem} {n}.{ext}", n + 1
+        path = os.path.join(folder, name)
+        exp["taken"].add(path.lower())
+        content = self._export_attachments(content, exp, "../" * len(parts))
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        if mtime:
+            os.utime(path, (mtime, mtime))
+        return os.path.relpath(path, exp["dir"])
+
+    def _export_attachments(self, content, exp, up):
+        prefix = GLib.filename_to_uri(self.store.attachments_dir) + "/"
+
+        def repl(m):
+            uri = m.group(0)
+            if uri not in exp["copied"]:
+                try:
+                    src = GLib.filename_from_uri(html.unescape(uri))[0]
+                except GLib.Error:
+                    return uri
+                if os.path.dirname(src) != self.store.attachments_dir or not os.path.isfile(src):
+                    return uri
+                dest_dir = os.path.join(exp["dir"], "attachments")
+                os.makedirs(dest_dir, exist_ok=True)
+                name = os.path.basename(src)
+                shutil.copy2(src, os.path.join(dest_dir, name))
+                exp["copied"][uri] = "attachments/" + urllib.parse.quote(name)
+            return up + exp["copied"][uri]
+
+        return re.sub(re.escape(prefix) + r"""[^\s"'()<>]+""", repl, content)
+
+    def finishExport(self, show=True):
+        exp, self._export = self._export, None
+        if exp and show:
+            try:
+                Gtk.show_uri_on_window(self.win, GLib.filename_to_uri(exp["dir"]), Gtk.get_current_event_time())
+            except GLib.Error as exc:
+                self.log("could not show export", exc)
 
     def importFiles(self):
         paths = self.win.choose_open_paths("Import to Notes")
@@ -1275,6 +1353,15 @@ class NotesWindow(Gtk.ApplicationWindow):
         dialog = Gtk.FileChooserNative.new(title, self, Gtk.FileChooserAction.SAVE, "_Save", "_Cancel")
         dialog.set_current_name(name)
         dialog.set_do_overwrite_confirmation(True)
+        docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS)
+        if docs:
+            dialog.set_current_folder(docs)
+        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.ACCEPT else None
+        dialog.destroy()
+        return path
+
+    def choose_folder(self, title):
+        dialog = Gtk.FileChooserNative.new(title, self, Gtk.FileChooserAction.SELECT_FOLDER, "_Export", "_Cancel")
         docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS)
         if docs:
             dialog.set_current_folder(docs)
