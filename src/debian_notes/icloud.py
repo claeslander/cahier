@@ -29,6 +29,9 @@ CLIENT_PARAMS = {"clientBuildNumber": "2420Hotfix12", "clientMasteringNumber": "
 NOTES_ZONE = {"zoneName": "Notes", "zoneType": "REGULAR_CUSTOM_ZONE"}
 SIGNIN_URL = "https://www.icloud.com/notes/"
 AUTH_COOKIE = "X-APPLE-WEBAUTH-TOKEN"
+# Session cookies of Apple's sign-in are kept this long; Apple itself still decides when a session ends.
+SESSION_KEEP_DAYS = 60
+APPLE_DOMAIN = re.compile(r"(^|\.)(icloud|apple)\.com$")
 TRASH_FOLDER = "TrashFolder-CloudKit"
 DEFAULT_FOLDER = "DefaultFolder-CloudKit"
 IMAGE_UTI = re.compile(r"^public\.(jpeg|png|gif|tiff|heic|heif|image|webp)|com\.apple\.(quicktime-image|photos)")
@@ -244,6 +247,31 @@ class WebSession:
         self.cookie_manager.set_persistent_storage(os.path.join(self.base, "cookies.sqlite"),
                                                    WebKit2.CookiePersistentStorage.SQLITE)
         self.cookie_manager.set_accept_policy(WebKit2.CookieAcceptPolicy.ALWAYS)
+        try:
+            os.chmod(os.path.join(self.base, "cookies.sqlite"), 0o600)
+        except OSError:
+            pass  # created on first sign-in
+        # Apple's sign-in cookies are session cookies (no expiry): WebKit drops them when the app quits,
+        # so every start asked to sign in again. Giving them an expiry date makes WebKit store them.
+        self._keeping = False
+        self.cookie_manager.connect("changed", self._on_cookies_changed)
+
+    def _on_cookies_changed(self, mgr):
+        if not self._keeping:
+            self._keeping = True
+            mgr.get_all_cookies(None, self._keep_session_cookies)
+
+    def _keep_session_cookies(self, mgr, res):
+        self._keeping = False
+        try:
+            cookies = mgr.get_all_cookies_finish(res) or []
+        except GLib.Error:
+            return
+        expires = GLib.DateTime.new_now_utc().add_days(SESSION_KEEP_DAYS)
+        for cookie in cookies:
+            if cookie.get_expires() is None and APPLE_DOMAIN.search(cookie.get_domain() or ""):
+                cookie.set_expires(expires)
+                mgr.add_cookie(cookie, None, None)  # replaces the session cookie of the same name
 
     def get_cookies(self, callback):
         def done(mgr, res):
