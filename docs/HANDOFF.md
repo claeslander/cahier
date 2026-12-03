@@ -115,6 +115,9 @@ in the release phase (7), once that user no longer needs to switch back to `main
   `~/.config/cahier/` first, so the guard keeps its fingerprints).
 - The `icloud` flag kept next to `source`/`readOnly` on notes and folders (once the page uses only those).
 - Release notes and AppStream text that mention the old name.
+- Remove the "Classic" style from the Style menu in Settings → General (and the code and tokens only
+  it uses: the traffic lights, the Classic token blocks in `notes.css`, the see-through sidebar and its
+  setting, the drawn-icon set where the theme covers it). The user asked for this on 2026-12-03.
 
 Not part of this list: the locked-note markers in `crypto.py` (`DNLOCK1`, `debian-notes-password-check`)
 belong to the stored data format, not to the migration, and stay as they are.
