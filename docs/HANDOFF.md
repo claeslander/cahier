@@ -77,17 +77,24 @@ and what comes next, precisely enough to continue in a new session. Update it at
   (`data/icons/io.github.claeslander.Cahier.svg`, and `notesApp` in `icons.js`).
 - README screenshots retaken in the System style.
 
+### Redesign pass (complete)
+
+- Every dialog is movable by dragging its non-control parts (`ui.js movable`: sheets, Settings, the
+  importer, the sketch window, the command palette); long dialogs scroll so their buttons stay visible.
+- System-style fixes: the text styles fit the format popover, a selected style reads white on the
+  accent, drawn icons (those the icon theme lacks) are drawn with Adwaita's line weight, menu
+  highlights keep their icons visible, dialogs' large icons show at full size, the see-through crack
+  between panes is gone (dividers on a solid base; sidebar transparency is Classic-only).
+
 ## Next, in order
 
-1. **Finish the redesign** with a pass over every screen in System style, light and dark: the formatting
-   popover, sheets and dialogs (lock, export, version history), the importer, the sketch window,
-   gallery view, the table tools, the iCloud place's toolbar, menus with submenus. Look for leftovers of
-   the Classic look (yellow highlights, macOS-like shapes) and icons that read wrong; the text-style and
-   table-tool icons are still drawn ones in both styles (the icon themes have none for them).
-2. Then phase 3 (professional maintenance, PROPOSAL section 12), starting with turning the manual
-   page checks (probe, plugins, palette, both styles) into automatic tests.
-3. Then phase 4 (first-party plugins: Math and iCloud moved out, Productivity, importers), phase 5
-   (marketplace), phase 6 (rest of the release work).
+1. **Phase 3, professional maintenance** (PROPOSAL section 12), starting with turning the manual page
+   checks (sandbox probe, plugins, palette, both styles, movable dialogs) into automatic tests.
+2. **Phase 4, deslopify** (PROPOSAL section 13). The user asked that it **starts with in-depth research**
+   (think it through thoroughly) into the mistakes typically made when vibe-coding and into proper code
+   maintenance techniques, written down as a checklist before any code changes.
+3. Then phase 5 (first-party plugins: Math and iCloud moved out, Productivity, importers), phase 6
+   (marketplace), phase 7 (release work).
 
 ## Known loose ends
 

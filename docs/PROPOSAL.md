@@ -337,13 +337,15 @@ works.
    examples.
 3. **Professional maintenance:** one check command, tests on every level, CI pipelines, release
    automation, and a codebase that AI agents work on consistently (section 12).
-4. **First-party plugins:** Math and iCloud moved out; Productivity and the importers; the "Coming
+4. **Deslopify:** research first, then a cleanup of everything that is careless, tangled or typical of
+   AI-written code, with rules and checks so it doesn't come back (section 13).
+5. **First-party plugins:** Math and iCloud moved out; Productivity and the importers; the "Coming
    from" screen.
-5. **Marketplace:** the index repository, signing, CI; install, update, remove, revoke; the GSettings
+6. **Marketplace:** the index repository, signing, CI; install, update, remove, revoke; the GSettings
    policy.
-6. **Release:** the native default look and the Classic theme; translations; accessibility; locked
-   notes v2; `debian/`, AppStream add-ons, autopkgtest, a release tarball; the ITP; Flathub.
-7. **Later:** GTK 4 / WebKitGTK 6.0, Markdown Folder, a GNOME search provider, FTS5 and the virtual
+7. **Release:** translations; accessibility; locked notes v2; `debian/`, AppStream add-ons,
+   autopkgtest, a release tarball; the ITP; Flathub. (The native look came earlier, after phase 2.)
+8. **Later:** GTK 4 / WebKitGTK 6.0, Markdown Folder, a GNOME search provider, FTS5 and the virtual
    note list.
 
 ## 10. Decisions
@@ -474,3 +476,44 @@ On GitHub (where the project is), with Salsa CI added for the Debian packaging o
 - [Salsa CI](https://wiki.debian.org/SalsaCI)
 - [OpenSSF Scorecard](https://github.com/ossf/scorecard)
 - [Ruff and type checking setup](https://docs.docker.com/guides/python/lint-format-typing/)
+
+## 13. Phase 4: deslopify
+
+The code was written fast, much of it with AI help, and it shows in places: fallbacks that hide errors
+instead of reporting them, code that does one thing in several ways, functions that grew to hundreds of
+lines. This phase finds and removes that, and makes sure it doesn't come back. It comes after phase 3
+on purpose: with tests, linters and CI in place, a cleanup can't quietly break things.
+
+### 13.1 It starts with research
+
+Before touching code: an in-depth study of the mistakes typically made when code is "vibe-coded"
+(written by prompting an AI and accepting what works) and of proper maintenance techniques, from
+research papers, engineering write-ups and the experience of maintainers who review AI-written
+contributions. The result is a written checklist in `docs/decisions/` with, for each kind of mistake:
+how to recognise it, why it hurts, how to fix it, and how to catch it automatically (a lint rule, a
+test, a hook or a review question).
+
+### 13.2 Known starting points
+
+Things already seen in this codebase, to be checked against the research, not a full list:
+
+- **Fallbacks instead of errors:** `except Exception` that prints and carries on, `.catch(() => {})`,
+  `x or default` that turns a bug into a silently wrong value, `getattr(self, "_flag", False)` for state
+  that should simply be initialised.
+- **Compatibility left in after it served its purpose:** `NOTES_*` environment variables, the `icloud`
+  flag kept next to `source`/`readOnly`, `renderTrafficLights` kept as an alias.
+- **Size and tangle:** `app.js` (over 1,800 lines) and `editor.js` (over 2,300) hold many unrelated
+  jobs; timing by `setTimeout` where an event or a promise would say what is awaited.
+- **The same thing done twice:** several hand-written HTML escapers and file-name sanitisers; menus and
+  dialogs built with long template strings in different styles.
+- **Code from this branch too:** the plugin system and the redesign were written quickly in one
+  session and get the same scrutiny as older code.
+
+### 13.3 How
+
+- One area at a time, each a separate pull request with its tests passing before and after; behaviour
+  stays the same unless a change is the point.
+- Every finding that a tool can catch becomes a rule in `tools/check` (phase 3), every one it can't
+  becomes a line in the review checklist and in `AGENTS.md`.
+- The result is measured: lines and functions per module, duplicated code, broad exception handlers
+  and silent catches, before and after.
