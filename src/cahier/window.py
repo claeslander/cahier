@@ -57,7 +57,10 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
             # Running from a source checkout: load the icon straight from data/.
             src_icon = os.path.join(PACKAGE_DIR, "..", "..", "data", "icons", ICON_NAME + ".svg")
             if os.path.exists(src_icon):
-                self.set_icon_from_file(src_icon)
+                try:
+                    self.set_icon_from_file(src_icon)
+                except GLib.Error as exc:  # no SVG loader (librsvg2-common): a window without its icon still works
+                    print(f"Window icon not loaded: {exc.message}", file=sys.stderr)
         self.get_style_context().add_class("notes-window")
         # A transparent toplevel lets the page draw its own rounded corners.
         screen = self.get_screen()
