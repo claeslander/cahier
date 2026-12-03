@@ -148,7 +148,7 @@
         ? 'Recently Deleted' : sc.type === 'tag' ? '#' + sc.tag : sc.type === 'alltags' ? 'All Tags'
         : sc.type === 'folders' ? `${sc.ids.length} Folders` : sc.type === 'local' ? 'Local' : sc.type === 'icloud' ? 'iCloud' : 'All';
     }
-    h.innerHTML = title ? `<div class="list-header-title">${N.esc(title)}</div><div class="list-header-count">${count} ${count === 1 ? 'note' : 'notes'}</div>` : '';
+    h.innerHTML = title ? `<div class="list-header-title">${N.esc(title)}</div><div class="list-header-count">${count} ${count === 1 ? 'note' : 'notes'}</div>` : '';  // html-safe: count is a number
     h.hidden = !title;
     if (s.scope.type === 'trash' && !s.searchIds && count) {
       h.innerHTML += '<div class="list-header-note">Notes are permanently deleted after 30 days.</div>';

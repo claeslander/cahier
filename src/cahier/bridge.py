@@ -55,7 +55,7 @@ class Bridge:
             msg = json.loads(raw)
             if not isinstance(msg, dict):
                 raise ValueError("not an object")
-        except Exception:  # malformed message
+        except ValueError:  # malformed JSON (json.JSONDecodeError is a ValueError)
             traceback.print_exc()
             return None
         if not hmac.compare_digest(str(msg.get("token") or ""), self.token):
@@ -69,7 +69,7 @@ class Bridge:
             value = entry[0](*args)
         except PermissionError as exc:
             return self._reply(call_id, False, str(exc) or "locked")
-        except Exception as exc:
+        except Exception as exc:  # boundary: any failure of a call goes back to the page as its error
             traceback.print_exc()
             return self._reply(call_id, False, str(exc))
         return self._reply(call_id, True, value)

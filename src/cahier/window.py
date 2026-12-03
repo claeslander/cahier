@@ -4,7 +4,6 @@ that needs the desktop: window dragging, theme, dialogs, printing, closing."""
 import json
 import os
 import sys
-import traceback
 
 import gi
 
@@ -149,12 +148,7 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
     # ---------------------------------------------------------------- bridge
 
     def _on_message(self, _ucm, result):
-        try:
-            raw = result.get_js_value().to_string()
-        except Exception:
-            traceback.print_exc()
-            return
-        self.bridge.handle(raw)
+        self.bridge.handle(result.get_js_value().to_string())
 
     # ------------------------------------------------- iCloud on the web: icloud_view.py
 
@@ -423,15 +417,15 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         dialog = Gtk.FileChooserNative.new(title, self, Gtk.FileChooserAction.SAVE, "_Save", "_Cancel")
         dialog.set_current_name(name)
         dialog.set_do_overwrite_confirmation(True)
-        docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS)
-        if docs:
-            dialog.set_current_folder(docs)
-        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.ACCEPT else None
-        dialog.destroy()
-        return path
+        return self._run_in_documents(dialog)
 
     def choose_folder(self, title, accept="_Export"):
         dialog = Gtk.FileChooserNative.new(title, self, Gtk.FileChooserAction.SELECT_FOLDER, accept, "_Cancel")
+        return self._run_in_documents(dialog)
+
+    @staticmethod
+    def _run_in_documents(dialog):
+        """Show a file dialog opened in the Documents folder; the chosen path, or None."""
         docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS)
         if docs:
             dialog.set_current_folder(docs)

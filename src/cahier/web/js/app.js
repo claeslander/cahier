@@ -696,11 +696,11 @@
       const img = document.getElementById('icloud-freeze');
       Object.assign(img.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
       img.src = `${url}?${Date.now()}`;
-      await img.decode().catch(() => {});
+      await img.decode().catch(N.logError('decoding the iCloud picture'));
       img.hidden = false;
       await nextFrame();
     }
-    await N.call('hideICloudWeb').catch(() => {});
+    await N.call('hideICloudWeb').catch(N.logError('hiding iCloud'));
     const done = freezeDone;
     freezing = freezeDone = null;
     if (done) done();
@@ -712,7 +712,7 @@
     const img = document.getElementById('icloud-freeze');
     img.hidden = true;
     img.removeAttribute('src');
-    N.call('forgetFrozenICloud').catch(() => {});
+    N.call('forgetFrozenICloud').catch(N.logError('removing the iCloud picture'));
   }
 
   const icloudEnabled = () => S.settings.icloudEnabled !== false;
@@ -748,10 +748,10 @@
     const r = document.getElementById('icloud-area').getBoundingClientRect();
     const box = { left: r.left, top: r.top, right: window.innerWidth - r.right, bottom: window.innerHeight - r.bottom,
       pageWidth: window.innerWidth };
-    N.call('showICloudWeb', box, pendingICloudUrl).catch(() => {});
+    N.call('showICloudWeb', box, pendingICloudUrl).catch(N.logError('showing iCloud'));
     pendingICloudUrl = null;
     icloudWebShown = true;
-    if (icloudFrozen) setTimeout(unfreeze, 150);  // the live view is back on top: drop the picture of it
+    if (icloudFrozen) setTimeout(unfreeze, 150);  // reviewed: GTK gives no signal when the live view has painted; the picture stays a moment longer
   }
 
   function syncICloudWeb() {
@@ -769,7 +769,7 @@
         showLive();
       }
     } else if (icloudWebShown) {
-      N.call('hideICloudWeb').catch(() => {});
+      N.call('hideICloudWeb').catch(N.logError('hiding iCloud'));
       icloudWebShown = false;
     }
   }
@@ -922,7 +922,7 @@
     document.getElementById('unlock-hint').hidden = true;
     const input = document.getElementById('unlock-input');
     input.value = '';
-    setTimeout(() => input.focus(), 30);
+    requestAnimationFrame(() => input.focus());  // once it is shown
   }
 
   async function createPassword() {
@@ -1625,7 +1625,8 @@
       const q = input.value.trim().toLowerCase();
       items = all.map((c) => [c, score(c, q)]).filter(([, sc]) => sc > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c).slice(0, 60);
       index = Math.min(index, Math.max(0, items.length - 1));
-      listEl.innerHTML = items.length ? items.map((c, i) => `<div class="palette-item${i === index ? ' active' : ''}" role="option" data-i="${i}">` +
+      // html-safe: the index is a number; titles, sources and keys below go through N.esc
+      listEl.innerHTML = items.length ? items.map((c, i) => `<div class="palette-item${i === index ? ' active' : ''}" role="option" data-i="${i}">` + // html-safe: see above
         `<span class="palette-icon">${N.icon(c.icon || 'command')}</span><span class="palette-title">${N.esc(c.title)}</span>` +
         `${sourceName(c) ? `<span class="palette-source">${N.esc(sourceName(c))}</span>` : ''}` +
         `${c.keys.length ? `<kbd>${N.esc(c.keys[0])}</kbd>` : ''}</div>`).join('')
@@ -1651,7 +1652,7 @@
     listEl.addEventListener('click', (e) => { const row = e.target.closest('[data-i]'); if (row) run(items[+row.dataset.i]); });
     backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
     draw();
-    setTimeout(() => input.focus(), 20);
+    requestAnimationFrame(() => input.focus());  // once it is laid out
   };
 
   function setTextSize(delta) {
@@ -1752,11 +1753,11 @@
 
   // Background mode hides the window instead of closing it: save what is being edited.
   N.beforeHide = async function () {
-    try { await N.editor.flush(); } catch (_) { /* nothing to save */ }
+    await N.editor.flush().catch(N.logError('saving before hiding'));
   };
 
   N.beforeQuit = async function () {
-    try { await leaveCurrent(); } catch (_) { /* quitting anyway */ }
+    await leaveCurrent().catch(N.logError('leaving the note before quitting'));  // unsaved edits are checked next
     if (N.editor.hasUnsaved() && !(await N.editor.retrySaves())) {
       N.send('holdQuit');  // Python would otherwise close the window after a few seconds
       const quit = await N.ui.confirm('Some changes couldn’t be saved',

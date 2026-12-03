@@ -1,5 +1,6 @@
 """Cahier's entry point: the GTK application, start-up and background mode."""
 
+import contextlib
 import html
 import os
 import re
@@ -87,10 +88,8 @@ AUTOSTART = os.path.join(GLib.get_user_config_dir(), "autostart", APP_ID + ".des
 def set_autostart(enabled):
     """Start the app hidden at login (background mode), with the launcher this copy was started from."""
     if not enabled:
-        try:
+        with contextlib.suppress(FileNotFoundError):  # already off
             os.remove(AUTOSTART)
-        except FileNotFoundError:
-            pass
         return
     launcher = os.path.realpath(sys.argv[0]) if os.path.basename(sys.argv[0]) == SLUG else SLUG
     os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)

@@ -140,7 +140,7 @@
         entry.readyResolve = resolve;
         setTimeout(() => reject(new Error('The plugin did not start')), READY_MS);
       });
-      entry.ready.catch(() => {});
+      entry.ready.catch(() => {});  // reviewed: only stops an unhandled-rejection report; invoke() awaits it and fails
       entry.frame = f;
       frameHost().appendChild(f);
     }
@@ -381,7 +381,7 @@
       onOpen: (sheet) => {
         const el = sheet.querySelector('.plugin-prompt');
         el.addEventListener('input', () => { typed = el.value; });
-        setTimeout(() => el.focus(), 40);
+        requestAnimationFrame(() => el.focus());  // once the dialog is laid out
       },
     });
     return r.button === 'ok' ? typed : null;
@@ -398,7 +398,7 @@
   // A native plugin's Python side sends its web part an event (NativeHost.emit).
   P.nativeEvent = function (id, event, data) {
     const entry = active.get(id);
-    if (entry && entry.events.has(event)) P.invoke(id, 'event', event, data).catch(() => {});
+    if (entry && entry.events.has(event)) P.invoke(id, 'event', event, data).catch(N.logError(`plugin ${id}: ${event}`));
   };
 
   // ---------------------------------------------------------------- blocks

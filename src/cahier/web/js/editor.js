@@ -141,7 +141,7 @@
     touch() {
       this.pending = true;
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.commit(), 700);
+      this.timer = setTimeout(() => this.commit(), 700);  // reviewed: typing within 0.7 s is one undo step
     }
     commit() {
       clearTimeout(this.timer);
@@ -257,7 +257,7 @@
   function markDirty() {
     dirty = true;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => E.flush(), 450);
+    saveTimer = setTimeout(() => E.flush(), 450);  // reviewed: saves once typing pauses
     refreshHighlightsSoon();
   }
 
@@ -935,7 +935,7 @@
     const frame = document.getElementById('img-frame');
     if (!imgSel || !root || !root.contains(imgSel) || readOnly) { hideImageFrame(); return; }
     if (!frame.firstChild) {
-      frame.innerHTML = ['nw', 'ne', 'sw', 'se'].map((c) => `<span class="img-handle ${c}" data-corner="${c}"></span>`).join('');
+      frame.innerHTML = ['nw', 'ne', 'sw', 'se'].map((c) => `<span class="img-handle ${c}" data-corner="${c}"></span>`).join('');  // html-safe: fixed names
       frame.addEventListener('mousedown', startImageResize);
     }
     const scroller = document.getElementById('editor-scroll');
@@ -1089,7 +1089,7 @@
         .map((h) => `<span class="nt-audio-bar" style="height:${N.clamp(h, 8, 100)}%"></span>`).join('');
       card.classList.remove('playing');
       card.setAttribute('contenteditable', 'false');
-      card.innerHTML = `<span class="nt-audio-play">${N.icon('play')}</span><span class="nt-audio-wave">${bars}</span>` +
+      card.innerHTML = `<span class="nt-audio-play">${N.icon('play')}</span><span class="nt-audio-wave">${bars}</span>` +  // html-safe: bars is markup built here from numbers
         `<span class="nt-audio-time" data-time="${clock(+card.dataset.duration)}"></span>`;
       if (player && (player.card === card || (!player.card.isConnected && player.card.getAttribute('href') === card.getAttribute('href')))) {
         player.card = card;
@@ -1171,8 +1171,8 @@
       if (wave) {
         const seek = () => { audio.currentTime = N.clamp((e.clientX - r.left) / r.width, 0, 1) * audio.duration; };
         if (audio.readyState >= 1) seek(); else audio.addEventListener('loadedmetadata', seek, { once: true });
-        if (audio.paused) audio.play().catch(() => {});
-      } else if (audio.paused) audio.play().catch(() => {});
+        if (audio.paused) audio.play().catch(N.logError('playing audio'));
+      } else if (audio.paused) audio.play().catch(N.logError('playing audio'));
       else audio.pause();
     };
     if (audio.src) go(); else ready.then(go);
@@ -1241,7 +1241,9 @@
       try {
         const res = await N.call('saveAttachment', 'pasted.' + ext, src.split(',', 2)[1], E.noteId());
         img.setAttribute('src', res.uri);
-      } catch (_) { /* keep inline data */ }
+      } catch (err) {  // the photo stays in the note as inline data, which works; the upload is retried on the next paste
+        N.logError('storing a pasted photo')(err);
+      }
     }
     E.changed();
   }

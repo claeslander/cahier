@@ -337,7 +337,7 @@ works.
    examples.
 3. **Professional maintenance:** one check command, tests on every level, CI pipelines, release
    automation, and a codebase that AI agents work on consistently (section 12).
-4. **Deslopify:** research first, then a cleanup of everything that is careless, tangled or typical of
+4. **Code health:** research first, then a cleanup of everything that is careless, tangled or typical of
    AI-written code, with rules and checks so it doesn't come back (section 13).
 5. **First-party plugins:** Math and iCloud moved out; Productivity and the importers; the "Coming
    from" screen.
@@ -479,7 +479,7 @@ On GitHub (where the project is), with Salsa CI added for the Debian packaging o
 - [OpenSSF Scorecard](https://github.com/ossf/scorecard)
 - [Ruff and type checking setup](https://docs.docker.com/guides/python/lint-format-typing/)
 
-## 13. Phase 4: deslopify
+## 13. Phase 4: code health
 
 The code was written fast, much of it with AI help, and it shows in places: fallbacks that hide errors
 instead of reporting them, code that does one thing in several ways, functions that grew to hundreds of

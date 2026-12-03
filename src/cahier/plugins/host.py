@@ -218,7 +218,7 @@ class PluginHost:
                 raise ManifestError(f"{plugin.manifest['main']} has no activate(host) function")
             module.activate(NativeHost(self, plugin))
             plugin.native = module
-        except Exception as exc:
+        except Exception as exc:  # boundary: a plugin's code may fail in any way; it is shown in Settings
             traceback.print_exc()
             plugin.native_error = f"{type(exc).__name__}: {exc}"
             self._unregister(plugin)
@@ -228,7 +228,7 @@ class PluginHost:
         if module is not None and callable(getattr(module, "deactivate", None)):
             try:
                 module.deactivate()
-            except Exception:
+            except Exception:  # boundary: a plugin failing to stop must not stop the others
                 traceback.print_exc()
         self._unregister(plugin)
 

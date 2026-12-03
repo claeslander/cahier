@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import time
 
 from .attachments import rewrite_legacy_uris
@@ -639,8 +640,8 @@ class Store:
         for r in self.db.execute("SELECT key, value FROM settings"):
             try:
                 out[r["key"]] = json.loads(r["value"])
-            except ValueError:
-                pass
+            except ValueError:  # a damaged setting falls back to its default, and says so
+                print(f"Setting {r['key']} is damaged and is ignored", file=sys.stderr)
         return out
 
     def get_setting(self, key, default=None):

@@ -253,7 +253,7 @@ def main(argv):
 if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv))
-    except Exception as exc:  # fail closed: a guard that can't check must not let anything through
+    except Exception as exc:  # boundary: fail closed: a guard that can't check must not let anything through
         print(f"Secret guard could not check ({exc.__class__.__name__}: {exc}); refusing to be safe.",
               file=sys.stderr)
         sys.exit(1)

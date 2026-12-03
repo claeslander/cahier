@@ -68,7 +68,7 @@
           // Back in: no need to walk through the import again.
           go('reconnected', { account: ev.account, waiting: false });
           N.send('icloudSyncNow');
-          setTimeout(close, 1400);
+          setTimeout(close, 1400);  // reviewed: the success message stays readable before closing
           break;
         }
         go('scanning', { account: ev.account, waiting: false, notice: '', records: 0 });

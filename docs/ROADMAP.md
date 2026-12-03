@@ -78,7 +78,7 @@ For the maintainer (repository settings, can't be done from the code):
 
 ## Next phases
 
-1. **Phase 4, deslopify** (PROPOSAL section 13): starts with in-depth research into the mistakes
+1. **Phase 4, code health** (PROPOSAL section 13): starts with in-depth research into the mistakes
    typically made in AI-assisted ("vibe-coded") code and into code maintenance practice, written down
    as a checklist before any code changes.
 2. **Phase 5**: first-party plugins (Math and iCloud moved out, Productivity, importers).

@@ -294,7 +294,7 @@
       // Focus the first text field; without one, the default (primary) button, like macOS.
       const first = sheet.querySelector('input:not([type="checkbox"]):not([type="radio"])');
       const primaryBtn = btns.querySelector('.push-btn.primary') || btns.lastElementChild;
-      setTimeout(() => (first ? first.focus() : primaryBtn.focus()), 30);
+      requestAnimationFrame(() => (first ? first.focus() : primaryBtn.focus()));  // once the dialog is laid out
       if (opts.onOpen) opts.onOpen(sheet);
     });
   };
@@ -326,6 +326,6 @@
     }
     root().appendChild(t);
     requestAnimationFrame(() => t.classList.add('show'));
-    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, action ? 6000 : 2200);
+    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, action ? 6000 : 2200);  // reviewed: how long a message stays
   };
 })(window.N = window.N || {});

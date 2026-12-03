@@ -14,6 +14,7 @@ import html
 import os
 import re
 import shutil
+import sys
 import traceback
 import urllib.parse
 
@@ -103,5 +104,5 @@ def wipe_file(path):
         traceback.print_exc()
     try:
         os.remove(path)
-    except OSError:
-        pass
+    except OSError as exc:  # overwritten already, so nothing readable is left behind
+        print(f"Could not remove {path}: {exc}", file=sys.stderr)

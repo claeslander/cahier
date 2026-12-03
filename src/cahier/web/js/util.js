@@ -23,6 +23,9 @@
 
   N.isMod = (e) => e.ctrlKey || e.metaKey;
 
+  // For a promise whose failure needs no handling beyond being reported: .catch(N.logError('what'))
+  N.logError = (what) => (err) => N.send('log', `${what} failed:`, String((err && err.stack) || err));
+
   N.fileToBase64 = (file) => new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',', 2)[1] || '');

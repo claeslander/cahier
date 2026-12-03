@@ -50,6 +50,7 @@ STEPS = [
     # (name, fast, command builder)
     ("secret-guard", True, lambda: [sys.executable, "tools/secret_guard.py", "pending"]),
     ("text-rules", True, lambda: [sys.executable, "tools/check_text.py"]),
+    ("code-health", True, lambda: [sys.executable, "tools/code_health.py", "--check"]),
     ("python-lint", True, lambda: [tool("ruff", VENV_BIN), "check", "--output-format", "concise", *PY_PATHS]),
     ("js-lint", True, lambda: [tool("eslint", NODE_BIN), "--config", "tools/dev/eslint.config.mjs", *JS_PATHS]),
     ("unit-tests", True, lambda: [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"]),
