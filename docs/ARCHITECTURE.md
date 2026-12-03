@@ -3,7 +3,7 @@
 Cahier is a GTK 3 window hosting one WebKitGTK view. Everything you see is HTML, CSS and JavaScript;
 everything that touches the disk, the window or the system is Python. They talk over a small JSON
 bridge. Plugins add to both sides without touching either's insides. Where this is going:
-[PROPOSAL.md](PROPOSAL.md); where the work stands: [HANDOFF.md](HANDOFF.md).
+[PROPOSAL.md](PROPOSAL.md); where the work stands: [ROADMAP.md](ROADMAP.md).
 
 ## Component graph
 

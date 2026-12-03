@@ -163,7 +163,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; }
 .view-gallery.gallery-open #list-pane { display: none; }
 .view-gallery.gallery-open #editor-pane { display: flex; }
 
-/* iCloud view (prototype): iCloud Notes on the web takes the place of the list and the editor. */
+/* iCloud view: iCloud Notes on the web takes the place of the list and the editor. */
 #icloud-pane { display: none; flex: 1; min-width: 0; flex-direction: column; background: var(--editor-bg); }
 #icloud-area { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; align-items: center;
   justify-content: center; color: var(--secondary); font-size: 13px; }
@@ -176,7 +176,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; }
 /* iCloud steps aside while a sheet or menu of the app is open: no "Loading" text behind it then. */
 body.icloud-covered #icloud-area > * { visibility: hidden; }
 
-/* iCloud / Local switch, where the sidebar button used to be. */
+/* The places switch (iCloud / Local) at the top of the sidebar. */
 .mode-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--seg-bg); }
 .mode-btn { height: 22px; padding: 0 10px; border-radius: 5px; font-size: 12px; font-weight: 500; color: var(--secondary); }
 .mode-btn:hover { color: var(--text); }

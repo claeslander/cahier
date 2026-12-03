@@ -133,9 +133,6 @@ class Store:
                 ("Notes", time.time()),
             )
             self.db.commit()
-        # Records of the removed iCloud push feature.
-        self.db.execute("DELETE FROM imports WHERE source LIKE 'icloud-push%'")
-        self.db.commit()
         self.purge_trash()
         if not self.get_setting("store.scrubbed"):
             self.scrub()

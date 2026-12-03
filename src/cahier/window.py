@@ -117,6 +117,8 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
 
         self.webview.connect("decide-policy", self._on_decide_policy)
         self.webview.connect("context-menu", self._on_context_menu)
+        self.webview.connect("context-menu-dismissed", self._on_context_menu_dismissed)
+        self._context_menu_open = False
         self.webview.connect("button-press-event", self._on_button_press)
         self.webview.connect("button-release-event", self._on_button_release)
         self.webview.connect("motion-notify-event", self._on_motion)
@@ -297,7 +299,15 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         self.eval_js(f"window.N && N.onWindowState && N.onWindowState({{maximized: {'true' if maximized else 'false'}}})")
         return False
 
+    def _on_context_menu_dismissed(self, *_):
+        self._context_menu_open = False
+        self._on_active_changed()
+
     def _on_active_changed(self, *_):
+        # The right-click menu is a window of its own: while it is open the window only looks inactive.
+        # Telling the page would blur an open locked note as if the user had left (privacy blur).
+        if self._context_menu_open:
+            return
         self.eval_js(f"window.N && N.onWindowActive && N.onWindowActive({'true' if self.is_active() else 'false'})")
 
     # ----------------------------------------------------------- web policy
@@ -348,7 +358,10 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         uri = hit.get_image_uri() if hit.context_is_image() else None
         if uri:
             self._photo_copy_item(menu, uri)
-        return menu.get_n_items() == 0
+        if menu.get_n_items() == 0:
+            return True  # nothing to show
+        self._context_menu_open = True
+        return False
 
     def _photo_copy_item(self, menu, uri):
         action = Gio.SimpleAction.new("copy-image", None)

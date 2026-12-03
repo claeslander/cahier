@@ -1,8 +1,15 @@
 # Writing a plugin for Cahier
 
 A plugin is a folder with a `plugin.json` and, usually, one JavaScript file. No build step, no
-toolchain, no account. This page gets you from nothing to a working plugin; [api.md](api.md) lists
-every call, and [api.d.ts](api.d.ts) gives your editor autocompletion.
+toolchain, no account.
+
+| Page | For |
+| --- | --- |
+| This page | A first plugin in five minutes, permissions, sharing |
+| [tutorial.md](tutorial.md) | Building a real plugin step by step: a block type with settings, debugging, testing, sharing |
+| [how-it-works.md](how-it-works.md) | What happens inside: finding, checking, the sandbox, blocks in notes, native plugins |
+| [api.md](api.md) | Every field of `plugin.json` and every call, with the permission it needs |
+| [api.d.ts](api.d.ts) | Types, for autocompletion in your editor |
 
 ## Your first plugin in five minutes
 

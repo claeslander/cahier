@@ -56,7 +56,8 @@ test('typing rules replace text as it is typed', async () => {
   document.execCommand('insertText', false, '>');
   document.execCommand('insertText', false, ' b..');
   document.execCommand('insertText', false, '.');
-  assert(N.editor.plainText().endsWith('a→ b…'), JSON.stringify(N.editor.plainText().slice(-10)));
+  // Newer WebKit ends innerText with a line break: compare without trailing whitespace.
+  assert(N.editor.plainText().trimEnd().endsWith('a→ b…'), JSON.stringify(N.editor.plainText().slice(-10)));
 });
 
 test('a callout is inserted between lines and saved as data plus fallback', async () => {

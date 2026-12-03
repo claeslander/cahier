@@ -143,8 +143,12 @@ The full list is under ⋯ → *Keyboard Shortcuts*.
 Settings → Plugins turns plugins on and off, installs one from a file and loads one you are writing
 from its folder. Web plugins run in a sandbox with only the permissions they list; plugins with Full
 Access are labelled. Every command, the plugins' included, is in the command palette
-(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>). Writing one takes two files: see
-[docs/plugins](docs/plugins/README.md) and the [examples](examples/plugins).
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
+
+Anyone can write a plugin: a folder with a `plugin.json` and a JavaScript file, no build step. Start with
+the [guide](docs/plugins/README.md), build a real one with the [tutorial](docs/plugins/tutorial.md), read
+[how plugins work](docs/plugins/how-it-works.md), and look up every call in the
+[API reference](docs/plugins/api.md). Four [example plugins](examples/plugins) show the different kinds.
 
 ## Development
 

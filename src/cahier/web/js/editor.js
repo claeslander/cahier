@@ -661,39 +661,92 @@
     if (li) toggleChecked(li);
   };
 
+  // Indenting and outdenting list items is done by hand, like building lists: WebKit's indent leaves a
+  // nested list without its kind, and its outdent wraps the text in a styled span with a stray break.
+  // A nested list sits right after the item above it: <ul><li>a</li><ul><li>b</li></ul></ul>, the shape
+  // notes already have.
+  const isList = (el) => !!el && (el.tagName === 'UL' || el.tagName === 'OL');
+
+  // The items Tab and Shift+Tab act on: the one with the caret, or the selected ones of its list.
+  function itemsToMove(r) {
+    const first = closestIn(r.startContainer, 'li');
+    if (!first) return [];
+    const last = closestIn(r.endContainer, 'li');
+    const items = [first];
+    if (last && last !== first && last.parentElement === first.parentElement) {
+      for (let n = first.nextElementSibling; n && n !== last; n = n.nextElementSibling) if (n.tagName === 'LI') items.push(n);
+      items.push(last);
+    }
+    return items;
+  }
+
+  function indentItems(items) {
+    const list = items[0].parentElement;
+    let nested = items[0].previousElementSibling;
+    if (!isList(nested)) {  // no nested list right above: start one, of the same kind
+      nested = list.cloneNode(false);
+      items[0].before(nested);
+    }
+    for (const li of items) nested.appendChild(li);
+    const below = nested.nextElementSibling;
+    if (isList(below) && below.tagName === nested.tagName) {  // one nested list, not two in a row
+      while (below.firstChild) nested.appendChild(below.firstChild);
+      below.remove();
+    }
+  }
+
+  // Returns false when the items were at the top level and became plain lines (unList keeps the caret).
+  function outdentItems(items) {
+    const list = items[0].parentElement;
+    const outer = list.parentElement;
+    if (!isList(outer) && !(outer && outer.tagName === 'LI')) {
+      unList(items);
+      return false;
+    }
+    const tail = list.cloneNode(false);  // the items after them stay nested, below them
+    for (let n = items[items.length - 1].nextSibling; n;) { const next = n.nextSibling; tail.appendChild(n); n = next; }
+    let anchor = outer.tagName === 'LI' ? outer : list;
+    for (const li of items) { anchor.after(li); anchor = li; }
+    if (tail.firstChild) anchor.after(tail);
+    if (!list.firstElementChild) list.remove();
+    return true;
+  }
+
+  function moveItems(move) {
+    const r = rangeInEditor();
+    const items = r ? itemsToMove(r) : [];
+    if (!items.length) return false;
+    history.commit();
+    const caretItem = closestIn(r.startContainer, 'li');
+    const offset = saveSelectionRelative(caretItem);
+    if (move(items)) restoreSelectionRelative(caretItem, offset);
+    E.changed();
+    history.commit();
+    return true;
+  }
+
   E.indent = function () {
     if (readOnly) return;
     ensureSelection();
+    if (moveItems((items) => { indentItems(items); return true; })) return;
     history.commit();
-    const r = rangeInEditor();
-    const li = closestIn(r.startContainer, 'li');
-    if (li) {
-      const parent = li.parentElement;
-      exec('indent');
-      const nl = closestIn(sel().anchorNode, 'ul, ol');
-      if (nl && nl !== parent) setKind(nl, kindOf(parent));
-    } else {
-      const block = blockOf(r.startContainer) || root.firstElementChild;
-      if (!block || block.tagName === 'TD') return;
-      block.dataset.indent = Math.min(8, (+block.dataset.indent || 0) + 1);
-      E.changed();
-    }
+    const block = blockOf(rangeInEditor().startContainer) || root.firstElementChild;
+    if (!block || block.tagName === 'TD') return;
+    block.dataset.indent = Math.min(8, (+block.dataset.indent || 0) + 1);
+    E.changed();
     history.commit();
   };
 
   E.outdent = function () {
     if (readOnly) return;
     ensureSelection();
+    if (moveItems(outdentItems)) return;
     history.commit();
-    const r = rangeInEditor();
-    if (closestIn(r.startContainer, 'li')) exec('outdent');
-    else {
-      const block = blockOf(r.startContainer);
-      if (block && block.dataset.indent) {
-        const n = +block.dataset.indent - 1;
-        if (n > 0) block.dataset.indent = n; else delete block.dataset.indent;
-        E.changed();
-      }
+    const block = blockOf(rangeInEditor().startContainer);
+    if (block && block.dataset.indent) {
+      const n = +block.dataset.indent - 1;
+      if (n > 0) block.dataset.indent = n; else delete block.dataset.indent;
+      E.changed();
     }
     history.commit();
   };

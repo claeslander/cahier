@@ -346,7 +346,7 @@ works.
 7. **Release:** translations; accessibility; locked notes v2; `debian/`, AppStream add-ons,
    autopkgtest, a release tarball; the ITP; Flathub. (The native look came earlier, after phase 2.)
    Before the first release, everything that only existed to move the one user of "Notes for Debian"
-   over is removed (the list is in HANDOFF.md, "Remove before the first release").
+   over is removed (the list is in ROADMAP.md, "Remove before the first release").
 8. **Later:** GTK 4 / WebKitGTK 6.0, Markdown Folder, a GNOME search provider, FTS5 and the virtual
    note list.
 
@@ -365,7 +365,7 @@ works.
 8. **Git history:** leave Apple's screenshots in the history (recommended: rewriting it breaks every
    clone), or rewrite it.
 9. **AI disclosure:** say in CONTRIBUTING.md and in pull request descriptions that AI tools are used,
-   never in commit messages (recommended: matches Debian's 2026 resolution and your no-attribution
+   never in commit messages (recommended: matches Debian's 2026 resolution and the project's no-attribution
    rule), or not at all.
 10. **Commit messages:** keep today's descriptive sentences, or switch to Conventional Commits so the
     changelog, NEWS and AppStream release notes are generated (recommended once others contribute).
