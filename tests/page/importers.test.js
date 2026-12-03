@@ -19,7 +19,7 @@ test('Obsidian: folders, tags, links as text, pictures stored, hidden folders le
   eq(folderName(r.byTitle('Plans').folderId), 'Work');
   eq(r.byTitle('Ideas').tags.sort(), ['project', 'writing']);
   assert(r.bodies.Ideas.includes('the plans') && !r.bodies.Ideas.includes('[['), r.bodies.Ideas);
-  assert(/<img[^>]+src="notes-file:\/\/attachment\/[0-9a-f]{12}-imported\.png"/.test(r.bodies.Ideas), 'the picture is not a stored file');
+  assert(/<img[^>]+src="notes-file:\/\/attachment\/[0-9a-f]{12}-imported\.png"/.test(r.bodies.Ideas), `the picture is not a stored file: ${r.bodies.Ideas.slice(0, 400)}`);
   assert(r.bodies.Plans.includes('data-checked="true"'), 'the ticked item');
 });
 
