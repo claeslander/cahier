@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Make a release: tools/release 0.3.0
+
+1. Refuses unless the working tree is clean, the version is newer, NEWS.md has a section for it and
+   tools/check passes.
+2. Sets the version in src/cahier/__init__.py, meson.build and the AppStream metadata (with the release
+   notes from NEWS.md), dates the NEWS.md section, and commits.
+3. Makes a signed tag (git tag -s: set up a signing key first) and builds
+   dist/cahier-<version>.tar.xz with its SHA-256.
+
+It pushes nothing: the last lines say what to push.
+"""
+
+import datetime
+import hashlib
+import html
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+METAINFO = os.path.join(ROOT, "data", "io.github.claeslander.Cahier.metainfo.xml")
+
+
+def run(*cmd, **kw):
+    return subprocess.run(cmd, cwd=ROOT, check=True, text=True, capture_output=True, **kw).stdout
+
+
+def fail(message):
+    print(f"Not released: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def current_version():
+    with open(os.path.join(ROOT, "src", "cahier", "__init__.py"), encoding="utf-8") as fh:
+        return re.search(r'__version__ = "([^"]+)"', fh.read()).group(1)
+
+
+def as_tuple(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def news_items(version):
+    with open(os.path.join(ROOT, "NEWS.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    m = re.search(rf"^## {re.escape(version)} \(unreleased\)\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        fail(f'NEWS.md has no "## {version} (unreleased)" section')
+    items = [re.sub(r"\s+", " ", i).strip() for i in re.split(r"^- ", m.group(1), flags=re.M) if i.strip()]
+    if not items:
+        fail(f"the NEWS.md section for {version} is empty")
+    return items
+
+
+def replace_in(path, pattern, new, count=1):
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    text, n = re.subn(pattern, new, text, count=count, flags=re.M)
+    if n != count:
+        fail(f"could not update {os.path.relpath(path, ROOT)}")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def main():
+    if len(sys.argv) != 2 or not re.fullmatch(r"\d+\.\d+\.\d+", sys.argv[1]):
+        fail("give the new version, such as tools/release 0.3.0")
+    version, old = sys.argv[1], current_version()
+    if as_tuple(version) <= as_tuple(old) and not (version == old and "unreleased" in open(os.path.join(ROOT, "NEWS.md")).read()):
+        fail(f"{version} is not newer than {old}")
+    if run("git", "status", "--porcelain").strip():
+        fail("the working tree has changes; commit or stash them first")
+    items = news_items(version)
+    print("Running tools/check ...", flush=True)
+    if subprocess.run([os.path.join(ROOT, "tools", "check")], cwd=ROOT).returncode:
+        fail("tools/check failed")
+
+    today = datetime.date.today().isoformat()
+    replace_in(os.path.join(ROOT, "src", "cahier", "__init__.py"), r'^__version__ = "[^"]+"', f'__version__ = "{version}"')
+    replace_in(os.path.join(ROOT, "meson.build"), r"^  version: '[^']+',", f"  version: '{version}',")
+    notes = "".join(f"\n          <li>{html.escape(i)}</li>" for i in items)
+    release = (f'<release version="{version}" date="{today}">\n      <description>\n        <ul>{notes}\n        </ul>\n'
+               f"      </description>\n    </release>\n    ")
+    with open(METAINFO, encoding="utf-8") as fh:
+        meta = fh.read()
+    meta = re.sub(rf'\s*<release version="{re.escape(version)}".*?</release>', "", meta, flags=re.S)  # a draft of it
+    meta = meta.replace("<releases>\n    ", "<releases>\n    " + release, 1)
+    with open(METAINFO, "w", encoding="utf-8") as fh:
+        fh.write(meta)
+    replace_in(os.path.join(ROOT, "NEWS.md"), rf"^## {re.escape(version)} \(unreleased\)", f"## {version} ({today})")
+    run("appstreamcli", "validate", "--no-net", METAINFO)
+
+    run("git", "commit", "-am", f"Release {version}")
+    if subprocess.run(["git", "tag", "-s", f"v{version}", "-m", f"Cahier {version}"], cwd=ROOT).returncode:
+        fail("could not sign the tag: set up a signing key (git config user.signingkey); the release commit is made, "
+             f"tag it with git tag -s v{version} once the key works")
+    os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
+    tarball = os.path.join(ROOT, "dist", f"cahier-{version}.tar.xz")
+    archive = subprocess.run(["git", "archive", "--format=tar", f"--prefix=cahier-{version}/", f"v{version}"],
+                             cwd=ROOT, check=True, capture_output=True).stdout
+    with open(tarball, "wb") as out:
+        out.write(subprocess.run(["xz", "-9", "-c"], input=archive, check=True, capture_output=True).stdout)
+    with open(tarball, "rb") as fh:
+        digest = hashlib.sha256(fh.read()).hexdigest()
+    with open(tarball + ".sha256", "w", encoding="utf-8") as fh:
+        fh.write(f"{digest}  {os.path.basename(tarball)}\n")
+    print(f"\nReleased {version}: {os.path.relpath(tarball, ROOT)} (sha256 {digest[:16]}...)")
+    print(f"Next: git push origin HEAD v{version}, then attach the tarball and its .sha256 to the GitHub release.")
+
+
+if __name__ == "__main__":
+    main()

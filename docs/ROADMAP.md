@@ -47,30 +47,34 @@ enough detail to pick it up without other context. It is updated at every milest
 - New app icon; every dialog can be moved by dragging; long dialogs scroll; dividers drawn on a solid
   base; screen-by-screen fixes in both themes.
 
-### Phase 3: professional maintenance (in progress)
+### Phase 3: professional maintenance
 
-Done:
-- `tools/check`: secret guard, text rules, Ruff, ESLint, unit tests, packaging validation, page tests.
-- Page tests in the real app (`tests/page`): security, registries, sanitizer, the plugin sandbox and
-  every example plugin, both styles, movable dialogs, Settings.
-- An upgrade test from a version 0.1 database (`tests/fixtures/notes-v0.1.sql`).
-- Git hooks run the fast checks and the text rules on commit messages.
-- CI on GitHub (`.github/workflows/ci.yml`): lint once; tests and page tests on Debian stable, Debian
-  testing and the latest Ubuntu LTS; Meson build and `.deb`; nightly. Dependabot keeps the pinned
-  actions current. The first run found a real crash (no SVG loader); fixed.
+- `tools/check`: secret guard, text rules, Ruff, ESLint, unit tests, property tests (Hypothesis),
+  packaging validation, page tests. The git hooks run the fast steps and check commit messages.
+- Page tests in the real app (`tests/page`): security, registries, sanitizer, the plugin sandbox and every
+  example plugin, both styles, movable dialogs, lists, accessibility (names and roles for screen readers).
+- An upgrade test from a version 0.1 database; property tests that found and fixed three ways damaged
+  Apple note data escaped as the wrong kind of error.
+- CI on GitHub: lint and property tests once; tests and page tests on Debian stable, Debian testing and the
+  latest Ubuntu LTS; Meson build and `.deb`; nightly. CodeQL and the OpenSSF Scorecard (they run on `main`
+  and on pull requests). Dependabot keeps the pinned actions current.
+- `tools/release` (version everywhere, release notes from `NEWS.md`, signed tag, tarball and checksum);
+  `NEWS.md`; a test that the version numbers agree.
+- `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, a code of conduct, issue and pull request templates,
+  `CODEOWNERS`, decision records in `docs/decisions/`.
 
-Still to do:
-1. `AGENTS.md` (with `CLAUDE.md` pointing to it), shared agent settings in `.claude/settings.json`, the
-   secret guard as a hook in the repository, and skills for repeated jobs (PROPOSAL 12.5).
-2. `CONTRIBUTING.md`, `SECURITY.md`, a code of conduct, issue and pull request templates,
-   `CODEOWNERS`, decision records in `docs/decisions/`.
-3. Visual comparison of the main screens in both styles and themes against approved images.
-4. Property-based tests with Hypothesis for the Apple Notes decoder, Markdown, the sanitizer and
-   manifests.
-5. Accessibility checks of the AT-SPI tree in the page tests.
-6. CodeQL, the OpenSSF Scorecard workflow, and release automation (`tools/release`, signed tags,
-   release notes).
-7. Protect `main` on GitHub: pull requests with passing CI only (a repository setting).
+Postponed, on purpose:
+- **Pixel comparison of screenshots.** Fonts and WebKit rendering differ between the distributions CI
+  tests on, so approved images would be needed per distribution, and the look still changes (the Classic
+  style goes in phase 7). The page tests check the visual facts that matter (style, icons, window
+  buttons, solid dividers, dialog sizes). Add it once the look is final, with approved images generated
+  in CI per distribution.
+
+For the maintainer (repository settings, can't be done from the code):
+- Protect `main`: changes only through pull requests, with the CI checks required, and `CODEOWNERS`
+  review required.
+- Turn on private vulnerability reporting (Settings → Code security), which `SECURITY.md` points to.
+- A signing key for release tags (`git config user.signingkey`), used by `tools/release`.
 
 ## Next phases
 
