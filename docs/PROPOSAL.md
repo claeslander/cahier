@@ -1,6 +1,6 @@
 # Proposal: a notes app for Debian and Ubuntu, with plugins
 
-Status: proposal, nothing implemented yet. Branch: `packaging-and-plugins`.
+Status: proposal, nothing implemented yet. Branch: `cahier`.
 
 ## 1. Goal
 
