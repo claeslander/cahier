@@ -5,6 +5,44 @@
 
   // ---------------------------------------------------------- traffic lights
 
+  // ------------------------------------------------------------ movable dialogs
+
+  // Every dialog can be moved: drag it by any part that isn't a control (its title, its text, empty
+  // space). It stays at least partly inside the window.
+  const NOT_A_HANDLE = 'button, input, textarea, select, option, a, label, canvas, [contenteditable="true"], ' +
+    '.menu-item, .palette-item, .plugins-list, .pref-tab, .switch, .shortcuts, .imp-list, [data-no-drag]';
+  const KEEP_VISIBLE = 60;
+
+  UI.movable = function (el) {
+    let start = null;
+    const offset = { x: 0, y: 0 };
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || e.target.closest(NOT_A_HANDLE)) return;
+      e.preventDefault();
+      start = { x: e.clientX - offset.x, y: e.clientY - offset.y, rect: el.getBoundingClientRect() };
+      el.classList.add('moving');
+      document.addEventListener('mousemove', onMove, true);
+      document.addEventListener('mouseup', onUp, true);
+    });
+    function onMove(e) {
+      const r = start.rect;
+      const base = { x: r.left - offset.x, y: r.top - offset.y };  // where it sits without moving
+      let x = e.clientX - start.x;
+      let y = e.clientY - start.y;
+      x = Math.min(Math.max(x, KEEP_VISIBLE - r.width - base.x), window.innerWidth - KEEP_VISIBLE - base.x);
+      y = Math.min(Math.max(y, -base.y), window.innerHeight - KEEP_VISIBLE - base.y);
+      offset.x = x;
+      offset.y = y;
+      el.style.translate = `${x}px ${y}px`;
+    }
+    function onUp() {
+      el.classList.remove('moving');
+      document.removeEventListener('mousemove', onMove, true);
+      document.removeEventListener('mouseup', onUp, true);
+    }
+    return el;
+  };
+
   // Window buttons. Classic: the traffic lights at the top left. System: the buttons the desktop's
   // layout names, on its side of the window (layout: { left: [...], right: [...] } of close, minimize,
   // maximize), drawn like the desktop's own.
@@ -223,6 +261,7 @@
       });
       backdrop.appendChild(sheet);
       root().appendChild(backdrop);
+      UI.movable(sheet);
       requestAnimationFrame(() => backdrop.classList.add('open'));
 
       const values = () => Object.fromEntries(N.$$('input', sheet).map((i) => [i.name, i.value]));

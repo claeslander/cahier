@@ -24,6 +24,7 @@
     st.reconnect = !!opts.reconnect;
     el = N.el('<div class="importer-backdrop"><div class="importer" role="dialog" aria-label="Import from iCloud"></div></div>');
     document.getElementById('overlay-root').appendChild(el);
+    N.ui.movable(el.querySelector('.importer'));
     el.addEventListener('click', onClick);
     el.addEventListener('change', onChange);
     document.addEventListener('keydown', onKey, true);

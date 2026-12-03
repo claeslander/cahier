@@ -1491,7 +1491,7 @@
   // --------------------------------------------------- window drag regions
 
   function updateDragRegions() {
-    const overlayOpen = document.querySelector('#overlay-root .sheet-backdrop, #overlay-root .menu, #overlay-root .popover, #overlay-root .importer-backdrop');
+    const overlayOpen = document.querySelector('#overlay-root .sheet-backdrop, #overlay-root .menu, #overlay-root .popover, #overlay-root .importer-backdrop, #overlay-root .palette-backdrop');
     const rect = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
     const visible = (el) => el.offsetParent !== null && el.getBoundingClientRect().width > 0;
     const areas = overlayOpen ? [] : N.$$('.toolbar').filter(visible).map(rect);
@@ -1589,6 +1589,7 @@
       '<div class="palette-search">' + N.icon('command') + '<input type="text" placeholder="Type a command" spellcheck="false" autocomplete="off" aria-label="Command"></div>' +
       '<div class="palette-list" role="listbox"></div></div></div>');
     document.getElementById('overlay-root').appendChild(backdrop);
+    N.ui.movable(backdrop.querySelector('.palette'));
     const input = backdrop.querySelector('input');
     const listEl = backdrop.querySelector('.palette-list');
     const before = document.activeElement;

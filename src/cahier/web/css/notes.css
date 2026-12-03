@@ -645,11 +645,11 @@ body.resize-ne *, body.resize-sw * { cursor: nesw-resize !important; }
 }
 .sheet.wide { width: 520px; max-width: calc(100vw - 40px); text-align: left; }
 .sheet-icon { display: flex; justify-content: center; color: var(--secondary); }
-.sheet-icon svg { width: 60px; height: 60px; }
+.sheet-icon svg, .sheet-icon .icon { width: 60px; height: 60px; }
 .sheet-title { font-weight: 700; font-size: 14px; margin: 10px 0 6px; }
 .sheet.wide .sheet-title { margin-top: 0; font-size: 15px; }
 .sheet-message { font-size: 12px; color: var(--secondary); white-space: pre-line; margin-bottom: 6px; }
-.sheet-body { font-size: 13px; }
+.sheet-body { font-size: 13px; max-height: calc(100vh - 220px); overflow-y: auto; }  /* a long dialog scrolls; its buttons stay in view */
 .sheet-field { display: block; margin-top: 8px; text-align: left; }
 .sheet-field input {
   width: 100%; height: 28px; padding: 0 9px; border-radius: 6px; outline: none;
@@ -1060,6 +1060,9 @@ input.plugin-prompt { width: 100%; box-sizing: border-box; }
   -webkit-mask: var(--sym) center / 84% no-repeat; mask: var(--sym) center / 84% no-repeat;
 }
 
+/* Dialogs can be dragged by their non-control parts (ui.js movable). */
+.sheet.moving, .importer.moving, .palette.moving { cursor: grabbing; }
+
 /* Window buttons drawn like the desktop's (System style); Classic keeps the traffic lights. */
 .traffic.empty, .wm-buttons.empty { display: none; }
 .wm-buttons { display: flex; align-items: center; gap: 8px; margin-left: 10px; flex: none; }
@@ -1075,6 +1078,12 @@ input.plugin-prompt { width: 100%; box-sizing: border-box; }
 
 /* System style: shapes closer to the desktop's. */
 :root[data-style="system"] .tb-btn { border-radius: 6px; }
+/* Icons the desktop's theme doesn't have are drawn: with a heavier line, like the theme's own. */
+:root[data-style="system"] svg.icon { stroke-width: 2.1; }
+/* The desktop's font is often wider than the Classic one: the text styles fit without scrolling. */
+:root[data-style="system"] .fmt { width: 392px; }
+:root[data-style="system"] .fmt-styles button { padding: 6px 7px; }
+:root[data-style="system"] .fmt-styles button.active, :root[data-style="system"][data-theme="dark"] .fmt-styles button.active { color: #fff; }
 :root[data-style="system"] .push-btn { border-radius: 6px; box-shadow: none; font-weight: 500; }
 :root[data-style="system"] .push-btn.primary { background: var(--accent); color: #fff; }
 :root[data-style="system"] .sheet { border-radius: 14px; }
@@ -1082,6 +1091,7 @@ input.plugin-prompt { width: 100%; box-sizing: border-box; }
 :root[data-style="system"] .menu-item { border-radius: 6px; height: 28px; }
 :root[data-style="system"] .menu-item.active { background: var(--hover); color: var(--text); }
 :root[data-style="system"] .menu-item.active .menu-shortcut, :root[data-style="system"] .menu-item.active .menu-arrow { color: var(--secondary); }
+:root[data-style="system"] .menu-item.active .menu-icon { color: var(--icon); }
 :root[data-style="system"] .palette-item.active { background: var(--hover); color: var(--text); }
 :root[data-style="system"] .palette-item.active .palette-source, :root[data-style="system"] .palette-item.active kbd,
 :root[data-style="system"] .palette-item.active .palette-icon { color: var(--secondary); }

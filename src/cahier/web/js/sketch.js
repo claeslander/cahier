@@ -27,6 +27,7 @@
       </div>`);
     backdrop.appendChild(sheet);
     document.getElementById('overlay-root').appendChild(backdrop);
+    N.ui.movable(sheet);
     requestAnimationFrame(() => backdrop.classList.add('open'));
 
     const canvas = sheet.querySelector('canvas');
