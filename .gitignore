@@ -14,3 +14,11 @@ icloud-import-log.json
 attachments/
 mediakeys/
 icloud-web/
+icloud-assets.json
+session.json
+*cookies*
+storage/
+secret-guard.json
+.env
+*.sqlite-*
+*.sqlite3

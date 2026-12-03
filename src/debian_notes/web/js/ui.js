@@ -184,6 +184,7 @@
       const backdrop = N.el('<div class="sheet-backdrop"></div>');
       const sheet = N.el('<div class="sheet" role="dialog"></div>');
       if (opts.wide) sheet.classList.add('wide');
+      if (opts.className) sheet.classList.add(opts.className);
       let html = '';
       if (opts.icon !== false) html += `<div class="sheet-icon">${N.icon(opts.icon || 'notesApp')}</div>`;
       if (opts.title) html += `<div class="sheet-title">${N.esc(opts.title)}</div>`;

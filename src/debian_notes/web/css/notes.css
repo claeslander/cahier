@@ -667,6 +667,18 @@ body.resize-ne *, body.resize-sw * { cursor: nesw-resize !important; }
 .shake { animation: shake 0.35s; }
 
 .prefs { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.sheet.settings-sheet { width: 600px; max-height: calc(100vh - var(--toolbar-h) - 30px); display: flex; flex-direction: column; }
+.settings-sheet .sheet-title { text-align: center; }
+.settings-sheet .sheet-body { min-height: 0; overflow-y: auto; }
+.pref-tabs { display: flex; justify-content: center; gap: 4px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--divider); }
+.pref-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 76px; padding: 6px 0 5px; border-radius: 8px; color: var(--secondary); font-size: 11.5px; }
+.pref-tab .icon { width: 24px; height: 24px; }
+.pref-tab:hover { background: var(--hover); }
+.pref-tab.on { background: var(--hover); color: var(--btn-primary); }
+.pref-tab.on span { color: var(--text); font-weight: 600; }
+.pref-page { display: flex; flex-direction: column; gap: 4px; }
+.pref-control { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.pref-note { margin: -3px 0 2px 21px; font-size: 11.5px; line-height: 1.4; color: var(--secondary); max-width: 330px; }
 .pref-section { margin: 14px 0 2px; padding-bottom: 5px; border-bottom: 1px solid var(--divider); font-size: 13px; font-weight: 700; }
 .pref-section:first-child { margin-top: 2px; }
 .pref-section small { margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--secondary); }

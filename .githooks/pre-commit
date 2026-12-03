@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuses a commit that holds app data, a session, or one of your own secrets. See src/debian_notes/secret_guard.py.
+exec python3 "$(git rev-parse --show-toplevel)/src/debian_notes/secret_guard.py" staged

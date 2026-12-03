@@ -1266,45 +1266,52 @@
     openSettings();
   };
 
+  let settingsTab = 'general';  // the tab Settings opens on: the last one used
+
   function openSettings() {
     const sel = (name, options, value) => `<select name="${name}">` +
       options.map(([v, l]) => `<option value="${v}"${String(v) === String(value) ? ' selected' : ''}>${l}</option>`).join('') + '</select>';
     const check = (name, label, value) =>
       `<label class="pref-check"><input type="checkbox" name="${name}"${value ? ' checked' : ''}><span>${label}</span></label>`;
+    const note = (text) => `<div class="pref-note">${text}</div>`;
+    const row = (label, control, top = false) =>
+      `<div class="pref-row${top ? ' pref-top' : ''}"><span>${label}</span><div class="pref-control">${control}</div></div>`;
+    const tabs = [
+      ['general', 'General', 'gear', `
+        ${row('Appearance:', sel('appearance', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.settings.appearance || 'system'))}
+        ${row('Sidebar:', `${check('noTransparency', 'Disable transparency', noTransparency())}
+          <div class="pref-inline" data-glass-row ${noTransparency() ? 'hidden' : ''}>Transparency ${sel('sidebarGlass', [[0.04, 'Subtle'], [0.1, 'Light'], [0.2, 'Medium']], sidebarGlass() || 0.04)}</div>`, true)}
+        ${row('Background:', `${check('background', 'Keep Notes running in the background', !!S.settings.background)}
+          ${note('Opens instantly: closing only hides Notes. Uses about 650 MB of memory.')}`, true)}`],
+      ['notes', 'Notes', 'allNotes', `
+        ${row('Local notes:', `${check('localEnabled', 'Use Local', localEnabled())}
+          ${note('Notes stored on this computer.')}`, true)}
+        ${row('Sort notes by:', sel('sortBy', [['updated', 'Date Edited'], ['created', 'Date Created'], ['title', 'Title']], S.settings.sortBy || 'updated'))}
+        ${row('List:', `${check('groupByDate', 'Group notes by date', S.settings.groupByDate !== false)}
+          ${check('showCounts', 'Show note counts', S.settings.showCounts !== false)}`, true)}
+        ${row('Locked notes:', S.lock.configured ? '<button class="push-btn" data-pref="changePassword">Change Password…</button>' : '<span class="pref-muted">No password set yet</span>')}`],
+      ['editor', 'Editor', 'pen', `
+        ${row('New notes start with:', sel('newNoteStyle', [['title', 'Title'], ['heading', 'Heading'], ['subheading', 'Subheading'], ['body', 'Body']], S.settings.newNoteStyle || 'title'))}
+        ${row('Default text size:', sel('textSize', [12, 13, 14, 15, 16, 17, 18, 20, 22].map((s) => [s, s + ' pt']), S.settings.textSize || 15))}
+        ${row('Checklists:', check('sortChecked', 'Move checked items to the bottom', !!S.settings.sortChecked), true)}
+        ${row('Typing:', `${check('slashCommands', 'Slash commands', !!S.settings.slashCommands)}
+          ${note('Type / to format a line.')}
+          ${check('math', 'Math formulas', S.settings.math !== false)}
+          ${note('\\pi becomes π, $x^2$ becomes a formula, Ctrl+M inserts one.')}`, true)}`],
+      ['icloud', 'iCloud', 'cloud', `
+        ${row('iCloud notes:', `${check('icloudEnabled', 'Use iCloud', icloudEnabled())}
+          ${note('iCloud Notes on the web, in the app.')}`, true)}`],
+    ];
+    const current = tabs.some(([id]) => id === settingsTab) ? settingsTab : 'general';
     const html = `
       <div class="prefs">
-        <div class="pref-section">General<small>Everywhere in Notes</small></div>
-        <div class="pref-row"><span>Appearance:</span>${sel('appearance', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.settings.appearance || 'system')}</div>
-        <div class="pref-row pref-top"><span>Background:</span><div class="pref-checks">
-          ${check('background', 'Keep Notes running in the background', !!S.settings.background)}
-          <span class="pref-muted">Opens instantly: closing only hides Notes. Uses about 650 MB of memory.</span>
-        </div></div>
-
-        <div class="pref-section">iCloud<small>iCloud Notes on the web, in the app</small></div>
-        <div class="pref-row"><span></span>${check('icloudEnabled', 'Use iCloud', icloudEnabled())}</div>
-
-        <div class="pref-section">Local<small>Notes stored on this computer</small></div>
-        <div class="pref-row"><span></span>${check('localEnabled', 'Use Local', localEnabled())}</div>
-        <div class="pref-row"><span>Default text size:</span>${sel('textSize', [12, 13, 14, 15, 16, 17, 18, 20, 22].map((s) => [s, s + ' pt']), S.settings.textSize || 15)}</div>
-        <div class="pref-row"><span>New notes start with:</span>${sel('newNoteStyle', [['title', 'Title'], ['heading', 'Heading'], ['subheading', 'Subheading'], ['body', 'Body']], S.settings.newNoteStyle || 'title')}</div>
-        <div class="pref-row"><span>Sort notes by:</span>${sel('sortBy', [['updated', 'Date Edited'], ['created', 'Date Created'], ['title', 'Title']], S.settings.sortBy || 'updated')}</div>
-        <div class="pref-row"><span></span><div class="pref-checks">
-          ${check('groupByDate', 'Group notes by date', S.settings.groupByDate !== false)}
-          ${check('sortChecked', 'Sort checked items to the bottom', !!S.settings.sortChecked)}
-          ${check('showCounts', 'Show note counts', S.settings.showCounts !== false)}
-          ${check('slashCommands', 'Slash commands: type / to format a line', !!S.settings.slashCommands)}
-          ${check('math', 'Math: \\pi becomes π, $x^2$ becomes a formula, Ctrl+M', S.settings.math !== false)}
-        </div></div>
-        <div class="pref-row pref-top"><span>Sidebar:</span><div class="pref-checks">
-          ${check('noTransparency', 'Disable transparency', noTransparency())}
-          <div class="pref-inline" data-glass-row ${noTransparency() ? 'hidden' : ''}>Transparency ${sel('sidebarGlass', [[0.04, 'subtle'], [0.1, 'light'], [0.2, 'medium']], sidebarGlass() || 0.04)}</div>
-        </div></div>
-        <div class="pref-row"><span>Locked notes:</span><div>
-          ${S.lock.configured ? '<button class="push-btn" data-pref="changePassword">Change Password…</button>' : '<span class="pref-muted">No password set yet</span>'}
-        </div></div>
+        <div class="pref-tabs" role="tablist">${tabs.map(([id, label, icon]) =>
+          `<button class="pref-tab${id === current ? ' on' : ''}" data-tab="${id}" role="tab">${N.icon(icon)}<span>${label}</span></button>`).join('')}</div>
+        <div class="pref-pages">${tabs.map(([id, , , body]) =>
+          `<div class="pref-page" data-page="${id}"${id === current ? '' : ' hidden'}>${body}</div>`).join('')}</div>
       </div>`;
     N.ui.sheet({
-      title: 'Settings', icon: false, html, wide: true,
+      title: 'Settings', icon: false, html, wide: true, className: 'settings-sheet',
       buttons: [{ label: 'Done', value: 'ok', primary: true }],
       onOpen(sheet) {
         sheet.addEventListener('change', (e) => {
@@ -1334,7 +1341,18 @@
             sheet.querySelector('[data-glass-row]').hidden = t.checked;
           }
         });
+        // Every tab gets the height of the tallest one, so the window doesn't jump when switching.
+        const pages = N.$$('.pref-page', sheet);
+        const tallest = Math.max(...pages.map((pg) => { const was = pg.hidden; pg.hidden = false; const h = pg.offsetHeight; pg.hidden = was; return h; }));
+        sheet.querySelector('.pref-pages').style.minHeight = tallest + 'px';
         sheet.addEventListener('click', (e) => {
+          const tab = e.target.closest('.pref-tab');
+          if (tab) {
+            settingsTab = tab.dataset.tab;
+            N.$$('.pref-tab', sheet).forEach((b) => b.classList.toggle('on', b === tab));
+            pages.forEach((pg) => { pg.hidden = pg.dataset.page !== settingsTab; });
+            return;
+          }
           if (e.target.closest('[data-pref="changePassword"]')) {
             sheet.closest('.sheet-backdrop').remove();
             changePassword();

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Last check before anything leaves this computer: every commit and file version the push would send.
+# Also catches commits made with --no-verify or before the hooks were set up.
+exec python3 "$(git rev-parse --show-toplevel)/src/debian_notes/secret_guard.py" push

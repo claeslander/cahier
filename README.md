@@ -135,7 +135,13 @@ The full list is under ⋯ → *Keyboard Shortcuts*.
 
 ```sh
 python3 -m unittest discover -s tests     # run the tests
+git config core.hooksPath .githooks       # once per clone: the secret guard checks every commit and push
 ```
+
+The hooks in `.githooks` refuse a commit or push that contains app data (a notes database, cookies, an iCloud
+session) or one of your own secrets. Add a secret (a password, your Apple ID) with
+`python3 src/debian_notes/secret_guard.py add`: only a short keyed fingerprint of it is kept, in
+`~/.config/debian-notes`, never the secret itself.
 
 | Variable | Effect |
 | --- | --- |
