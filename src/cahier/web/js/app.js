@@ -47,7 +47,7 @@
 
   // Sidebar transparency: 0 (off) .. 0.2. Older setting `translucentSidebar: false` means off.
   function sidebarGlass() {
-    if (noTransparency()) return 0;
+    if (noTransparency() || styleName() === 'system') return 0;  // a see-through sidebar is a Classic thing
     if (S.settings.sidebarGlass !== undefined) return +S.settings.sidebarGlass || 0;
     return S.settings.translucentSidebar === false ? 0 : 0.04;
   }
@@ -1320,7 +1320,7 @@
         ${row('Style:', `${sel('style', [['system', 'System'], ['classic', 'Classic']], styleName())}
           ${note('System follows your desktop: its window buttons, font, accent colour and icons. Classic is the original look.')}`, true)}
         ${row('Appearance:', sel('appearance', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.settings.appearance || 'system'))}
-        ${row('Sidebar:', `${check('noTransparency', 'Disable transparency', noTransparency())}
+        ${styleName() === 'system' ? '' : row('Sidebar:', `${check('noTransparency', 'Disable transparency', noTransparency())}
           <div class="pref-inline" data-glass-row ${noTransparency() ? 'hidden' : ''}>Transparency ${sel('sidebarGlass', [[0.04, 'Subtle'], [0.1, 'Light'], [0.2, 'Medium']], sidebarGlass() || 0.04)}</div>`, true)}
         ${row('Background:', `${check('background', 'Keep Cahier running in the background', !!S.settings.background)}
           ${note('Opens instantly: closing only hides the window.')}`, true)}`],
@@ -1384,7 +1384,7 @@
           const v = t.type === 'checkbox' ? t.checked : (t.name === 'textSize' || t.name === 'sidebarGlass') ? +t.value : t.value;
           A.setSetting(t.name, v);
           if (t.name === 'appearance') applyTheme();
-          if (t.name === 'style') applyStyle(true).then(() => N.renderIcons(sheet, true));
+          if (t.name === 'style') applyStyle(true).then(() => { applyLayout(); N.renderIcons(sheet, true); });
           if (t.name === 'textSize') applyTextSize();
           if (['sortBy', 'groupByDate'].includes(t.name)) N.notelist.render();
           if (t.name === 'showCounts') N.sidebar.render();

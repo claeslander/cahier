@@ -152,7 +152,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; }
 #sidebar { width: var(--sidebar-w); flex: none; display: flex; flex-direction: column; background: var(--sidebar-bg); }
 #list-pane { width: var(--list-w); flex: none; display: flex; flex-direction: column; background: var(--list-bg); min-width: 0; }
 #editor-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--editor-bg); position: relative; }
-.divider { width: 1px; flex: none; background: var(--divider); position: relative; z-index: 3; }
+/* The line is drawn over a solid base: --divider is translucent, and with the transparent window of the
+   glass sidebar a translucent line would let the desktop show through between the panes. */
+.divider { width: 1px; flex: none; background: linear-gradient(var(--divider), var(--divider)), var(--list-bg); position: relative; z-index: 3; }
 .divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; cursor: col-resize; }
 
 .sidebar-hidden #sidebar, .sidebar-hidden [data-divider="sidebar"] { display: none; }
