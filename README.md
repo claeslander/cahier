@@ -1,21 +1,21 @@
 <div align="center">
 
-<img src="data/icons/debian-notes.svg" width="96" alt="">
+<img src="data/icons/io.github.claeslander.Cahier.svg" width="96" alt="">
 
-# Notes for Debian
+# Cahier
 
-**A fast, private notes app for Debian and other GTK desktops, in the style of Apple Notes,
-with your iCloud notes right next to your local ones.**
+**A fast, private notes app for Linux, with your iCloud notes right next to your local ones,
+and plugins for whatever else you need.**
 
-![Notes for Debian, light appearance](assets/screenshots/light.png)
+![Cahier, light appearance](assets/screenshots/light.png)
 
 </div>
 
 ## Why
 
-Apple Notes has no Linux app. Notes for Debian gives you the same calm, three-pane way of writing on your
-Debian desktop, keeps your own notes on your own computer, and opens your iCloud notes in the same window when
-you need them.
+Cahier gives you a calm, three-pane way of writing on your Linux desktop, keeps your own notes on your own
+computer, and opens your iCloud notes in the same window when you need them. It used to be called *Notes for
+Debian*; see [docs/PROPOSAL.md](docs/PROPOSAL.md) for where it is going.
 
 ## Features
 
@@ -51,7 +51,7 @@ you need them.
 
 <div align="center">
 
-![Notes for Debian, dark appearance](assets/screenshots/dark.png)
+![Cahier, dark appearance](assets/screenshots/dark.png)
 
 </div>
 
@@ -64,12 +64,11 @@ A switch at the top left (or <kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>Ctrl</kbd>+<k
   Everything you change there is saved to iCloud by Apple and shows up on your iPhone, iPad and Mac.
 - **Local**: notes that live only on this computer: folders, tags, the full editor, and nothing sent anywhere.
 
-Notes opens where you left it. Until you've signed in to iCloud, it opens on Local. Only need one of the two? Turn the other
+Cahier opens where you left it. Until you've signed in to iCloud, it opens on Local. Only need one of the two? Turn the other
 off in Settings and the switch disappears.
 
-**Background mode** (Settings): closing the window only hides it, and Notes starts hidden when you log in, so
-iCloud opens instantly. While hidden it uses about 650 MB of memory and almost no processor time.
-Quit for real with <kbd>Ctrl</kbd>+<kbd>Q</kbd> or ⋯ → *Quit Notes*.
+**Background mode** (Settings): closing the window only hides it, and Cahier starts hidden when you log in, so
+iCloud opens instantly. Quit for real with <kbd>Ctrl</kbd>+<kbd>Q</kbd> or ⋯ → *Quit Cahier*.
 
 > [!NOTE]
 > With **Advanced Data Protection** turned on, iCloud.com can't open your notes until you allow it: on your
@@ -77,25 +76,32 @@ Quit for real with <kbd>Ctrl</kbd>+<kbd>Q</kbd> or ⋯ → *Quit Notes*.
 
 ## Install
 
-Notes for Debian runs on Debian 12 and newer (and other distributions with GTK 3 and WebKitGTK 4.1).
+Cahier runs on Debian 12 and newer, Ubuntu 22.04 and newer, and other distributions with GTK 3 and
+WebKitGTK 4.1.
 
 **As a package**
 
 ```sh
 git clone https://github.com/claeslander/debian-notes.git
 cd debian-notes
+sudo apt install meson
 packaging/build-deb.sh
-sudo apt install ./dist/debian-notes_0.1.0_all.deb
+sudo apt install ./dist/cahier_0.2.0_all.deb
 ```
 
-Then open **Notes** from your app grid, or run `debian-notes`. Its dependencies (`python3-gi`,
-`gir1.2-gtk-3.0`, `gir1.2-webkit2-4.1`) come along with apt. Install `fonts-inter` for the closest look to
-Apple's typeface.
+Then open **Cahier** from your app grid, or run `cahier`. Its dependencies (`python3-gi`,
+`gir1.2-gtk-3.0`, `gir1.2-webkit2-4.1`) come along with apt.
+
+**With Meson**
+
+```sh
+meson setup build --prefix=/usr && meson test -C build && sudo meson install -C build
+```
 
 **From the source tree, without installing**
 
 ```sh
-bin/debian-notes                  # run it
+bin/cahier                        # run it
 packaging/install-local.sh        # add it to your app grid (--uninstall to remove)
 ```
 
@@ -119,8 +125,9 @@ The full list is under ⋯ → *Keyboard Shortcuts*.
 
 ## Privacy
 
-- Local notes are stored only on your computer, in `~/.local/share/debian-notes/` (`notes.db` and an
-  `attachments/` folder). There is no account, no telemetry and no server of ours.
+- Local notes are stored only on your computer, in `~/.local/share/cahier/` (`notes.db` and an
+  `attachments/` folder). Coming from *Notes for Debian*? Your notes are copied over from
+  `~/.local/share/debian-notes/` the first time Cahier starts; that folder is left as it was. There is no account, no telemetry and no server of ours.
 - Locked notes are encrypted with your password, photos and attachments included; the password is never stored.
   Opening an attachment in another app gives that app a decrypted copy in `$XDG_RUNTIME_DIR` (kept in memory),
   removed when locked notes close.
@@ -129,26 +136,27 @@ The full list is under ⋯ → *Keyboard Shortcuts*.
 - Notes that aren't locked are stored as plain text. Full-disk encryption protects them if your computer is
   lost or stolen.
 - For iCloud, your password goes straight to Apple's sign-in page. The app keeps only Apple's session cookies,
-  in a folder that only your user can read (`~/.local/share/debian-notes/icloud-web/`).
+  in a folder that only your user can read (`~/.local/share/cahier/icloud-web/`).
 
 ## Development
 
 ```sh
-python3 -m unittest discover -s tests     # run the tests
+python3 -m unittest discover -s tests     # run the tests (or: meson test -C build)
 git config core.hooksPath .githooks       # once per clone: the secret guard checks every commit and push
 ```
 
 The hooks in `.githooks` refuse a commit or push that contains app data (a notes database, cookies, an iCloud
 session) or one of your own secrets. Add a secret (a password, your Apple ID) with
-`python3 src/debian_notes/secret_guard.py add`: only a short keyed fingerprint of it is kept, in
-`~/.config/debian-notes`, never the secret itself.
+`python3 tools/secret_guard.py add`: only a short keyed fingerprint of it is kept, in
+`~/.config/cahier` (or still in `~/.config/debian-notes` if you added secrets before the rename), never the
+secret itself.
 
 | Variable | Effect |
 | --- | --- |
-| `NOTES_DATA_DIR=/tmp/x` | Use a separate data folder (also allows a second instance) |
-| `NOTES_DEBUG=1` | Web inspector in the context menu, console output on stdout |
-| `NOTES_THEME=light\|dark` | Override the system appearance |
-| `NOTES_SNAPSHOT=out.png` | Render the window to a PNG and quit (with `NOTES_EVAL` to run JavaScript first) |
+| `CAHIER_DATA_DIR=/tmp/x` | Use a separate data folder (also allows a second instance) |
+| `CAHIER_DEBUG=1` | Web inspector in the context menu, console output on stdout |
+| `CAHIER_THEME=light\|dark` | Override the system appearance |
+| `CAHIER_SNAPSHOT=out.png` | Render the window to a PNG and quit (with `CAHIER_EVAL` to run JavaScript first) |
 
 The interface is HTML, CSS and JavaScript in a WebKitGTK view; Python handles the window, storage (SQLite) and
 encryption. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together.
@@ -157,5 +165,5 @@ encryption. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits tog
 
 [MIT](LICENSE) © 2026 Lander Claes
 
-Notes for Debian is an independent project. It is not made by, affiliated with or endorsed by Apple Inc.
+Cahier is an independent project. It is not made by, affiliated with or endorsed by Apple Inc.
 Apple, iCloud and Apple Notes are trademarks of Apple Inc.

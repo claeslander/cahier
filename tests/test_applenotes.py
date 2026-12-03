@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from debian_notes import applenotes as an  # noqa: E402
+from cahier import applenotes as an  # noqa: E402
 
 
 # A tiny protobuf encoder to build Apple-format fixtures.

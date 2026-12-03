@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from debian_notes.app import BUNDLED_DICT_DIR, installed_dictionaries, link_bundled_dictionaries, spelling_languages  # noqa: E402
+from cahier.spelling import BUNDLED_DICT_DIR, installed_dictionaries, link_bundled_dictionaries, spelling_languages  # noqa: E402
 
 
 class SpellingTest(unittest.TestCase):

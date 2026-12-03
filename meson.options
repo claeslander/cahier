@@ -1,0 +1,2 @@
+option('bundled_dictionaries', type: 'boolean', value: false,
+  description: 'Install the Dutch and English spelling dictionaries in the tree (distributions use their hunspell packages)')

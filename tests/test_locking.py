@@ -7,9 +7,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from gi.repository import GLib  # noqa: E402
 
-from debian_notes import crypto  # noqa: E402
-from debian_notes.app import LOCKED_PREFIX, Api  # noqa: E402
-from debian_notes.store import Store  # noqa: E402
+from cahier import crypto  # noqa: E402
+from cahier.api import Api  # noqa: E402
+from cahier.attachments import LOCKED_PREFIX, file_path  # noqa: E402
+from cahier.store import Store  # noqa: E402
 
 crypto.derive.__defaults__ = (1000,)  # fast key derivation in tests
 SECRET = b"SECRET-PHOTO-BYTES" * 100
@@ -90,8 +91,8 @@ class LockingTest(unittest.TestCase):
         self.assertFalse(res["meta"]["locked"])
         self.assertIn("Hello", self.api.getNote(note_id)["body"])
         plain_uri = res["body"].split('href="')[1].split('"')[0]
-        self.assertTrue(plain_uri.startswith("file://"))
-        with open(GLib.filename_from_uri(plain_uri)[0], "rb") as fh:
+        self.assertTrue(plain_uri.startswith("notes-file://attachment/"))
+        with open(file_path(plain_uri, self.store.attachments_dir), "rb") as fh:
             self.assertEqual(fh.read(), SECRET)
 
     def test_password_change_reencrypts_attachments(self):

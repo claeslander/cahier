@@ -6,8 +6,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from debian_notes import crypto  # noqa: E402
-from debian_notes.store import Store  # noqa: E402
+from cahier import crypto  # noqa: E402
+from cahier.store import Store  # noqa: E402
 
 
 class StoreTest(unittest.TestCase):

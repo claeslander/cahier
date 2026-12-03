@@ -6,8 +6,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from debian_notes.app import Api, _safe_name  # noqa: E402
-from debian_notes.store import Store  # noqa: E402
+from cahier.api import Api, safe_name as _safe_name  # noqa: E402
+from cahier.store import Store  # noqa: E402
 
 
 class ExportAllTest(unittest.TestCase):

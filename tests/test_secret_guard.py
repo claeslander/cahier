@@ -4,9 +4,9 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 
-from debian_notes import secret_guard as g  # noqa: E402
+import secret_guard as g  # noqa: E402
 
 
 class SecretGuardTest(unittest.TestCase):

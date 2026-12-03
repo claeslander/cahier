@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Cahier
+GenericName=Notes
+Comment=Write notes with checklists, tables, photos and sketches
+Exec=cahier
+Icon=io.github.claeslander.Cahier
+Terminal=false
+Categories=Office;GTK;
+Keywords=notes;notepad;notebook;checklist;todo;memo;journal;markdown;
+StartupNotify=true
+StartupWMClass=cahier
+Actions=new-note;
+
+[Desktop Action new-note]
+Name=New Note
+Exec=cahier --new-note

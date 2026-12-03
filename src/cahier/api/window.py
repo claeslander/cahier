@@ -1,0 +1,39 @@
+"""Bridge methods for the window itself: buttons, drag regions, printing, quitting."""
+
+from gi.repository import GLib
+
+
+class WindowApi:
+    # --------------------------------------------------------------- window
+
+    def windowControl(self, action):
+        if action == "close":
+            self.win.close()
+        elif action == "minimize":
+            self.win.iconify()
+        elif action == "maximize":
+            self.win.toggle_maximize()
+        elif action == "fullscreen":
+            self.win.toggle_fullscreen()
+
+    def setDragRegions(self, regions):
+        self.win.drag_regions = regions
+
+    def print(self):
+        self.win.print_page()
+
+    def quitApp(self):
+        self.win.quit_app()
+
+    def setBackground(self, enabled):
+        """Background mode: closing hides the window, and the app starts hidden at login."""
+        self.store.set_setting("background", bool(enabled))
+        from ..app import set_autostart
+        set_autostart(bool(enabled))
+
+    def quitReady(self):
+        GLib.idle_add(self.win.finish_close)
+
+    def holdQuit(self):
+        """The page has unsaved edits and asks the user first: don't close on the fallback timer."""
+        self.win.hold_close()

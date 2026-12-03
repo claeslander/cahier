@@ -2,7 +2,7 @@ dist/
 __pycache__/
 *.pyc
 
-# Personal notes data. The app keeps it in ~/.local/share/debian-notes,
+# Personal notes data. The app keeps it in ~/.local/share/cahier,
 # but never commit it if a NOTES_DATA_DIR ever points inside the repo.
 *.db
 *.db-journal
@@ -22,3 +22,8 @@ secret-guard.json
 .env
 *.sqlite-*
 *.sqlite3
+
+# Since the rename: the app keeps its data in ~/.local/share/cahier; WebKit's own storage of the page
+webkit/
+build/
+*.migrating/

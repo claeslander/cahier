@@ -12,8 +12,8 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 
-from debian_notes import icloud  # noqa: E402
-from debian_notes.store import Store  # noqa: E402
+from cahier import icloud  # noqa: E402
+from cahier.store import Store  # noqa: E402
 from test_applenotes import note_store, run, u16  # noqa: E402
 
 

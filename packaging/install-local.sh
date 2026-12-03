@@ -5,16 +5,17 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
-DESKTOP="$DATA/applications/org.debiannotes.Notes.desktop"
-ICON="$DATA/icons/hicolor/scalable/apps/debian-notes.svg"
+APP_ID=io.github.claeslander.Cahier
+DESKTOP="$DATA/applications/$APP_ID.desktop"
+ICON="$DATA/icons/hicolor/scalable/apps/$APP_ID.svg"
 
 if [ "${1:-}" = "--uninstall" ]; then
   rm -f "$DESKTOP" "$ICON"
   echo "Removed $DESKTOP and $ICON"
 else
-  install -D -m 644 "$ROOT/data/icons/debian-notes.svg" "$ICON"
+  install -D -m 644 "$ROOT/data/icons/$APP_ID.svg" "$ICON"
   mkdir -p "$(dirname "$DESKTOP")"
-  sed "s|^Exec=.*|Exec=$ROOT/bin/debian-notes|" "$ROOT/data/org.debiannotes.Notes.desktop" > "$DESKTOP"
+  sed "s|^Exec=cahier|Exec=$ROOT/bin/cahier|" "$ROOT/data/$APP_ID.desktop" > "$DESKTOP"
   echo "Installed $DESKTOP and $ICON"
 fi
 

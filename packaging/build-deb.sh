@@ -1,24 +1,21 @@
 #!/bin/sh
-# Build dist/debian-notes_<version>_all.deb from the source tree.
+# Build dist/cahier_<version>_all.deb from the source tree, through Meson.
+# A stopgap until the release phase adds a real Debian source package (debian/).
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$ROOT/src/debian_notes/__init__.py")
-PKG=debian-notes
-STAGE=$(mktemp -d)
-trap 'rm -rf "$STAGE"' EXIT
+VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$ROOT/src/cahier/__init__.py")
+PKG=cahier
+command -v meson >/dev/null || { echo "Meson is needed: sudo apt install meson" >&2; exit 1; }
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+STAGE="$WORK/stage"
 
-install -d "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/share/$PKG" \
-  "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/scalable/apps" \
-  "$STAGE/usr/share/metainfo" "$STAGE/usr/share/doc/$PKG"
+meson setup "$WORK/build" "$ROOT" --prefix=/usr >/dev/null
+DESTDIR="$STAGE" meson install -C "$WORK/build" --quiet
+find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 
-install -m 755 "$ROOT/bin/debian-notes" "$STAGE/usr/bin/debian-notes"
-cp -r "$ROOT/src/debian_notes" "$STAGE/usr/share/$PKG/"
-find "$STAGE/usr/share/$PKG" -name '__pycache__' -prune -exec rm -rf {} +
-install -m 644 "$ROOT/data/org.debiannotes.Notes.desktop" "$STAGE/usr/share/applications/"
-install -m 644 "$ROOT/data/icons/debian-notes.svg" "$STAGE/usr/share/icons/hicolor/scalable/apps/"
-install -m 644 "$ROOT/data/org.debiannotes.Notes.metainfo.xml" "$STAGE/usr/share/metainfo/"
-
+install -d "$STAGE/DEBIAN" "$STAGE/usr/share/doc/$PKG"
 {
   echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"
   echo "Upstream-Name: $PKG"
@@ -27,10 +24,11 @@ install -m 644 "$ROOT/data/org.debiannotes.Notes.metainfo.xml" "$STAGE/usr/share
   echo "Copyright: 2026 Lander Claes"
   echo "License: MIT"
   sed 's/^/ /; s/^ $/ ./' "$ROOT/LICENSE"
-  for dict in "$ROOT"/src/debian_notes/dictionaries/*.copyright; do
-    printf '\n# Bundled spelling dictionary %s (usr/share/%s/debian_notes/dictionaries)\n' "$(basename "$dict" .copyright)" "$PKG"
-    cat "$dict"
-  done
+  echo ""
+  echo "Files: usr/share/cahier/cahier/web/vendor/katex/*"
+  echo "Copyright: Khan Academy and other contributors"
+  echo "License: MIT"
+  sed 's/^/ /; s/^ $/ ./' "$ROOT/src/cahier/web/vendor/katex/LICENSE"
 } > "$STAGE/usr/share/doc/$PKG/copyright"
 printf '%s (%s) unstable; urgency=low\n\n  * Release %s.\n\n -- Lander Claes <183724844+claeslander@users.noreply.github.com>  %s\n' \
   "$PKG" "$VERSION" "$VERSION" "$(date -R)" | gzip -9n > "$STAGE/usr/share/doc/$PKG/changelog.Debian.gz"
@@ -43,15 +41,16 @@ Section: editors
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
-Recommends: fonts-inter, gstreamer1.0-plugins-good
+Recommends: hunspell-en-us | hunspell-dictionary, fonts-inter, gstreamer1.0-plugins-good
 Installed-Size: $SIZE
 Maintainer: Lander Claes <183724844+claeslander@users.noreply.github.com>
-Description: Notes app with checklists, tables, sketches and locked notes
- A fast, private notes app in the style of Apple Notes: folders and
- subfolders, a note list grouped by date, and a rich editor with titles,
- headings, lists, checklists, tables, images, attachments and sketches.
- Includes pinned notes, hashtags, search, password-locked notes, Recently
- Deleted, gallery view, dark mode and export to PDF, HTML and Markdown.
+Homepage: https://github.com/claeslander/debian-notes
+Description: fast, private notes app with plugins
+ Cahier keeps your notes on your computer, in a calm three-pane layout:
+ folders, a list of notes and a rich editor with titles, headings, lists,
+ checklists, tables, photos, attachments and sketches. It has pinned notes,
+ hashtags, search, password-locked notes, version history, Recently Deleted,
+ dark mode and export to PDF, HTML and Markdown. Plugins add more.
 CONTROL
 
 find "$STAGE" -type d -exec chmod 755 {} +

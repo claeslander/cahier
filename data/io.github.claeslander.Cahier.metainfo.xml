@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.claeslander.Cahier</id>
+  <name>Cahier</name>
+  <summary>Write notes with checklists, tables, photos and sketches</summary>
+  <developer id="io.github.claeslander">
+    <name>Lander Claes</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <launchable type="desktop-id">io.github.claeslander.Cahier.desktop</launchable>
+  <url type="homepage">https://github.com/claeslander/debian-notes</url>
+  <url type="bugtracker">https://github.com/claeslander/debian-notes/issues</url>
+  <url type="vcs-browser">https://github.com/claeslander/debian-notes</url>
+  <description>
+    <p>A fast, private notes app with a calm three-pane layout: folders, a list of notes and the editor.
+      Your notes stay on your computer. Plugins add what you need, and nothing you don't.</p>
+    <ul>
+      <li>Titles, headings, lists, checklists, tables, block quotes and colours</li>
+      <li>Photos, file attachments and sketches</li>
+      <li>Folders and subfolders, pinned notes, hashtags and search</li>
+      <li>Password-locked notes, version history and Recently Deleted</li>
+      <li>Light and dark appearance, export to PDF, HTML, Markdown and text</li>
+    </ul>
+  </description>
+  <categories>
+    <category>Office</category>
+  </categories>
+  <keywords>
+    <keyword>notes</keyword>
+    <keyword>notebook</keyword>
+    <keyword>checklist</keyword>
+    <keyword>markdown</keyword>
+  </keywords>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>cahier</binary>
+  </provides>
+  <releases>
+    <release version="0.2.0" date="2026-12-03">
+      <description>
+        <p>The app is now called Cahier. Your notes move over by themselves; the folder of the old version is left as it was.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-10-10"/>
+  </releases>
+</component>
