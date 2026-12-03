@@ -1,0 +1,16 @@
+{
+  "id": "io.github.claeslander.cahier.import-notion",
+  "name": "Import from Notion",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "main": "main.js",
+  "description": "Imports a Notion export (Markdown & CSV, unzipped): nested pages become folders, pictures come along, databases become tables.",
+  "author": "Cahier",
+  "license": "MIT",
+  "permissions": ["files:pick", "notes:create", "notes:read"],
+  "contributes": {
+    "commands": [{ "id": "import", "title": "Import Notion Export (Unzipped Folder)…", "icon": "folder" }],
+    "menus": { "more": [{ "command": "import" }] }
+  }
+}

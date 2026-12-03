@@ -222,9 +222,10 @@
   // Note content from a plugin: { html } (sanitized), { markdown } or { text }; with a title line first.
   function noteData(note, title) {
     let html;
-    if (typeof note.html === 'string') html = N.convert.sanitize(note.html);
+    if (typeof note.html === 'string') html = note.html;
     else if (typeof note.markdown === 'string') html = N.convert.markdownToHtml(note.markdown);
     else html = N.convert.textToHtml(String(note.text || ''));
+    html = N.convert.sanitize(html);  // also Markdown's output: its links and images come from the plugin
     const scratch = document.createElement('div');
     scratch.className = 'editor import-scratch';
     document.body.appendChild(scratch);
@@ -318,10 +319,24 @@
         need(id, 'notes:create');
         const note = args[0] || {};
         const folderId = S().folders.some((f) => f.id === note.folderId && !f.readOnly) ? note.folderId : S().defaultFolderId;
-        const meta = await N.call('importNote', folderId, noteData(note, note.title ? String(note.title).slice(0, 200) : ''));
+        const date = (v) => (Number.isFinite(v) && v > 0 ? v : null);  // seconds since 1970
+        const meta = await N.call('importNote', folderId, noteData(note, note.title ? String(note.title).slice(0, 200) : ''),
+          date(note.createdAt), date(note.updatedAt));
         S().notes.set(meta.id, meta);
         N.app.refresh();
         return meta.id;
+      }
+      case 'folders.list':
+        need(id, 'notes:read');
+        return S().folders.filter((f) => !f.readOnly).map((f) => ({ id: f.id, name: f.name, parentId: f.parentId }));
+      case 'folders.create': {
+        need(id, 'notes:create');
+        const parentId = args[1] == null ? null : args[1];
+        if (parentId !== null && !S().folders.some((f) => f.id === parentId && !f.readOnly)) throw new Error('No such folder');
+        const folder = await N.call('createFolder', String(args[0] || 'Imported').slice(0, 200), parentId);
+        S().folders.push(folder);
+        N.sidebar.render();
+        return folder.id;
       }
       case 'notes.update': {
         need(id, 'notes:write');
@@ -356,6 +371,9 @@
       case 'files.pick':
         need(id, 'files:pick');
         return N.call('pluginPickFiles', id, args[0] || {});
+      case 'files.pickFolder':
+        need(id, 'files:pick');
+        return N.call('pluginPickFolder', id, args[0] || {});
       case 'clipboard.writeText':
         need(id, 'clipboard');
         N.app.copyText(String(args[0]).slice(0, 1000000));

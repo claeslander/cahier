@@ -39,6 +39,9 @@ def make_data(folder):
         st.set_setting("plugins.devFolders", [os.path.join(ROOT, "tests", "plugins", "probe")] +
                        [os.path.join(examples, d) for d in sorted(os.listdir(examples))])
         st.set_setting("icloudEnabled", False)
+        builtin = os.path.join(ROOT, "plugins")
+        st.set_setting("plugins.enabled", {json.load(open(os.path.join(builtin, d, "plugin.json")))["id"]: True
+                                           for d in os.listdir(builtin)})
         st.set_setting("slashCommands", True)
     finally:
         st.close()
@@ -49,7 +52,8 @@ def run_file(path, verbose=False):
     with tempfile.TemporaryDirectory(prefix="cahier-page-test-") as tmp:
         data = os.path.join(tmp, "data")
         make_data(data)
-        env = dict(os.environ, CAHIER_DATA_DIR=data, CAHIER_TEST=os.path.abspath(path), CAHIER_THEME="light")
+        env = dict(os.environ, CAHIER_DATA_DIR=data, CAHIER_TEST=os.path.abspath(path), CAHIER_THEME="light",
+                   CAHIER_FIXTURES=os.path.join(ROOT, "tests", "fixtures"))
         start = time.time()
         try:
             proc = subprocess.run([sys.executable, os.path.join(ROOT, "bin", "cahier")], env=env, cwd=tmp,

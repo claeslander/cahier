@@ -80,3 +80,6 @@ class PluginsApi:
 
     def pluginPickFiles(self, plugin_id, options=None):
         return self.plugins.pick_files(plugin_id, options)
+
+    def pluginPickFolder(self, plugin_id, options=None):
+        return self.plugins.pick_folder(plugin_id, options)

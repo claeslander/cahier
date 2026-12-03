@@ -1,0 +1,16 @@
+{
+  "id": "io.github.claeslander.cahier.import-evernote",
+  "name": "Import from Evernote",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "main": "main.js",
+  "description": "Imports Evernote export files (.enex): notes, tags, pictures and dates.",
+  "author": "Cahier",
+  "license": "MIT",
+  "permissions": ["files:pick", "notes:create", "notes:read"],
+  "contributes": {
+    "commands": [{ "id": "import", "title": "Import Evernote Files (.enex)…", "icon": "file" }],
+    "menus": { "more": [{ "command": "import" }] }
+  }
+}

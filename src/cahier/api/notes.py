@@ -1,9 +1,11 @@
 """Bridge methods for notes, folders and settings."""
 
+import base64
+import re
 import sys
 
 from .. import __version__, crypto
-from ..attachments import rewrite_legacy_uris
+from ..attachments import file_uri, rewrite_legacy_uris
 
 
 class NotesApi:
@@ -48,9 +50,29 @@ class NotesApi:
     def createNote(self, folder_id, body=""):
         return self.store.create_note(folder_id, body=body)
 
-    def importNote(self, folder_id, data):
+    def importNote(self, folder_id, data, created=None, modified=None):
+        """A note from elsewhere; created and modified (seconds since 1970) keep its original dates. Photos
+        that arrive inline (data: URIs) are stored as attachment files, like pasted ones."""
+        data = dict(data, body=self._store_inline_images(data.get("body", "")))
         meta = self.store.create_note(folder_id)
-        return self.store.save_note(meta["id"], data)
+        meta = self.store.save_note(meta["id"], data)
+        if created or modified:
+            meta = self.store.set_dates(meta["id"], created or meta["createdAt"], modified or created or meta["updatedAt"])
+        return meta
+
+    INLINE_IMAGE = re.compile(r'src="data:image/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)"')
+
+    def _store_inline_images(self, body):
+        def store(m):
+            try:
+                data = base64.b64decode(m.group(2), validate=True)
+            except ValueError:  # not valid base64: leave it, the page shows a broken image as before
+                return m.group(0)
+            path = self._attachment_path(f"imported.{'jpg' if m.group(1) == 'jpeg' else m.group(1)}")
+            with open(path, "wb") as fh:
+                fh.write(data)
+            return f'src="{file_uri(path)}"'
+        return self.INLINE_IMAGE.sub(store, body or "")
 
     def _writable(self, note_id):
         """Read-only notes (mirrors of another place, such as iCloud) can only be read, deleted and copied."""

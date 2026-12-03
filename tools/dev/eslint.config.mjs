@@ -19,7 +19,7 @@ export default [
     rules: common,
   },
   {
-    files: ['examples/plugins/**/*.js', 'tests/plugins/**/*.js'],
+    files: ['plugins/**/*.js', 'examples/plugins/**/*.js', 'tests/plugins/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.browser, cahier: 'readonly' } },
     rules: common,
   },

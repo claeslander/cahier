@@ -100,6 +100,7 @@ class PluginHost:
         self.win = window
         self.plugins = {}  # id -> Plugin
         self.shadowed = []  # Plugins hidden by one with the same id found earlier
+        self.test_pick = None  # page tests: the folder the file and folder pickers answer with
         self.discover()
 
     # ------------------------------------------------------------ discovery
@@ -302,7 +303,11 @@ class PluginHost:
             raise PermissionError(f"{plugin.id} has no permission to read files you choose")
         options = options or {}
         title = str(options.get("title") or f"Choose Files for {plugin.manifest['name']}")[:100]
-        paths = self.win.choose_open_paths(title, "_Open", None) if self.win else []
+        if self.test_pick:  # page tests: every file in the folder, no dialog
+            paths = sorted(os.path.join(self.test_pick, n) for n in os.listdir(self.test_pick)
+                           if os.path.isfile(os.path.join(self.test_pick, n)))
+        else:
+            paths = self.win.choose_open_paths(title, "_Open", None) if self.win else []
         out, total = [], 0
         for path in paths:
             size = os.path.getsize(path)
@@ -318,6 +323,48 @@ class PluginHost:
                 entry["base64"] = base64.b64encode(data).decode()
             out.append(entry)
         return out
+
+    # Text is read as text; these are read as base64, for photos and attachments; anything else is listed only.
+    TEXT_TYPES = {".md", ".markdown", ".txt", ".html", ".htm", ".json", ".enex", ".csv", ".xml"}
+    BINARY_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".heic", ".pdf"}
+    FOLDER_FILES_MAX = 5000
+
+    def pick_folder(self, plugin_id, options=None):
+        """A folder the user picks, read for the plugin: every file below it (hidden folders such as .obsidian
+        and .git left out) as {path, name, size, modified, text | base64}; text for notes, base64 for photos
+        and other attachments, nothing else read. Limited to 5000 files and 50 MB."""
+        plugin = self.enabled_plugin(plugin_id)
+        if not plugin.has("files:pick"):
+            raise PermissionError(f"{plugin.id} has no permission to read files you choose")
+        options = options or {}
+        title = str(options.get("title") or f"Choose a Folder for {plugin.manifest['name']}")[:100]
+        folder = self.test_pick or (self.win.choose_folder(title, "_Open") if self.win else None)
+        if not folder:
+            return None
+        out, total = [], 0
+        for root, dirs, names in os.walk(folder):
+            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+            for name in sorted(names):
+                if name.startswith("."):
+                    continue
+                path = os.path.join(root, name)
+                ext = os.path.splitext(name)[1].lower()
+                stat = os.stat(path)
+                entry = {"path": os.path.relpath(path, folder), "name": name, "size": stat.st_size, "modified": stat.st_mtime}
+                if ext in self.TEXT_TYPES or ext in self.BINARY_TYPES:
+                    total += stat.st_size
+                    if total > ARCHIVE_MAX:
+                        raise ValueError("The folder holds more than 50 MB of notes and photos")
+                    with open(path, "rb") as fh:
+                        data = fh.read()
+                    if ext in self.TEXT_TYPES:
+                        entry["text"] = data.decode("utf-8", errors="replace")
+                    else:
+                        entry["base64"] = base64.b64encode(data).decode()
+                out.append(entry)
+                if len(out) > self.FOLDER_FILES_MAX:
+                    raise ValueError("The folder holds more than 5000 files")
+        return {"name": os.path.basename(os.path.normpath(folder)), "files": out}
 
     # --------------------------------------------------- files of web plugins
 

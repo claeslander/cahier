@@ -15,6 +15,9 @@ install_subdir('src/cahier',
   exclude_directories: get_option('bundled_dictionaries') ? ['__pycache__', 'api/__pycache__'] : ['__pycache__', 'api/__pycache__', 'dictionaries'],
 )
 
+# The first-party plugins (importers), in /usr/share/cahier/plugins: off until turned on in Settings.
+install_subdir('plugins', install_dir: pkgdatadir)
+
 # The launcher, pointed at where the package is installed.
 launcher = configure_file(
   input: 'bin/cahier',

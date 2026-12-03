@@ -101,11 +101,31 @@ Next, in order:
 5. The remaining findings are in the iCloud code (`icloud.py`, `icloud_view.py`); they are fixed as it
    moves into its plugin.
 
+### Phase 5: first-party plugins (in progress)
+
+Done:
+- Importers as ordinary sandboxed plugins in `plugins/` (installed to `/usr/share/cahier/plugins`, off
+  until turned on): Obsidian and Markdown folders, Notion (Markdown & CSV export), Evernote (`.enex`),
+  Google Keep (Takeout). Each keeps folders, tags, checklists, pictures and dates; each has a page test
+  on a synthetic export in `tests/fixtures/import`.
+- Plugin API: `files.pickFolder`, `folders.list` and `folders.create`, original dates in `notes.create`.
+  Content from plugins is always sanitized, Markdown included (closing a gap where a plugin could have
+  slipped a `javascript:` link into a note); imported pictures are stored as attachment files.
+
+Next:
+1. A "Coming from" screen on first start that turns on the matching importer and runs it.
+2. The iCloud plugin: needs a plugin API for places with their own view (the iCloud place lays iCloud
+   Notes on the web over the window) and for the import dialog; then `icloud.py`, `applenotes.py`,
+   `icloud_view.py`, `importer.js` and the iCloud parts of `app.js` move into it.
+3. The Math plugin: needs inline blocks in the plugin API (formulas sit inside a line) and a migration of
+   existing formulas (`<span class="nt-math">`) to them; KaTeX from Debian's `libjs-katex`.
+4. The Productivity plugin: templates, a daily note, due dates with "Today" and "Upcoming" views,
+   reminders, backlinks and outline panels (needs panels and smart views in the plugin API).
+
 ## Next phases
 
-1. **Phase 5**: first-party plugins (Math and iCloud moved out, Productivity, importers).
-2. **Phase 6**: the marketplace.
-3. **Phase 7**: release work (translations, accessibility, locked notes v2, Debian packaging, Flathub).
+1. **Phase 6**: the marketplace.
+2. **Phase 7**: release work (translations, accessibility, locked notes v2, Debian packaging, Flathub).
 
 ## Remove before the first release
 

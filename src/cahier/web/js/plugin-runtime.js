@@ -106,6 +106,11 @@
     notify: (title, body = '') => call('notify', title, body),
     files: {
       pick: (options = {}) => call('files.pick', options),
+      pickFolder: (options = {}) => call('files.pickFolder', options),
+    },
+    folders: {
+      list: () => call('folders.list'),
+      create: (name, parentId = null) => call('folders.create', name, parentId),
     },
     clipboard: {
       writeText: (text) => call('clipboard.writeText', text),

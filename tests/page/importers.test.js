@@ -1,0 +1,57 @@
+// The importers (plugins/import-*): each imports a small synthetic export (tests/fixtures/import).
+
+async function runImport(plugin, fixture) {
+  await N.call('testSetPick', `import/${fixture}`);
+  const before = new Set(N.state.notes.keys());
+  await N.plugins.invoke(`io.github.claeslander.cahier.import-${plugin}`, 'command', 'import', {});
+  const added = Array.from(N.state.notes.values()).filter((n) => !before.has(n.id));
+  const bodies = {};
+  for (const n of added) bodies[n.title] = (await N.call('getNote', n.id)).body;
+  return { added, bodies, byTitle: (t) => added.find((n) => n.title === t) };
+}
+
+const folderName = (id) => (N.state.folders.find((f) => f.id === id) || {}).name;
+
+test('Obsidian: folders, tags, links as text, pictures stored, hidden folders left out', async () => {
+  const r = await runImport('obsidian', 'obsidian/My Vault');
+  eq(r.added.map((n) => n.title).sort(), ['Ideas', 'Plans']);
+  eq(folderName(r.byTitle('Ideas').folderId), 'My Vault');
+  eq(folderName(r.byTitle('Plans').folderId), 'Work');
+  eq(r.byTitle('Ideas').tags.sort(), ['project', 'writing']);
+  assert(r.bodies.Ideas.includes('the plans') && !r.bodies.Ideas.includes('[['), r.bodies.Ideas);
+  assert(/<img[^>]+src="notes-file:\/\/attachment\/[0-9a-f]{12}-imported\.png"/.test(r.bodies.Ideas), 'the picture is not a stored file');
+  assert(r.bodies.Plans.includes('data-checked="true"'), 'the ticked item');
+});
+
+test('Google Keep: checklists, labels, pictures and dates; trashed notes left out', async () => {
+  const r = await runImport('keep', 'keep/Keep');
+  eq(r.added.map((n) => n.title).sort(), ['Holiday ideas', 'Shopping']);
+  const shop = r.byTitle('Shopping');
+  eq(folderName(shop.folderId), 'Google Keep');
+  eq(shop.tags, ['errands']);
+  eq(shop.createdAt, 1700000000);
+  eq(shop.updatedAt, 1700000500);
+  assert(/<li data-checked="true">Milk<\/li><li>Bread<\/li>/.test(r.bodies.Shopping), r.bodies.Shopping);
+  assert(r.bodies['Holiday ideas'].includes('notes-file://attachment/'), 'the picture');
+});
+
+test('Notion: names without ids, nested folders, pictures, a database as a table', async () => {
+  const r = await runImport('notion', 'notion/Export-01234567');
+  eq(r.added.map((n) => n.title).sort(), ['Home', 'Sub page', 'Tasks']);
+  eq(folderName(r.byTitle('Home').folderId), 'Export-01234567');
+  eq(folderName(r.byTitle('Sub page').folderId), 'Home');
+  assert(r.bodies.Home.includes('notes-file://attachment/'), 'the picture');
+  assert(!/[0-9a-f]{32}/.test(r.bodies.Home), 'a Notion id is left in the text');
+  assert(r.bodies.Tasks.includes('<table class="nt-table">') && r.bodies.Tasks.includes('Write, edit'), r.bodies.Tasks);
+});
+
+test('Evernote: content, checkboxes, tags, a picture found by its hash, dates', async () => {
+  const r = await runImport('evernote', 'evernote');
+  eq(r.added.map((n) => n.title), ['Trip notes']);
+  const trip = r.byTitle('Trip notes');
+  eq(folderName(trip.folderId), 'Travel');
+  eq(trip.tags, ['travel']);
+  eq(trip.createdAt, Date.UTC(2023, 0, 15, 10, 15, 0) / 1000);
+  assert(r.bodies['Trip notes'].includes('☑ Pack') && r.bodies['Trip notes'].includes('☐ Book train'), r.bodies['Trip notes']);
+  assert(r.bodies['Trip notes'].includes('notes-file://attachment/'), 'the picture');
+});

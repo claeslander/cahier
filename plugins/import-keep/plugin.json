@@ -1,0 +1,16 @@
+{
+  "id": "io.github.claeslander.cahier.import-keep",
+  "name": "Import from Google Keep",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "main": "main.js",
+  "description": "Imports notes from a Google Takeout export of Keep: text, checklists, labels, pictures and dates.",
+  "author": "Cahier",
+  "license": "MIT",
+  "permissions": ["files:pick", "notes:create", "notes:read"],
+  "contributes": {
+    "commands": [{ "id": "import", "title": "Import Google Keep (Takeout Folder)…", "icon": "folder" }],
+    "menus": { "more": [{ "command": "import" }] }
+  }
+}

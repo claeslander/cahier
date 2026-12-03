@@ -112,6 +112,9 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         self.schemes.extra["icon"] = lambda path: icon_file(path.lstrip("/").split("/")[0])
         self.look = DesktopLook(lambda look: self.eval_js(f"window.N && N.onDesktopLook && N.onDesktopLook({json.dumps(look)})"))
         self.plugins.activate_all()
+        if env("TEST"):  # page tests set what the plugins' file pickers answer (tests/page/run.py)
+            fixtures = os.environ["CAHIER_FIXTURES"]
+            self.bridge.register("testSetPick", lambda name: setattr(self.plugins, "test_pick", os.path.join(fixtures, name)))
         ctx.set_spell_checking_languages(spelling_languages(GLib.get_language_names(), installed_dictionaries()))
 
         self.webview.connect("decide-policy", self._on_decide_policy)

@@ -145,6 +145,10 @@ from its folder. Web plugins run in a sandbox with only the permissions they lis
 Access are labelled. Every command, the plugins' included, is in the command palette
 (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
 
+Coming from another app? Cahier comes with importers for **Obsidian** (and any folder of Markdown
+files), **Notion**, **Evernote** and **Google Keep**: turn one on in Settings → Plugins and find it in
+the ⋯ menu. Folders, tags, checklists, pictures and dates come along.
+
 Anyone can write a plugin: a folder with a `plugin.json` and a JavaScript file, no build step. Start with
 the [guide](docs/plugins/README.md), build a real one with the [tutorial](docs/plugins/tutorial.md), read
 [how plugins work](docs/plugins/how-it-works.md), and look up every call in the

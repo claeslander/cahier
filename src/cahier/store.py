@@ -384,6 +384,12 @@ class Store:
         self.db.commit()
         return self.note_meta(note_id)
 
+    def set_dates(self, note_id, created, modified):
+        """Give a note the dates it had elsewhere (an import)."""
+        self.db.execute("UPDATE notes SET created_at = ?, updated_at = ? WHERE id = ?", (float(created), float(modified), note_id))
+        self.db.commit()
+        return self.note_meta(note_id)
+
     def references(self, needle):
         """Notes and versions (plaintext ones) whose content mentions needle, such as an attachment file name."""
         like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"

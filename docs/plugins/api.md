@@ -82,10 +82,14 @@ Text goes where the caret was when your command started.
 | `cahier.notes.list()` | `notes:read` | `[{ id, title, folderId, tags, pinned, createdAt, updatedAt, deleted, readOnly, source, snippet }]` |
 | `cahier.notes.get(id)` | `notes:read` | The same plus `html` and `text` |
 | `cahier.notes.search(query)` | `notes:read` | Notes, like `list` |
-| `cahier.notes.create({ title?, html? \| markdown? \| text?, folderId? })` | `notes:create` | The new note's id |
+| `cahier.notes.create({ title?, html? \| markdown? \| text?, folderId?, createdAt?, updatedAt? })` | `notes:create` | The new note's id; dates in seconds since 1970 keep a note's original dates |
 | `cahier.notes.update(id, { html? \| markdown? \| text? })` | `notes:write` | Replaces the note's content |
 
-Locked notes are never listed or returned. Read-only notes (such as iCloud notes) can't be updated.
+| `cahier.folders.list()` | `notes:read` | `[{ id, name, parentId }]` |
+| `cahier.folders.create(name, parentId?)` | `notes:create` | The new folder's id |
+
+Content a plugin creates always goes through the app's sanitizer, Markdown included; pictures that
+arrive as `data:` images are stored as attachment files. Locked notes are never listed or returned. Read-only notes (such as iCloud notes) can't be updated.
 
 ### Storage, settings, network and more
 
@@ -96,6 +100,7 @@ Locked notes are never listed or returned. Read-only notes (such as iCloud notes
 | `cahier.net.fetch(url, { method?, headers?, body? })` | `network:<host>`; HTTPS only; returns `{ status, headers, text }` or `{ ..., base64 }`, at most 5 MB |
 | `cahier.notify(title, body?)` | `notifications` |
 | `cahier.files.pick({ title? })` | `files:pick`; `[{ name, size, text }]` or `base64` for binary files, 20 MB in all |
+| `cahier.files.pickFolder({ title? })` | `files:pick`; `{ name, files: [{ path, name, size, modified, text \| base64 }] }` for every file below the folder the user picks (hidden folders left out; text for notes, base64 for pictures and PDFs), 5000 files and 50 MB at most; `null` when cancelled |
 | `cahier.clipboard.writeText(text)` | `clipboard` |
 | `cahier.native.call(method, ...args)` | native plugins only: a method your Python part registered |
 

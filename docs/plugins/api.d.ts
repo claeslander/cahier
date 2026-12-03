@@ -70,7 +70,7 @@ interface Cahier {
     list(): Promise<CahierNoteInfo[]>;
     get(id: number): Promise<CahierNote>;
     search(query: string): Promise<CahierNoteInfo[]>;
-    create(note: CahierContent & { title?: string; folderId?: number }): Promise<number>;
+    create(note: CahierContent & { title?: string; folderId?: number; createdAt?: number; updatedAt?: number }): Promise<number>;
     update(id: number, note: CahierContent): Promise<true>;
   };
   storage: {
@@ -87,6 +87,11 @@ interface Cahier {
   notify(title: string, body?: string): Promise<null>;
   files: {
     pick(options?: { title?: string }): Promise<CahierPickedFile[]>;
+    pickFolder(options?: { title?: string }): Promise<{ name: string; files: (CahierPickedFile & { path: string; modified: number })[] } | null>;
+  };
+  folders: {
+    list(): Promise<{ id: number; name: string; parentId: number | null }[]>;
+    create(name: string, parentId?: number | null): Promise<number>;
   };
   clipboard: {
     writeText(text: string): Promise<true>;

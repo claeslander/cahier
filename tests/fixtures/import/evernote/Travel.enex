@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE en-export SYSTEM "http://xml.evernote.com/pub/evernote-export4.dtd">
+<en-export export-date="20240101T000000Z" application="Evernote">
+  <note>
+    <title>Trip notes</title>
+    <content><![CDATA[<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd"><en-note><div><en-todo checked="true"/>Pack</div><div><en-todo/>Book train</div><en-media hash="39d66f8f589c9f1031efc660646a3e81" type="image/png"/></en-note>]]></content>
+    <created>20230115T101500Z</created>
+    <updated>20230116T091000Z</updated>
+    <tag>travel</tag>
+    <resource><data encoding="base64">iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4/58BiBggFAA70gf5zW9MuAAAAABJRU5ErkJggg==</data><mime>image/png</mime><resource-attributes><file-name>yellow.png</file-name></resource-attributes></resource>
+  </note>
+</en-export>
