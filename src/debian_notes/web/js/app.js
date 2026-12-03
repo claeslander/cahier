@@ -435,11 +435,22 @@
       S.notes.set(id, await N.call('deleteNote', id, false));
       recordPlaces('Delete', before);
     }
+    const step = !n.deletedAt && undoStack[undoStack.length - 1];
     if (S.currentNoteId === id) S.currentNoteId = null;
     A.refresh();
     if (S.view === 'gallery' && S.galleryOpen) { S.galleryOpen = false; applyLayout(); }
     await A.selectNote(N.notelist.order.includes(next) ? next : N.notelist.order[0] ?? null, { force: true });
+    if (step) N.ui.toast(`“${n.title || 'New Note'}” moved to Recently Deleted`, { label: 'Undo', run: () => undoStep(step) });
   };
+
+  // Undo one recorded step from a toast's Undo button, also when other steps came after it.
+  async function undoStep(step) {
+    const i = undoStack.lastIndexOf(step);
+    if (i === -1) return;
+    undoStack.splice(i, 1);
+    await step.undo();
+    redoStack.push(step);
+  }
 
   A.recoverNote = async function (id = S.currentNoteId) {
     const n = S.notes.get(id);

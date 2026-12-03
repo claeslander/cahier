@@ -256,11 +256,19 @@
 
   // ------------------------------------------------------------------ toasts
 
-  UI.toast = function (text) {
+  // action: { label, run } adds a button (such as Undo); the message then stays a while longer.
+  UI.toast = function (text, action = null) {
     N.$$('.toast', root()).forEach((old) => old.remove());  // a new message replaces the previous one
     const t = N.el(`<div class="toast">${N.esc(text)}</div>`);
+    if (action) {
+      const b = N.el(`<button class="toast-action">${N.esc(action.label)}</button>`);
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('click', () => { t.remove(); action.run(); });
+      t.classList.add('has-action');
+      t.appendChild(b);
+    }
     root().appendChild(t);
     requestAnimationFrame(() => t.classList.add('show'));
-    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
+    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, action ? 6000 : 2200);
   };
 })(window.N = window.N || {});

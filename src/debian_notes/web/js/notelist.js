@@ -209,7 +209,15 @@
         N.app.selectAll();
         return;
       }
-      if (S().selection.size > 1 && (e.key === 'Delete' || e.key === 'Backspace')) {
+      // Deleting from the list takes Delete or Ctrl+Backspace. A plain Backspace puts the caret in
+      // the note instead: after clicking a note in the list you are often about to edit it.
+      const del = e.key === 'Delete' || (e.key === 'Backspace' && N.isMod(e));
+      if (e.key === 'Backspace' && !N.isMod(e) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (S().view !== 'gallery') N.editor.focus();
+        return;
+      }
+      if (S().selection.size > 1 && del) {
         e.preventDefault();
         N.app.deleteSelected();
         return;
@@ -237,7 +245,7 @@
         if (gallery) N.app.openGalleryNote(S().currentNoteId);
         else N.editor.focus();
         return;
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && S().currentNoteId) {
+      } else if (del && S().currentNoteId) {
         e.preventDefault();
         N.app.deleteNote(S().currentNoteId);
         return;

@@ -689,6 +689,8 @@ body.single-part .mode-switch { display: none; }  /* iCloud or Local turned off 
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); pointer-events: none !important;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.has-action { display: flex; align-items: center; gap: 14px; pointer-events: auto !important; z-index: 60; }
+.toast-action { color: var(--accent); font-weight: 600; font-size: 13px; padding: 0; }
 /* Stays until the edits are saved; no animation, so it shows in an unfocused window too. */
 .save-banner {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
