@@ -2,10 +2,22 @@
 
 import json
 import os
+import re
 import sqlite3
 import time
 
 TRASH_RETENTION_DAYS = 30
+
+_MEDIA = re.compile(r"<(img|table)\b|nt-file|nt-audio|nt-math", re.I)
+
+
+def _has_content(body):
+    """Text, a photo, a table or a file in a note body (HTML)."""
+    body = body or ""
+    if _MEDIA.search(body):
+        return True
+    text = re.sub(r"<[^>]*>", "", body).replace("&nbsp;", " ").replace(" ", " ")
+    return bool(text.strip())
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS folders (
@@ -328,6 +340,14 @@ class Store:
         self.db.execute("UPDATE notes SET deleted_at = NULL WHERE id = ?", (note_id,))
         self.db.commit()
         return self.note_meta(note_id)
+
+    def ever_had_content(self, note_id):
+        """Whether the note holds, or once held, anything: text, a photo or file, a lock, or a saved version."""
+        r = self.note_row(note_id)
+        if r["locked"] or r["plain"].strip() or _has_content(r["body"]):
+            return True
+        return any(_has_content(v["body"]) or (v["title"] or "").strip()
+                   for v in self.db.execute("SELECT title, body FROM versions WHERE note_id = ?", (note_id,)))
 
     def delete_note(self, note_id):
         self.db.execute("DELETE FROM notes WHERE id = ?", (note_id,))

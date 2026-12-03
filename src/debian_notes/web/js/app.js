@@ -255,8 +255,9 @@
     const discard = prev && !prev.deletedAt && !prev.locked && !prev.icloud && N.editor.isEmpty();
     if (discard) {
       N.editor.unmount();
-      S.notes.delete(prevId);
-      await N.call('deleteNote', prevId, true);
+      // Python erases it only if it never held anything; otherwise it goes to Recently Deleted.
+      const kept = await N.call('discardEmptyNote', prevId);
+      if (kept) S.notes.set(prevId, kept); else S.notes.delete(prevId);
       N.sidebar.render();
       N.notelist.render();
     } else {

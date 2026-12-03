@@ -236,6 +236,15 @@ class Api:
             return None
         return self.store.trash_note(note_id)
 
+    def discardEmptyNote(self, note_id):
+        """Leaving a note that looks empty: it is erased only if it never held anything. A note that
+        did goes to Recently Deleted instead, so a wrong 'empty' in the page can't lose any text.
+        Returns the note's meta when it was kept, None when it was erased."""
+        if self.store.ever_had_content(note_id):
+            return self.store.trash_note(note_id)
+        self.store.delete_note(note_id)
+        return None
+
     def recoverNote(self, note_id):
         return self.store.recover_note(note_id)
 
