@@ -414,6 +414,7 @@
     s = s.replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
     s = s.replace(/&lt;(sup|sub)&gt;(.*?)&lt;\/\1&gt;/g, '<$1>$2</$1>');
     if (!/<a /.test(s)) s = linkifyEscaped(s);
+    // eslint-disable-next-line no-control-regex -- NUL characters mark where a formula goes (above)
     return s.replace(/\u0000(\d+)\u0000/g, (m, i) => maths[+i]);
   }
 
@@ -455,7 +456,7 @@
           '<tr>' + r.map((c) => `<td>${inlineMd(c) || '<br>'}</td>`).join('') + '</tr>').join('') + '</tbody></table>');
         continue;
       }
-      if ((m = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/))) {
+      if (/^(\s*)([-*+]|\d+[.)])\s+(.*)$/.test(line)) {
         const items = [];
         let kind = null;
         while (i < lines.length && (m = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/))) {
@@ -490,7 +491,7 @@
   };
 
   function inline(node) {
-    if (node.nodeType === 3) return node.nodeValue.replace(/ /g, ' ');
+    if (node.nodeType === 3) return node.nodeValue.replace(/\u00a0/g, ' ');
     if (node.nodeType !== 1) return '';
     const inner = () => Array.from(node.childNodes).map(inline).join('');
     if (node.classList.contains('nt-math')) {
@@ -571,7 +572,7 @@
     function runsOf(node, fmt, out) {
       for (const n of Array.from(node.childNodes)) {
         if (n.nodeType === 3) {
-          const t = n.nodeValue.replace(/ /g, ' ').replace(/\n/g, ' ');
+          const t = n.nodeValue.replace(/\u00a0/g, ' ').replace(/\n/g, ' ');
           if (t) out.push(Object.assign({ text: t }, fmt));
           continue;
         }

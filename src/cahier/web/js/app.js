@@ -365,7 +365,7 @@
 
   A.newNote = async function () {
     if (S.search) clearSearch(false);
-    let folderId = S.scope.type === 'folder' ? S.scope.id : S.scope.type === 'folders' ? S.scope.ids[0] : S.defaultFolderId;
+    const folderId = S.scope.type === 'folder' ? S.scope.id : S.scope.type === 'folders' ? S.scope.ids[0] : S.defaultFolderId;
     let initial = '';
     if (S.scope.type === 'trash') await A.setScope({ type: 'folder', id: folderId });
     if (S.mode === 'icloud') {

@@ -679,7 +679,6 @@ class ICloudImporter:
             self._on_main(lambda: self.store.set_setting("icloud.sync", cfg))
             GLib.idle_add(self.schedule)
         state = self._on_main(lambda: self.store.import_state(SOURCE))
-        folders = self._folders()
         pinned = {rec_ref(r, "Note") for r in self.records.values()
                   if r.get("recordType") == "Note_UserSpecific" and rec_int(r, "IsPinned")}
 
@@ -1224,7 +1223,7 @@ class ICloudImporter:
         if assets:
             widths = (_field(rec, "PreviewWidths") or {}).get("value") or []
             if len(widths) == len(assets):
-                return max(zip(widths, assets), key=lambda wa: wa[0] or 0)[1]
+                return max(zip(widths, assets, strict=True), key=lambda wa: wa[0] or 0)[1]
             return assets[-1]
         return rec_asset(rec, "FallbackImage", "PreviewImage")
 

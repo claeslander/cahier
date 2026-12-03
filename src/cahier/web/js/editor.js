@@ -353,7 +353,7 @@
     for (const m of el.querySelectorAll('.nt-missing')) text = text.split(m.textContent).join('');
     const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
     const tags = new Set();
-    for (const m of text.matchAll(/(?<![\p{L}\p{N}#&/])#([\p{L}\p{N}][\p{L}\p{N}_\-]*)/gu)) tags.add(m[1].toLowerCase());
+    for (const m of text.matchAll(/(?<![\p{L}\p{N}#&/])#([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu)) tags.add(m[1].toLowerCase());
     const img = el.querySelector('img.nt-img');
     return {
       body: el.innerHTML,
@@ -631,7 +631,7 @@
   function exitEmptyListItem() {
     const r = rangeInEditor();
     const li = r && r.collapsed && closestIn(r.startContainer, 'li');
-    if (!li || li.textContent.replace(/​/g, '') !== '' || li.querySelector('img, ul, ol')) return false;
+    if (!li || li.textContent.replace(/\u200b/g, '') !== '' || li.querySelector('img, ul, ol')) return false;
     history.commit();
     if (li.parentElement.parentElement.closest('ul, ol') && li.parentElement.parentElement !== root) exec('outdent');
     else unList([li]);
@@ -816,7 +816,7 @@
   function moveCell(td, backwards) {
     const cells = N.$$('td', td.closest('table'));
     const i = cells.indexOf(td);
-    let target = cells[i + (backwards ? -1 : 1)];
+    const target = cells[i + (backwards ? -1 : 1)];
     if (!target && !backwards) {
       tableOp('rowBelow', td);
       return;
@@ -1999,7 +1999,7 @@
     const html = plainPaste ? '' : dt.getData('text/html');
     const text = N.convert.stripJunk(dt.getData('text/plain') || '');
     plainPaste = false;
-    let clean = html ? N.convert.sanitize(html) : '';
+    const clean = html ? N.convert.sanitize(html) : '';
     const probe = document.createElement('div');
     probe.innerHTML = clean;
     const htmlHasContent = !!(probe.textContent.trim() || probe.querySelector('table, img, .nt-file'));
@@ -2216,7 +2216,7 @@
     let n;
     while ((n = walker.nextNode())) {
       const text = n.nodeValue;
-      for (const m of text.matchAll(/(?<![\p{L}\p{N}#&/])#[\p{L}\p{N}][\p{L}\p{N}_\-]*/gu)) {
+      for (const m of text.matchAll(/(?<![\p{L}\p{N}#&/])#[\p{L}\p{N}][\p{L}\p{N}_-]*/gu)) {
         const r = new Range();
         r.setStart(n, m.index);
         r.setEnd(n, m.index + m[0].length);

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Run the page tests: each tests/page/*.test.js runs inside the real app (real WebKit, real bridge,
+real plugins), on a fresh data folder made here. Results come back as "TESTRESULT {json}" lines.
+
+    python3 tests/page/run.py                     all page tests
+    python3 tests/page/run.py tests/page/x.test.js one file
+
+Needs a display: on a desktop it opens and closes the app's window for a moment; on a server, run it
+under xvfb-run. Without a display it fails, unless --skip-without-display is given (for package builds).
+"""
+
+import argparse
+import glob
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+TIMEOUT = 120
+
+
+def make_data(folder):
+    """A data folder with a few notes and the example plugins (plus the sandbox probe), all turned on."""
+    import cahier  # noqa: F401  (fixes the GTK versions)
+    from cahier.store import Store
+    st = Store(folder)
+    try:
+        st.create_note(st.default_folder_id(), title="First note", plain="First note\nOne two three four five.",
+                       body="<h1>First note</h1><div>One two three four five.</div>")
+        st.create_note(st.default_folder_id(), title="Table note", plain="Table note\nA B",
+                       body='<h1>Table note</h1><table class="nt-table"><tbody><tr><td>A</td><td>B</td></tr>'
+                            "</tbody></table><div><br></div>")
+        examples = os.path.join(ROOT, "examples", "plugins")
+        st.set_setting("plugins.devFolders", [os.path.join(ROOT, "tests", "plugins", "probe")] +
+                       [os.path.join(examples, d) for d in sorted(os.listdir(examples))])
+        st.set_setting("icloudEnabled", False)
+        st.set_setting("slashCommands", True)
+    finally:
+        st.close()
+
+
+def run_file(path, verbose=False):
+    """Returns (passed, failed, messages)."""
+    with tempfile.TemporaryDirectory(prefix="cahier-page-test-") as tmp:
+        data = os.path.join(tmp, "data")
+        make_data(data)
+        env = dict(os.environ, CAHIER_DATA_DIR=data, CAHIER_TEST=os.path.abspath(path), CAHIER_THEME="light")
+        start = time.time()
+        try:
+            proc = subprocess.run([sys.executable, os.path.join(ROOT, "bin", "cahier")], env=env, cwd=tmp,
+                                  capture_output=True, text=True, timeout=TIMEOUT)
+            output = proc.stdout + proc.stderr
+        except subprocess.TimeoutExpired as exc:  # its output arrives as bytes, whatever text= says
+            text = lambda b: b.decode(errors="replace") if isinstance(b, bytes) else (b or "")
+            output = text(exc.stdout) + text(exc.stderr) + f"\n(timed out after {TIMEOUT} s)"
+    results, done = [], None
+    for line in output.splitlines():
+        if "TESTRESULT " in line:
+            obj = json.loads(line.split("TESTRESULT ", 1)[1])
+            if obj.get("done"):
+                done = obj
+            else:
+                results.append(obj)
+    name = os.path.basename(path)
+    messages = []
+    for r in results:
+        mark = "ok  " if r["ok"] else "FAIL"
+        messages.append(f"  {mark} {name}: {r['name']}" + ("" if r["ok"] else f"\n       {r['error'].splitlines()[0]}"))
+    if done is None:
+        tail = "\n".join(l for l in output.splitlines() if "gfx" not in l and "LLVM" not in l)[-2000:]
+        messages.append(f"  FAIL {name}: the tests did not finish ({time.time() - start:.0f} s). Output:\n{tail}")
+    failed = sum(1 for r in results if not r["ok"]) + (1 if done is None else 0)
+    if verbose:
+        messages.append("\n".join(l for l in output.splitlines() if "gfx" not in l and "LLVM" not in l))
+    return sum(1 for r in results if r["ok"]), failed, messages
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("files", nargs="*")
+    ap.add_argument("--skip-without-display", action="store_true")
+    ap.add_argument("--verbose", action="store_true", help="print the app's whole output")
+    args = ap.parse_args()
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        if args.skip_without_display:
+            print("Page tests skipped: no display.")
+            return 0
+        print("Page tests need a display. On a server: xvfb-run -a python3 tests/page/run.py", file=sys.stderr)
+        return 2
+    files = args.files or sorted(glob.glob(os.path.join(ROOT, "tests", "page", "*.test.js")))
+    passed = failed = 0
+    for f in files:
+        p, fl, messages = run_file(f, args.verbose)
+        passed, failed = passed + p, failed + fl
+        print("\n".join(messages), flush=True)
+    print(f"Page tests: {passed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

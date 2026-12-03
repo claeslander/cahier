@@ -5,7 +5,6 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from gi.repository import GLib  # noqa: E402
 
 from cahier import crypto  # noqa: E402
 from cahier.api import Api  # noqa: E402
@@ -115,7 +114,7 @@ class LockingTest(unittest.TestCase):
         self.api.lockNote(bad, {"title": "Other", "body": "<div>second</div>"})
         self.store.update_locked_payload(bad, "damaged")
         self.store.commit()
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):  # the damaged note can't be decrypted
             self.api.changeLockPassword("pw", "new")
         self.store.set_setting("unrelated", 1)  # a later commit must not save half a password change
         self.api.closeLockedNotes()

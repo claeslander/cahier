@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -70,6 +71,56 @@ class LegacyDataTest(unittest.TestCase):
         self.make_old()
         self.assertTrue(migrate_legacy_data(self.new, self.old))
         self.assertFalse(migrate_legacy_data(self.new, self.old))
+
+
+class FixtureUpgradeTest(unittest.TestCase):
+    """A database as version 0.1 left it (tests/fixtures/notes-v0.1.sql) opens with today's Store, every
+    migration runs, and nothing is lost."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        folder = self.tmp.name
+        db = sqlite3.connect(os.path.join(folder, "notes.db"))
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "notes-v0.1.sql"), encoding="utf-8") as fh:
+            db.executescript(fh.read())
+        db.close()
+        os.makedirs(os.path.join(folder, "attachments"))
+        for name in ("0123456789ab-soup photo.png", "abcdef012345-recipe.pdf"):
+            with open(os.path.join(folder, "attachments", name), "wb") as fh:
+                fh.write(b"data")
+        self.store = Store(folder)
+
+    def tearDown(self):
+        self.store.close()
+        self.tmp.cleanup()
+
+    def test_everything_is_still_there(self):
+        st = self.store
+        self.assertEqual(st.schema_version(), SCHEMA_VERSION)
+        notes = {n["id"]: n for n in st.notes()}
+        # Note 3 was moved to Recently Deleted in 2023: older than 30 days, so it is emptied on opening.
+        self.assertEqual(sorted(notes), [1, 2, 4])
+        self.assertEqual(notes[1]["title"], "Shopping")
+        self.assertTrue(notes[1]["pinned"])
+        self.assertEqual(notes[1]["tags"], ["errands"])
+        self.assertEqual([f["name"] for f in st.folders()], ["Notes", "Recipes", "Soups"])
+        self.assertEqual(st.get_setting("sortBy"), "title")
+        self.assertEqual(len(st.versions(2)), 1)
+
+    def test_links_to_stored_files_are_by_name_and_resolve(self):
+        st = self.store
+        body = st.note_row(2)["body"]
+        self.assertNotIn('"file://', body)
+        for uri in re.findall(r'(?:src|href)="([^"]+)"', body):
+            self.assertIsNotNone(file_path(uri, st.attachments_dir), uri)
+        self.assertEqual(st.note_row(2)["thumbnail"], file_uri("0123456789ab-soup photo.png"))
+        version = st.version(st.versions(2)[0]["id"])
+        self.assertNotIn('"file://', version["body"])
+        self.assertIn("file:///home/someone/Documents/report.pdf", st.note_row(4)["body"])  # not ours: untouched
+
+    def test_new_tables_work(self):
+        self.store.set_plugin_data("org.example.x", "k", [1])
+        self.assertEqual(self.store.plugin_data("org.example.x", "k"), [1])
 
 
 class LinkTest(unittest.TestCase):

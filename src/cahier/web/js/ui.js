@@ -74,7 +74,7 @@
 
   // ------------------------------------------------------------------- menus
 
-  let openMenus = [];
+  const openMenus = [];
 
   function buildMenu(items, level) {
     const m = document.createElement('div');

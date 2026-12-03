@@ -1,0 +1,10 @@
+{
+  "name": "cahier-dev-tools",
+  "private": true,
+  "description": "JavaScript tools for development and CI; tools/setup-dev installs them. Pinned: update on purpose.",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0"
+  }
+}

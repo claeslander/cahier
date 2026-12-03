@@ -1,3 +1,7 @@
 #!/bin/sh
-# Refuses a commit that holds app data, a session, or one of your own secrets. See tools/secret_guard.py.
-exec python3 "$(git rev-parse --show-toplevel)/tools/secret_guard.py" staged
+# Refuses a commit that holds app data, a session, or one of your own secrets (tools/secret_guard.py),
+# then runs the fast checks: text rules, lint and unit tests (tools/check --fast).
+set -e
+ROOT="$(git rev-parse --show-toplevel)"
+python3 "$ROOT/tools/secret_guard.py" staged
+exec python3 "$ROOT/tools/check" --fast --skip secret-guard

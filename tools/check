@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Every check of the project, in the order of what fails fastest. The same command runs in the git
+hooks, in CI and for anyone (person or agent) who changed something.
+
+    tools/check            everything
+    tools/check --fast     what takes seconds: secret guard, text rules, lint, unit tests
+    tools/check --list     the steps
+    tools/check --skip page-tests --skip packaging
+
+A step whose tool is missing fails, with how to get it (tools/setup-dev); nothing is silently skipped.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+VENV_BIN = os.path.join(ROOT, ".venv", "bin")
+NODE_BIN = os.path.join(ROOT, "tools", "dev", "node_modules", ".bin")
+PY_PATHS = ["src", "tools", "tests", "bin/cahier", "examples"]
+JS_PATHS = ["src/cahier/web/js", "examples/plugins", "tests/plugins", "tests/page"]
+
+
+class Missing(Exception):
+    pass
+
+
+def tool(name, *places):
+    for place in places:
+        path = os.path.join(place, name)
+        if os.access(path, os.X_OK):
+            return path
+    found = shutil.which(name)
+    if found:
+        return found
+    raise Missing(f"{name} is not installed: run tools/setup-dev")
+
+
+def system_tool(name, package):
+    found = shutil.which(name)
+    if not found:
+        raise Missing(f"{name} is not installed: sudo apt install {package}")
+    return found
+
+
+STEPS = [
+    # (name, fast, command builder)
+    ("secret-guard", True, lambda: [sys.executable, "tools/secret_guard.py", "pending"]),
+    ("text-rules", True, lambda: [sys.executable, "tools/check_text.py"]),
+    ("python-lint", True, lambda: [tool("ruff", VENV_BIN), "check", "--output-format", "concise", *PY_PATHS]),
+    ("js-lint", True, lambda: [tool("eslint", NODE_BIN), "--config", "tools/dev/eslint.config.mjs", *JS_PATHS]),
+    ("unit-tests", True, lambda: [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"]),
+    ("packaging", False, lambda: ["sh", "-c",
+                                  f"{system_tool('desktop-file-validate', 'desktop-file-utils')} data/*.desktop && "
+                                  f"{system_tool('appstreamcli', 'appstream')} validate --no-net data/*.metainfo.xml"]),
+    ("page-tests", False, lambda: [sys.executable, "tests/page/run.py"]),
+]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--fast", action="store_true", help="only the steps that take seconds")
+    ap.add_argument("--skip", action="append", default=[], metavar="STEP")
+    ap.add_argument("--list", action="store_true")
+    args = ap.parse_args()
+    if args.list:
+        for name, fast, _ in STEPS:
+            print(f"{name}{'' if fast else '  (not with --fast)'}")
+        return 0
+    unknown = set(args.skip) - {s[0] for s in STEPS}
+    if unknown:
+        ap.error(f"unknown step: {', '.join(sorted(unknown))}")
+    failed = []
+    for name, fast, build in STEPS:
+        if name in args.skip or (args.fast and not fast):
+            continue
+        start = time.time()
+        try:
+            cmd = build()
+        except Missing as exc:
+            print(f"FAIL {name}: {exc}", flush=True)
+            failed.append(name)
+            continue
+        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        took = f"{time.time() - start:.1f}s"
+        if proc.returncode == 0:
+            print(f"ok   {name} ({took})", flush=True)
+        else:
+            print(f"FAIL {name} ({took})", flush=True)
+            out = (proc.stdout + proc.stderr).strip()
+            print("\n".join("     " + line for line in out.splitlines()[-40:]), flush=True)
+            failed.append(name)
+    if failed:
+        print(f"\n{len(failed)} failed: {', '.join(failed)}")
+        return 1
+    print("\nAll checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

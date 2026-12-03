@@ -27,3 +27,7 @@ secret-guard.json
 webkit/
 build/
 *.migrating/
+
+# Development tools (tools/setup-dev)
+.venv/
+tools/dev/node_modules/

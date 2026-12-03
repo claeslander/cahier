@@ -233,7 +233,7 @@
           if (cols <= 0) cols = cards.length;
         }
       }
-      let next = null;
+      let next;
       if (e.key === 'ArrowDown') next = order[Math.min(order.length - 1, i + cols)];
       else if (e.key === 'ArrowUp') next = order[Math.max(0, i - cols)];
       else if (gallery && e.key === 'ArrowRight') next = order[Math.min(order.length - 1, i + 1)];
@@ -251,7 +251,7 @@
         return;
       } else return;
       e.preventDefault();
-      if (next !== undefined && next !== null) N.app.selectNote(next);
+      if (next != null) N.app.selectNote(next);
     });
 
     listEl.addEventListener('contextmenu', (e) => {

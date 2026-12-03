@@ -14,7 +14,7 @@ gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2  # noqa: E402
 
-from . import APP_NAME, SLUG  # noqa: E402
+from . import APP_NAME  # noqa: E402
 from .api import Api  # noqa: E402
 from .bridge import Bridge  # noqa: E402
 from .icloud_view import ICloudViewMixin  # noqa: E402
@@ -366,6 +366,14 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
 
     def _on_load_changed(self, _view, event):
         if event != WebKit2.LoadEvent.FINISHED:
+            return
+        test = env("TEST")
+        if test:
+            # Page tests (tests/page/run.py): the harness, then the test file, then run them.
+            here = os.path.join(PACKAGE_DIR, "..", "..", "tests", "page", "harness.js")
+            with open(here, encoding="utf-8") as fh, open(test, encoding="utf-8") as tf:
+                script = fh.read() + "\n" + tf.read() + "\nwindow.__runTests();"
+            GLib.timeout_add(300, lambda: (self.eval_js(script), False)[1])
             return
         snapshot = env("SNAPSHOT")
         if snapshot:
