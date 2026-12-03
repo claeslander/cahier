@@ -174,6 +174,7 @@
       hideImageFrame();
       root.innerHTML = snap.html;
       hydrateAudio(root);
+      N.math.hydrate(root);
       restoreSelection(snap.sel);
       markDirty();
     }
@@ -204,6 +205,7 @@
     stopAudio();
     forgetLockedAudio();
     hydrateAudio(ed);
+    N.math.hydrate(ed);
     document.getElementById('editor').replaceWith(ed);
     root = ed;
     dirty = false;
@@ -261,7 +263,15 @@
     markDirty();
   };
 
+  // Formulas are saved as their TeX source (math.js), which is also what search and snippets see.
   E.serialize = function (el = root) {
+    return N.math.withSource(el, () => serializeNow(el));
+  };
+
+  // The note as plain text, formulas as their TeX source.
+  E.plainText = () => (root ? N.math.withSource(root, () => root.innerText) : '');
+
+  function serializeNow(el) {
     let text = (el.innerText || '').replace(/\u00a0/g, ' ');
     // Placeholders for attachments iCloud didn't copy aren't part of the note's text.
     for (const m of el.querySelectorAll('.nt-missing')) text = text.split(m.textContent).join('');
@@ -277,7 +287,7 @@
       tags: Array.from(tags),
       thumbnail: img ? img.getAttribute('src') : null,
     };
-  };
+  }
 
   // Edits that have not reached the database yet, by note id: the newest content of each note.
   // A failed save stays here and is retried, also after another note was opened, until it succeeds;
@@ -1178,6 +1188,8 @@
     { id: 'date', label: 'Date', icon: 'calendar', keys: 'datum today vandaag', run: () => exec('insertText', todayText()) },
     { id: 'hour', label: 'Time', icon: 'clock', keys: 'hour uur tijd now nu', run: () => exec('insertText', nowText()) },
     { id: 'sketch', label: 'Sketch', icon: 'pen', keys: 'schets drawing tekening', run: () => N.sketch() },
+    { id: 'formula', label: 'Formula', icon: 'formula', keys: 'math wiskunde latex katex formule vergelijking equation breuk fraction', math: true, run: () => E.insertFormula(false) },
+    { id: 'formulaline', label: 'Formula on Its Own Line', icon: 'formula', keys: 'math wiskunde latex katex formule vergelijking equation display blok block', math: true, run: () => E.insertFormula(true) },
   ];
 
   // "Saturday, 24 October 2026": day name, day number, month name, year.
@@ -1221,10 +1233,10 @@
     // At the start of a line or after whitespace. Right after a word ("schuin/italic") it only offers to end
     // the bold/italic/... you are typing in, and superscript and subscript ("x/sup2"), so URLs, dates
     // like 1/2 and km/u don't open it.
-    let all = SLASH_COMMANDS;
+    let all = mathEnabled() ? SLASH_COMMANDS : SLASH_COMMANDS.filter((c) => !c.math);
     let on = null;
     if (before && !/\s$/.test(before)) {
-      all = SLASH_COMMANDS.filter((c) => c.inline && (c.anywhere || inlineOn(c.inline)));
+      all = all.filter((c) => c.inline && (c.anywhere || inlineOn(c.inline)));
       on = new Set(all.filter((c) => inlineOn(c.inline)).map((c) => c.id));
     }
     slash = { node, offset, query: '', all, on, items: slashMatches('', all, on), index: 0, el: null };
@@ -1502,6 +1514,191 @@
     target.scrollIntoView({ block: 'nearest' });
   }
 
+  // ------------------------------------------------------------------ math
+
+  const mathEnabled = () => !(N.state && N.state.settings.math === false);
+
+  // "\pi" before the caret becomes "π" when a space or Enter follows (math.js has the list).
+  function symbolBeforeCaret() {
+    if (!mathEnabled()) return false;
+    const r = rangeInEditor();
+    if (!r || !r.collapsed || r.startContainer.nodeType !== 3 || closestIn(r.startContainer, 'pre, a, .nt-math')) return false;
+    const node = r.startContainer;
+    if (insideDollars(r)) return false;  // TeX of a formula being typed stays as typed
+    const m = node.nodeValue.slice(0, r.startOffset).match(/(^|[^\\\p{L}])\\([A-Za-z]+)$/u);
+    const symbol = m && Object.prototype.hasOwnProperty.call(N.math.SYMBOLS, m[2]) && N.math.SYMBOLS[m[2]];
+    if (!symbol) return false;
+    const word = document.createRange();
+    word.setStart(node, r.startOffset - m[2].length - 1);
+    word.setEnd(node, r.startOffset);
+    sel().removeAllRanges();
+    sel().addRange(word);
+    document.execCommand('insertText', false, symbol);
+    return true;
+  }
+
+  // Whether the caret is after an opening "$" on its line that isn't closed yet.
+  function insideDollars(r) {
+    const block = blockOf(r.startContainer);
+    const pre = document.createRange();
+    pre.setStart(block || root, 0);
+    pre.setEnd(r.startContainer, r.startOffset);
+    // "\$" is a dollar sign; "$$" opens or closes like one "$".
+    return (pre.toString().replace(/\\\$/g, '').replace(/\$\$/g, '$').match(/\$/g) || []).length % 2 === 1;
+  }
+
+  // Typing the closing "$" of "$x^2$" turns it into a formula, and "$$x^2$$" alone on a line into
+  // one on its own line. Like Markdown: no space just inside the dollars, so "$5 and $10" stays text.
+  function dollarFormula() {
+    if (!mathEnabled()) return false;
+    const r = rangeInEditor();
+    if (!r || !r.collapsed || r.startContainer.nodeType !== 3 || closestIn(r.startContainer, 'pre, a, .nt-math')) return false;
+    const node = r.startContainer;
+    const before = node.nodeValue.slice(0, r.startOffset);
+    let m = before.match(/\$\$([^$]*[^\s$][^$]*)\$\$$/);
+    let display = false;
+    if (m) {
+      const block = blockOf(node);
+      const pre = document.createRange();
+      pre.setStart(block || root, 0);
+      pre.setEnd(node, r.startOffset);
+      if (pre.toString().replace(/\u00a0/g, ' ').trim() !== m[0] || (block && block.textContent.trim() !== m[0])) m = null;
+      else display = true;
+    }
+    if (!m) {
+      m = before.match(/(?:^|[^$\\])\$([^\s$](?:[^$]*[^\s$])?)\$$/);
+      if (!m) return false;
+    }
+    const tex = m[1].replace(/\u00a0/g, ' ').trim();
+    const len = display ? tex.length + 4 : m[1].length + 2;
+    history.commit();
+    const span = document.createRange();
+    span.setStart(node, r.startOffset - (display ? m[0].length : len));
+    span.setEnd(node, r.startOffset);
+    span.deleteContents();
+    const el = N.math.create(tex, display);
+    span.insertNode(el);
+    caretAfter(el, true);
+    return true;
+  }
+
+  // A text node after the formula holds the caret, so typing goes on behind it. After a formula
+  // on its own line the caret goes to the next line (a new one at the end of the note), since
+  // WebKit can't type next to it. A new formula gets an empty line of its own below it.
+  function caretAfter(el, fresh = false) {
+    if (N.math.isDisplay(el)) {
+      const line = blockOf(el);
+      if (line) {
+        let next = line.nextElementSibling;
+        const empty = next && BLOCK_RE.test(next.tagName) && !next.textContent.trim() && !next.querySelector('img, .nt-math, .nt-file, table');
+        if (!next || !BLOCK_RE.test(next.tagName) || (fresh && !empty)) {
+          next = document.createElement(line.tagName === 'LI' ? 'li' : 'div');
+          next.innerHTML = '<br>';
+          line.after(next);
+        }
+        placeCaretAtStart(next);
+        return;
+      }
+    }
+    let next = el.nextSibling;
+    if (!next || next.nodeType !== 3) { next = document.createTextNode(''); el.after(next); }
+    placeCaret(next, 0);
+  }
+
+  // A new formula at the caret (the selected text becomes its TeX), with its editor open.
+  E.insertFormula = function (display) {
+    if (readOnly || !N.math.available()) return;
+    ensureSelection();
+    history.commit();
+    let r = rangeInEditor();
+    if (!r) return;
+    let tex = '';
+    if (!r.collapsed) {
+      tex = r.toString().trim();
+      document.execCommand('delete', false, null);
+      r = rangeInEditor();
+    }
+    const el = N.math.create(tex, display);
+    if (display) {
+      // On its own line: a new line after the current one, unless the current one is empty.
+      const block = blockOf(r.startContainer);
+      if (block && block.parentNode === root && block.textContent.trim()) {
+        const line = document.createElement('div');
+        line.appendChild(el);
+        block.after(line);
+      } else if (block && !block.textContent.trim() && !block.querySelector('img, .nt-math, .nt-file')) {
+        block.innerHTML = '';
+        block.appendChild(el);
+      } else r.insertNode(el);
+    } else {
+      r.insertNode(el);
+    }
+    caretAfter(el, true);
+    E.changed();
+    openFormula(el, true);
+  };
+
+  // The formula editor: its TeX in a text box with a live preview below. Enter or a click outside
+  // applies it, Escape goes back to how it was; an emptied formula is removed.
+  function openFormula(el, isNew) {
+    const oldTex = N.math.texOf(el);
+    const oldDisplay = N.math.isDisplay(el);
+    const box = N.el(`
+      <div class="math-edit">
+        <textarea class="math-source" rows="2" spellcheck="false" placeholder="\\frac{a}{b}"></textarea>
+        <div class="math-preview"></div>
+        <div class="math-row">
+          <label class="math-check"><input type="checkbox" data-display> On its own line</label>
+          <span class="math-hint" title="Shift+Enter for a new line">Enter to finish</span>
+          <button class="push-btn" data-remove>Remove</button>
+          <button class="push-btn primary" data-done>Done</button>
+        </div>
+      </div>`);
+    const src = box.querySelector('textarea');
+    const preview = box.querySelector('.math-preview');
+    const displayBox = box.querySelector('[data-display]');
+    src.value = oldTex;
+    displayBox.checked = oldDisplay;
+    let result = 'apply';
+    const show = () => N.math.renderInto(preview, src.value, displayBox.checked);
+    show();
+    src.addEventListener('input', show);
+    displayBox.addEventListener('change', show);
+    src.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); N.ui.closePopover(); }
+      else if (e.key === 'Escape') { e.preventDefault(); result = 'cancel'; N.ui.closePopover(); }
+    });
+    box.querySelector('[data-done]').addEventListener('click', () => N.ui.closePopover());
+    box.querySelector('[data-remove]').addEventListener('click', () => { result = 'remove'; N.ui.closePopover(); });
+    const finish = () => {
+      if (!el.isConnected) return;
+      let tex = src.value.trim();
+      let display = displayBox.checked;
+      if (result === 'cancel') { tex = oldTex; display = oldDisplay; }
+      root.focus({ preventScroll: true });
+      if (result === 'remove' || !tex) {
+        const parent = el.parentNode;
+        const at = Array.prototype.indexOf.call(parent.childNodes, el);
+        el.remove();
+        // An emptied line keeps a <br>, or it collapses and can't hold the caret.
+        if (parent !== root && !parent.textContent && !parent.querySelector('img, .nt-math, .nt-file, br')) parent.appendChild(document.createElement('br'));
+        placeCaret(parent, Math.min(at, parent.childNodes.length));
+      } else {
+        if (tex === oldTex && display === oldDisplay && !isNew) { caretAfter(el); return; }
+        el.setAttribute('data-tex', tex);
+        if (display) el.setAttribute('data-display', 'true'); else el.removeAttribute('data-display');
+        N.math.render(el);
+        caretAfter(el);
+      }
+      E.changed();
+      history.commit();
+    };
+    N.ui.popover(el, box, { className: 'math-popover', onClose: finish });
+    src.focus();
+    src.setSelectionRange(src.value.length, src.value.length);
+  }
+
   // ------------------------------------------------- superscript and subscript
 
   // The superscript or subscript whose start the caret is at, inside or just before it (nothing
@@ -1648,11 +1845,18 @@
       else if (!e.shiftKey) exec('insertText', '\t');
       return;
     }
+    if (mod && !e.altKey && !e.shiftKey && key === 'm' && mathEnabled()) {
+      e.preventDefault();
+      E.insertFormula(false);
+      return;
+    }
     if (e.key === ' ' && !mod && !e.altKey) {
+      symbolBeforeCaret();
       if (autoFormat() || linkifyBeforeCaret(' ')) e.preventDefault();
       return;
     }
     if (e.key === 'Enter' && !mod && !e.shiftKey) {
+      symbolBeforeCaret();
       if (exitEmptyListItem()) { e.preventDefault(); return; }
       linkifyBeforeCaret(null);
       history.commit();
@@ -1687,6 +1891,7 @@
   function onInput(e) {
     if (!root || e.target !== root) return;
     if (e.inputType === 'insertText') joinScripts();
+    if (e.inputType === 'insertText' && e.data === '$' && dollarFormula()) { E.changed(); return; }
     if (slash) setTimeout(updateSlash, 0);
     else maybeOpenSlash(e);
     if (e.inputType === 'insertParagraph') {
@@ -1723,6 +1928,7 @@
     if (htmlHasContent) {
       insertPastedHtml(clean);
       hydrateAudio(root);
+      N.math.hydrate(root);
       if (root.querySelector('img[src^="data:image/"]')) convertDataImages();
     } else if (text) {
       const t = text.trim();
@@ -1858,6 +2064,8 @@
 
   function onClick(e) {
     if (!root) return;
+    const math = !readOnly && e.target.closest && e.target.closest('.nt-math');
+    if (math && root.contains(math)) { e.preventDefault(); openFormula(math, false); return; }
     // A click on the first character of a superscript/subscript puts the caret in it.
     const script = !readOnly && e.target.closest && e.target.closest('sup, sub');
     if (script && root.contains(script) && scriptAtStart(rangeInEditor()) === script) enterScript(script);

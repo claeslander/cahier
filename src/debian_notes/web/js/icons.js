@@ -49,6 +49,7 @@
     textStrike: S('<text x="12" y="17" text-anchor="middle" font-size="15" fill="currentColor" stroke="none" font-family="sans-serif">S</text><path d="M6 11.5h12"/>'),
     textSup: S('<text x="10" y="18" text-anchor="middle" font-size="14" fill="currentColor" stroke="none" font-family="sans-serif">x</text><text x="17.5" y="10" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" stroke="none" font-family="sans-serif">2</text>'),
     textSubscript: S('<text x="10" y="15" text-anchor="middle" font-size="14" fill="currentColor" stroke="none" font-family="sans-serif">x</text><text x="17.5" y="20.5" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" stroke="none" font-family="sans-serif">2</text>'),
+    formula: S('<path d="M4.5 12.5h2l2.5 6 4-14.5h6.5"/><path d="M13.5 10.5l5 6M18.5 10.5l-5 6"/>'),
     textBody: S('<path d="M5 7h14M5 12h14M5 17h9"/>'),
     textMono: S('<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>'),
     computer: S('<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>'),

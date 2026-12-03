@@ -131,6 +131,13 @@
         continue;
       }
       if (node.nodeType !== 1 || DROP.has(node.tagName)) continue;
+      // A formula keeps only its TeX; the editor renders it again (math.js).
+      if (node.classList && node.classList.contains('nt-math') && node.hasAttribute('data-tex')) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = N.math.plainHtml(node.getAttribute('data-tex'), node.getAttribute('data-display') === 'true');
+        dst.appendChild(tmp.firstChild);
+        continue;
+      }
       if (node.classList && node.classList.contains('nt-missing')) {
         const m = document.createElement('span');
         m.className = 'nt-missing';
@@ -347,6 +354,12 @@
   // --------------------------------------------------------- markdown -> html
 
   function inlineMd(s) {
+    // Formulas first, kept out of the way of the other rules (a_1 is no italic).
+    const maths = [];
+    s = s.replace(/\$\$([^$]+)\$\$|\$([^\s$](?:[^$]*[^\s$])?)\$(?!\d)/g, (m, block, inl) => {
+      maths.push(N.math.plainHtml((block || inl).trim(), !!block));
+      return `\u0000${maths.length - 1}\u0000`;
+    });
     s = N.esc(s);
     s = s.replace(/`([^`]+)`/g, '<span style="font-family: var(--mono-font)">$1</span>');
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img class="nt-img" src="$2" alt="$1">');
@@ -358,7 +371,7 @@
     s = s.replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
     s = s.replace(/&lt;(sup|sub)&gt;(.*?)&lt;\/\1&gt;/g, '<$1>$2</$1>');
     if (!/<a /.test(s)) s = linkifyEscaped(s);
-    return s;
+    return s.replace(/\u0000(\d+)\u0000/g, (m, i) => maths[+i]);
   }
 
   C.markdownToHtml = function (md) {
@@ -437,6 +450,10 @@
     if (node.nodeType === 3) return node.nodeValue.replace(/ /g, ' ');
     if (node.nodeType !== 1) return '';
     const inner = () => Array.from(node.childNodes).map(inline).join('');
+    if (node.classList.contains('nt-math')) {
+      const tex = node.getAttribute('data-tex') || '';
+      return node.getAttribute('data-display') === 'true' ? `$$${tex}$$` : `$${tex}$`;
+    }
     switch (node.tagName) {
       case 'B': case 'STRONG': return wrap(inner(), '**');
       case 'I': case 'EM': return wrap(inner(), '*');
@@ -515,6 +532,7 @@
         const tag = n.tagName;
         if (tag === 'BR') { out.push({ br: true }); continue; }
         if (tag === 'IMG') { out.push({ attachment: 'image' }); continue; }
+        if (n.classList.contains('nt-math')) { out.push(Object.assign({ text: `$${n.getAttribute('data-tex') || ''}$` }, fmt)); continue; }
         if (tag === 'UL' || tag === 'OL' || tag === 'TABLE') continue;
         const f = Object.assign({}, fmt);
         if (tag === 'B' || tag === 'STRONG' || /^(bold|[6-9]00)$/.test(n.style.fontWeight)) f.bold = true;
@@ -572,6 +590,13 @@
     // The editor's player needs its scripts; an exported page gets the browser's own.
     const tmp = document.createElement('div');
     tmp.innerHTML = bodyHtml;
+    // Formulas as MathML, which browsers show on their own.
+    for (const m of tmp.querySelectorAll('.nt-math')) {
+      const display = m.getAttribute('data-display') === 'true';
+      const out = document.createElement(display ? 'div' : 'span');
+      out.innerHTML = N.math.toMathML(m.getAttribute('data-tex') || '', display);
+      m.replaceWith(out);
+    }
     for (const a of tmp.querySelectorAll('a.nt-audio')) {
       const audio = document.createElement('audio');
       audio.controls = true;

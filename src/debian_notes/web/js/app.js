@@ -1175,7 +1175,7 @@
     let content = '';
     if (fmt === 'html') content = N.convert.toHtmlDocument(title, root.innerHTML);
     else if (fmt === 'markdown') content = N.convert.toMarkdown(root);
-    else if (fmt === 'text') content = root.innerText;
+    else if (fmt === 'text') content = N.editor.plainText();
     const ok = await N.call('exportNote', fmt, content, title);
     if (ok && fmt !== 'pdf') N.ui.toast('Note exported');
   }
@@ -1293,6 +1293,7 @@
           ${check('sortChecked', 'Sort checked items to the bottom', !!S.settings.sortChecked)}
           ${check('showCounts', 'Show note counts', S.settings.showCounts !== false)}
           ${check('slashCommands', 'Slash commands: type / to format a line', !!S.settings.slashCommands)}
+          ${check('math', 'Math: \\pi becomes π, $x^2$ becomes a formula, Ctrl+M', S.settings.math !== false)}
         </div></div>
         <div class="pref-row pref-top"><span>Sidebar:</span><div class="pref-checks">
           ${check('noTransparency', 'Disable transparency', noTransparency())}
@@ -1353,7 +1354,7 @@
       ['Table', 'Ctrl+Alt+T'], ['Indent / outdent', 'Ctrl+] / Ctrl+['], ['Bold / italic / underline', 'Ctrl+B / I / U'],
       ['Superscript / subscript', 'Ctrl+Alt+= / Ctrl+Alt+-'], ['Paste and match style', 'Ctrl+Shift+V'], ['List / gallery view', 'Ctrl+1 / Ctrl+2'],
       ['Bigger / smaller text', 'Ctrl+= / Ctrl+-'], ['iCloud / Local', 'Ctrl+← / Ctrl+→, or Ctrl+Tab'], ['Quit', 'Ctrl+Q'],
-      ['Command menu (enable in Settings)', '/'],
+      ['Formula', 'Ctrl+M'], ['Command menu (enable in Settings)', '/'],
     ];
     N.ui.sheet({
       title: 'Keyboard Shortcuts', icon: false, wide: true,
