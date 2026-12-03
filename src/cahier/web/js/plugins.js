@@ -532,7 +532,7 @@
           ${info.origin === 'developer' ? '<button class="link-btn" data-plugins="unload">Unload Folder</button>' : ''}
         </div>
       </div>
-      <label class="switch" title="${info.enabled ? 'Turn off' : 'Turn on'}"><input type="checkbox" data-plugins="toggle"${info.enabled ? ' checked' : ''}${m ? '' : ' disabled'}><span></span></label>
+      <label class="switch" title="${info.enabled ? 'Turn off' : 'Turn on'}"><input type="checkbox" data-plugins="toggle" aria-label="${N.esc(name)}"${info.enabled ? ' checked' : ''}${m ? '' : ' disabled'}><span></span></label>
     </div>`;
   }
 

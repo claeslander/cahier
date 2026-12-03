@@ -1,0 +1,15 @@
+name: Idea
+description: Something Cahier could do
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do, and what gets in the way now?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Cahier help?
+      description: Many features fit best as a plugin; say if you think this one belongs in the app itself.

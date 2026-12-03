@@ -3,7 +3,7 @@
 hooks, in CI and for anyone (person or agent) who changed something.
 
     tools/check            everything
-    tools/check --fast     what takes seconds: secret guard, text rules, lint, unit tests
+    tools/check --fast     what takes seconds: secret guard, text rules, lint, unit and property tests
     tools/check --list     the steps
     tools/check --skip page-tests --skip packaging
 
@@ -53,6 +53,8 @@ STEPS = [
     ("python-lint", True, lambda: [tool("ruff", VENV_BIN), "check", "--output-format", "concise", *PY_PATHS]),
     ("js-lint", True, lambda: [tool("eslint", NODE_BIN), "--config", "tools/dev/eslint.config.mjs", *JS_PATHS]),
     ("unit-tests", True, lambda: [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"]),
+    ("property-tests", True, lambda: [tool("python", VENV_BIN), "-m", "unittest", "discover", "-s", "tests/property",
+                                      "-p", "props_*.py", "-q"]),
     ("packaging", False, lambda: ["sh", "-c",
                                   f"{system_tool('desktop-file-validate', 'desktop-file-utils')} data/*.desktop && "
                                   f"{system_tool('appstreamcli', 'appstream')} validate --no-net data/*.metainfo.xml"]),

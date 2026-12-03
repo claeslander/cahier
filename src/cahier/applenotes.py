@@ -41,6 +41,8 @@ class Msg:
             if wire == 0:
                 value, i = _varint(buf, i)
             elif wire == 1:
+                if i + 8 > n:
+                    raise ValueError("truncated protobuf")
                 value = struct.unpack_from("<d", buf, i)[0]
                 i += 8
             elif wire == 2:
@@ -50,6 +52,8 @@ class Msg:
                     raise ValueError("truncated protobuf")
                 i += length
             elif wire == 5:
+                if i + 4 > n:
+                    raise ValueError("truncated protobuf")
                 value = struct.unpack_from("<f", buf, i)[0]
                 i += 4
             else:
@@ -103,10 +107,15 @@ def _varint(buf, i):
 
 
 def decompress(data):
-    if data[:2] == b"\x1f\x8b":
-        return gzip.decompress(data)
-    if data[:1] == b"\x78":
-        return zlib.decompress(data)
+    """Note data as stored: gzip, zlib or plain. Damaged data is a ValueError, like every other way the
+    data can be wrong, so callers handle one kind of error."""
+    try:
+        if data[:2] == b"\x1f\x8b":
+            return gzip.decompress(data)
+        if data[:1] == b"\x78":
+            return zlib.decompress(data)
+    except (OSError, EOFError, zlib.error) as exc:  # gzip.BadGzipFile is an OSError
+        raise ValueError(f"damaged compressed data: {exc}") from exc
     return data
 
 

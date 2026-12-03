@@ -200,6 +200,10 @@
     ed.id = 'editor';
     ed.className = 'editor';
     ed.setAttribute('contenteditable', readOnly ? 'false' : 'true');
+    ed.setAttribute('role', 'textbox');
+    ed.setAttribute('aria-multiline', 'true');
+    ed.setAttribute('aria-label', 'Note');
+    if (readOnly) ed.setAttribute('aria-readonly', 'true');
     ed.spellcheck = true;
     ed.innerHTML = body && body.trim() ? body : E.initialHtml();
     stopAudio();

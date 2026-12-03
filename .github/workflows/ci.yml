@@ -20,7 +20,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            git ca-certificates python3 python3-venv python3-pip python3-gi gir1.2-gtk-3.0 nodejs npm
+            git ca-certificates python3 python3-venv python3-pip python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 nodejs npm
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: tools/setup-dev
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Tests, packaging checks and page tests
-        run: xvfb-run -a dbus-run-session -- tools/check --skip python-lint --skip js-lint
+        run: xvfb-run -a dbus-run-session -- tools/check --skip python-lint --skip js-lint --skip property-tests
 
   build:
     needs: lint

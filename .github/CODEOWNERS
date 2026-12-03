@@ -1,0 +1,11 @@
+# Changes to these need the maintainer's review (with branch protection on main).
+*                                   @claeslander
+/src/cahier/crypto.py               @claeslander
+/src/cahier/store.py                @claeslander
+/src/cahier/bridge.py               @claeslander
+/src/cahier/scheme.py               @claeslander
+/src/cahier/plugins/                @claeslander
+/src/cahier/web/js/plugins.js       @claeslander
+/src/cahier/web/js/plugin-runtime.js @claeslander
+/tools/secret_guard.py              @claeslander
+/.github/                           @claeslander

@@ -86,7 +86,7 @@
     const thumb = n.thumbnail && !n.locked ? `<img class="note-thumb" src="${N.esc(n.thumbnail)}" alt="" loading="lazy">` : '';
     const badge = n.locked ? `<span class="note-lock">${N.icon('lockSmall')}</span>`
       : n.icloud ? `<span class="note-cloud" title="iCloud note (read-only)">${N.icon('cloud')}</span>` : '';
-    return `<div class="note-row${isSelected(n.id) ? ' selected' : ''}" data-id="${n.id}" draggable="true">` +
+    return `<div class="note-row${isSelected(n.id) ? ' selected' : ''}" data-id="${n.id}" draggable="true" role="option" aria-selected="${isSelected(n.id)}">` +
       '<div class="note-row-text">' +
       `<div class="note-title">${badge}${highlight(title)}</div>` +
       `<div class="note-sub"><span class="note-row-date">${N.esc(date)}</span><span class="note-snippet">${highlight(sub)}</span></div>` +
@@ -104,7 +104,7 @@
       const lines = (n.preview || '').split('\n').filter((l) => l.trim());
       page = `<div class="gc-text"><div class="gc-text-title">${N.esc(lines[0] || '')}</div>${N.esc(lines.slice(1).join('\n'))}</div>`;
     }
-    return `<div class="gallery-card${isSelected(n.id) ? ' selected' : ''}" data-id="${n.id}" draggable="true">` +
+    return `<div class="gallery-card${isSelected(n.id) ? ' selected' : ''}" data-id="${n.id}" draggable="true" role="option" aria-selected="${isSelected(n.id)}">` +
       `<div class="gc-page">${page}${n.pinned ? `<span class="gc-pin">${N.icon('pin')}</span>` : ''}</div>` +
       `<div class="gc-title">${n.locked ? N.icon('lockSmall') : ''}${N.esc(n.title || 'New Note')}</div>` +
       `<div class="gc-date">${N.esc(date)}</div></div>`;
@@ -158,7 +158,11 @@
   L.updateSelection = function () {
     const id = S().currentNoteId;
     document.getElementById('note-list').classList.toggle('multi', S().selection.size > 1);
-    N.$$('#note-list [data-id]').forEach((el) => el.classList.toggle('selected', isSelected(+el.dataset.id)));
+    N.$$('#note-list [data-id]').forEach((el) => {
+      const on = isSelected(+el.dataset.id);
+      el.classList.toggle('selected', on);
+      el.setAttribute('aria-selected', String(on));
+    });
     const sel = N.$(`#note-list [data-id="${id}"]`);
     if (sel && S().selection.size <= 1) sel.scrollIntoView({ block: 'nearest' });
   };

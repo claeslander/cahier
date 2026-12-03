@@ -1364,6 +1364,13 @@
           const page = sheet.querySelector(`.pref-page[data-page="${CSS.escape(t.id)}"]`);
           if (page && t.onOpen) t.onOpen(page, sheet);
         }
+        // A screen reader names a field by its row's label ("Sort notes by:"), the app's and the plugins'.
+        for (const row of sheet.querySelectorAll('.pref-row')) {
+          const label = (row.querySelector(':scope > span') || {}).textContent || '';
+          for (const field of row.querySelectorAll('select, input:not([type="checkbox"]), textarea')) {
+            if (!field.hasAttribute('aria-label') && label.trim()) field.setAttribute('aria-label', label.trim().replace(/:$/, ''));
+          }
+        }
         sheet.addEventListener('change', (e) => {
           const t = e.target;
           const extra = extraTab(t);
