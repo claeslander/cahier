@@ -1,86 +1,117 @@
 # Architecture
 
-The app is a GTK 3 window hosting a single WebKitGTK view. Everything you see is HTML/CSS
-(that is what makes a faithful macOS look possible on Linux); everything that touches the
-disk, the window or the system lives in Python. They talk over a small JSON bridge.
+Cahier is a GTK 3 window hosting one WebKitGTK view. Everything you see is HTML, CSS and JavaScript;
+everything that touches the disk, the window or the system is Python. They talk over a small JSON
+bridge. Plugins add to both sides without touching either's insides. Where this is going:
+[PROPOSAL.md](PROPOSAL.md); where the work stands: [HANDOFF.md](HANDOFF.md).
 
 ## Component graph
 
 ```mermaid
 graph TD
-  subgraph Python ["Python (src/debian_notes)"]
-    APP[app.py<br/>NotesApplication · NotesWindow]
-    API[app.py · Api<br/>bridge methods]
-    STORE[store.py<br/>SQLite: folders, notes, tags, settings]
-    CRYPTO[crypto.py<br/>PBKDF2 + HMAC-CTR + HMAC tag]
-    WELCOME[welcome.py<br/>first-run note]
-    ICLOUD[icloud.py<br/>sign-in window · CloudKit client · import]
-    APNOTES[applenotes.py<br/>Apple note & table protobuf decoder]
+  subgraph Python ["Python (src/cahier)"]
+    APP[app.py<br/>application · start-up · background mode]
+    WIN[window.py<br/>window · drag · theme · dialogs · print]
+    ICV[icloud_view.py<br/>iCloud on the web over the window]
+    BRIDGE[bridge.py<br/>JSON bridge · token · scopes]
+    SCHEME[scheme.py<br/>cahier:// notes-file:// notes-locked://]
+    API[api/<br/>notes · locking · files · export · iCloud · window · plugins]
+    STORE[store.py<br/>SQLite · migrations · linked sources · plugin data]
+    ATT[attachments.py<br/>stored files and their URIs]
+    CRYPTO[crypto.py<br/>locked notes]
+    ICLOUD[icloud.py · applenotes.py<br/>iCloud import and sync]
+    PLUG[plugins/<br/>manifest · host · native runtime]
   end
-  subgraph Web ["Web UI (src/debian_notes/web)"]
-    BRIDGE[bridge.js<br/>N.call / N.send]
-    APPJS[app.js<br/>state · navigation · menus · locking · settings]
-    SIDEBAR[sidebar.js<br/>folder tree · tags · drag & drop]
-    LIST[notelist.js<br/>date groups · gallery · keyboard nav]
-    EDITOR[editor.js<br/>contenteditable · lists · tables · history · autosave]
-    UI[ui.js<br/>traffic lights · menus · popovers · sheets]
-    CONVERT[convert.js<br/>paste sanitiser · Markdown · export]
-    SKETCH[sketch.js]
-    ICONS[icons.js]
+  subgraph Page ["Page (src/cahier/web)"]
+    BRJS[bridge.js<br/>N.call / N.send]
+    REG[registry.js<br/>commands · keymap · menus · slash · settings tabs · places · input rules]
+    APPJS[app.js<br/>state · navigation · menus · settings · palette]
+    EDITOR[editor.js<br/>contenteditable · lists · tables · history · blocks]
+    CONVERT[convert.js<br/>sanitizer · Markdown · export]
+    PLJS[plugins.js<br/>plugin host · broker · Plugins tab]
   end
-  DISK[(~/.local/share/debian-notes)]
+  subgraph Frames ["One sandboxed frame per web plugin"]
+    RT[plugin-runtime.js<br/>the cahier API]
+    MAIN[the plugin's main.js]
+  end
+  DISK[(~/.local/share/cahier)]
 
-  APP --> API
+  APP --> WIN --> BRIDGE --> API
+  WIN --> SCHEME
+  WIN --> ICV
   API --> STORE --> DISK
   API --> CRYPTO
-  APP --> WELCOME
-  API --> ICLOUD --> APNOTES
-  ICLOUD --> STORE
-  IMPORTER[importer.js<br/>guided import screen] --> BRIDGE
-  APPJS --> IMPORTER
-  BRIDGE <-->|"postMessage(JSON) / evaluate_javascript"| API
-  APPJS --> BRIDGE
-  APPJS --> SIDEBAR & LIST & EDITOR & UI & CONVERT
-  EDITOR --> CONVERT
-  SKETCH --> EDITOR
-  SIDEBAR & LIST & UI --> ICONS
+  API --> ICLOUD --> STORE
+  API --> PLUG --> STORE
+  SCHEME --> ATT
+  SCHEME --> PLUG
+  BRJS <-->|"postMessage + token / evaluate_javascript"| BRIDGE
+  APPJS --> REG
+  EDITOR --> REG
+  PLJS --> REG
+  APPJS --> EDITOR & CONVERT & PLJS
+  PLJS <-->|"postMessage, checked against permissions"| RT
+  MAIN --> RT
 ```
+
+## How the page is loaded
+
+The window loads `cahier://app/index.html`, served by `scheme.py` from `web/`. File access is off and
+`index.html` carries a Content-Security-Policy: scripts only from the app, no inline scripts, photos
+and files only through `notes-file://` and `notes-locked://`. A note refers to a stored photo or file as
+`notes-file://attachment/<name>`, never by path, so notes keep working when the data folder moves.
+
+## The bridge
+
+The page calls `N.call(method, ...args)`; Python answers through `N._resolve`. WebKit offers the
+message handler to every frame, plugin frames included, so Python only accepts messages carrying a
+token it injects into the top frame alone (a user script for the top frame; `bridge.js` takes it off
+`window` before any other script runs). Methods are registered with a scope: `core` for the app's own
+`Api`, `plugin:<id>` for a native plugin's methods (`plugin.<id>.<name>`).
+
+## Extension points
+
+`registry.js` holds every list the app used to hard-code: commands and their shortcuts (the Keyboard
+Shortcuts sheet is generated from them), the contents of each menu (with a slot for contributed items),
+slash commands, settings tabs, places (the iCloud/Local switch) and input rules. The core registers its
+own entries there; plugins use the same calls. The sanitizer's schema (`N.convert.allowClass`,
+`N.convert.blockFrom`) decides what a note may contain, including plugin blocks.
+
+## Plugins
+
+- **Finding them** (`plugins/host.py`): developer folders, the user's `<data>/plugins`, `plugins/` in a
+  source checkout, `$XDG_DATA_DIRS/cahier/plugins`. The first one found wins for an id. `plugin.json`
+  is checked strictly (`plugins/manifest.py`).
+- **Web plugins** run in `<iframe sandbox="allow-scripts">` loaded from `cahier://plugin/<id>/__frame.html`:
+  an opaque origin with its own CSP and no network. `plugins.js` adds what the manifest declares
+  without running code, starts the frame on first use, and answers its calls after checking its
+  permissions; Python checks network access again.
+- **Native plugins** are Python modules with `activate(host)`, loaded in the app. A user-installed one
+  runs only after the user trusts that exact version (a hash of its files).
+- **Blocks** are stored as `<div class="nt-block" data-plugin data-type data-src>fallback</div>`. The
+  plugin's view is drawn into a `.nt-block-view` child that is never saved.
+
+## Data model
+
+- `folders(id, name, parent_id, is_default, created_at)`; the default folder "Notes" can't be renamed
+  or deleted.
+- `notes(id, folder_id, title, snippet, body, plain, thumbnail, created_at, updated_at, pinned, locked,
+  locked_payload, deleted_at)`. Locked notes keep only their title in clear text.
+- `note_tags(note_id, tag)`, `settings(key, value as JSON)`, `versions(...)`.
+- `imports(source, external_id, note_id, modified)`: notes and folders mirrored from elsewhere. A
+  source registered as linked (`Store.register_source`; iCloud today) gives its notes `source` and
+  `readOnly`.
+- `plugin_data(plugin_id, key, value)`: each plugin's storage.
+- `PRAGMA user_version` with the numbered steps in `store.MIGRATIONS`; never edit a step that shipped.
 
 ## Key decisions
 
 | Decision | Why |
 | --- | --- |
-| GTK 3 + WebKit2 4.1 | Installed by default on Debian 13 GNOME; WebKit 6 / GTK 4 would add a dependency for no visible gain. |
-| Client-side window, HTML traffic lights | The Apple look needs the toolbar to *be* the title bar. Python handles drag/double-click on the toolbar regions JS reports (`setDragRegions`), so moving the window feels native. |
-| Own list/table/blockquote DOM code | WebKit's `insertUnorderedList` merges neighbouring lists and wraps them in `<div>`s. |
-| Own undo history | Manual DOM edits would corrupt WebKit's native undo stack; snapshots with path-based selection restore exactly. |
+| GTK 3 + WebKitGTK 4.1, for now | In Debian 13 and Ubuntu. The plugin API hands out no GTK objects, so a GTK 4 port won't break plugins. |
+| UI in HTML, served from an app scheme | The look needs custom-drawn chrome; the scheme and CSP keep the page away from the file system. |
+| Own list, table and undo code in the editor | WebKit's list commands merge neighbouring lists; manual DOM edits would corrupt its undo stack. |
 | Note HTML stored as-is, plus `plain`, `title`, `snippet` | The list renders without loading bodies; search runs in SQL. |
-| Attachments as files, referenced by `file://` URI | Keeps the database small; HTML export inlines them as data URIs. |
-| iCloud import through a sign-in window | The user signs in on Apple's page in a separate WebKit profile (`icloud-web/`); Python reuses its cookies to call the CloudKit web service iCloud.com uses, then decodes Apple's protobuf note format itself. No password is handled by the app. |
-| Locking in Python with the stdlib | No crypto dependency and no reliance on WebCrypto in a `file://` page. Keys live only in memory while unlocked. |
-
-## Data model
-
-- `folders(id, name, parent_id, is_default)`; the default folder "Notes" can't be renamed or deleted.
-- `notes(id, folder_id, title, snippet, body, plain, thumbnail, created_at, updated_at, pinned, locked, locked_payload, deleted_at)`.
-  Locked notes keep only their title in clear text; `body`/`plain` are emptied and the HTML lives encrypted in `locked_payload`.
-- `note_tags(note_id, tag)`, `settings(key, value-as-JSON)`.
-
-## Feature parity with Apple Notes
-
-| Area | Status |
-| --- | --- |
-| Three-pane layout, resizable columns, hide folders | ✅ |
-| Folders, subfolders, rename, delete to Recently Deleted, drag & drop | ✅ |
-| Pinned notes, date groups, sort options, list & gallery views | ✅ |
-| Title / Heading / Subheading / Body / Monostyled, B I U S, colours | ✅ |
-| Bulleted, dashed, numbered lists; checklists; sort checked to bottom | ✅ |
-| Tables (add/remove rows and columns, Tab navigation) | ✅ |
-| Images, attachments, sketches, audio files as voice messages, drag & drop and paste | ✅ |
-| Tags, search with highlights | ✅ |
-| Locked notes with password and hint | ✅ |
-| Export / print / import | ✅ |
-| iCloud notes (iCloud Notes on the web inside the window; iCloud / Local switch) | ✅ |
-| Smart folders, Quick Notes, note-to-note links | ⏳ planned |
-| Collapsible sections, rich link previews, audio recording | ⏳ planned |
-| Sharing and collaborating on Local notes | ❌ out of scope |
+| Plugins sandboxed by default, native only when trusted | A marketplace makes installing strangers' code easy, in the app that holds people's most private writing. |
+| Plugins declare, then run lazily | What a plugin adds appears without running it, so many plugins don't slow the start. |
+| Locked notes in Python with the stdlib | No crypto dependency so far; moving to a standard AEAD is planned (PROPOSAL 4.5). |

@@ -1,0 +1,22 @@
+{
+  "id": "org.cahier.example.typography",
+  "name": "Typography",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "description": "Turns -> into an arrow, ... into an ellipsis and more while you type. No code: only declarations.",
+  "author": "Cahier examples",
+  "license": "MIT",
+  "contributes": {
+    "inputRules": [
+      { "match": "->", "replace": "→" },
+      { "match": "<-", "replace": "←" },
+      { "match": "=>", "replace": "⇒" },
+      { "match": "...", "replace": "…" },
+      { "match": "!=", "replace": "≠" },
+      { "match": "<=", "replace": "≤" },
+      { "match": ">=", "replace": "≥" },
+      { "match": "(c)", "replace": "©" }
+    ]
+  }
+}

@@ -113,3 +113,10 @@ class Schemes:
 def is_app_uri(uri):
     return uri.startswith(APP_URI)
 
+
+def is_plugin_frame_uri(uri):
+    """cahier://plugin/<id>/__frame.html: the page a web plugin runs in."""
+    parts = urllib.parse.urlsplit(uri)
+    return parts.scheme == APP_SCHEME and parts.netloc == "plugin" and parts.path.endswith("/__frame.html") \
+        and parts.path.count("/") == 2 and not parts.query
+

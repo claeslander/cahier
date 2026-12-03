@@ -208,6 +208,7 @@
     N.math.hydrate(ed);
     document.getElementById('editor').replaceWith(ed);
     root = ed;
+    if (N.plugins) N.plugins.hydrateBlocks(ed);
     dirty = false;
     savedRange = null;
     history = new History();
@@ -265,11 +266,86 @@
 
   // Formulas are saved as their TeX source (math.js), which is also what search and snippets see.
   E.serialize = function (el = root) {
-    return N.math.withSource(el, () => serializeNow(el));
+    return withoutBlockViews(el, () => N.math.withSource(el, () => serializeNow(el)));
   };
 
+  // A plugin block shows its plugin's view (.nt-block-view) in the editor, but only its data and its
+  // fallback are saved (plugins.js): the views step out while the note is read.
+  function withoutBlockViews(el, fn) {
+    const views = Array.from(el.querySelectorAll('.nt-block > .nt-block-view'));
+    if (!views.length) return fn();
+    const places = views.map((v) => [v, v.parentNode, v.nextSibling]);
+    views.forEach((v) => v.remove());
+    try {
+      return fn();
+    } finally {
+      places.forEach(([v, parent, next]) => parent.insertBefore(v, next && next.parentNode === parent ? next : null));
+    }
+  }
+
   // The note as plain text, formulas as their TeX source.
-  E.plainText = () => (root ? N.math.withSource(root, () => root.innerText) : '');
+  E.plainText = () => (root ? withoutBlockViews(root, () => N.math.withSource(root, () => root.innerText)) : '');
+
+  // ----------------------------------------------------- for plugins (plugins.js)
+
+  E.selectedText = () => { const r = rangeInEditor(); return r ? r.toString() : ''; };
+
+  // range: where the caret was when the plugin's command started (a dialog may have taken it away).
+  E.insertText = function (text, range = null) {
+    if (!root || readOnly) throw new Error('readonly');
+    useRange(range);
+    exec('insertText', String(text));
+  };
+
+  // html must already be sanitized (N.convert.sanitize); a block may come from N.convert.blockFrom.
+  E.insertHtml = function (html, range = null) {
+    if (!root || readOnly) throw new Error('readonly');
+    useRange(range);
+    exec('insertHTML', html);
+    if (N.plugins) N.plugins.hydrateBlocks(root);
+  };
+
+  // A plugin block goes between lines, never inside one (WebKit would flatten it into a span): after the
+  // line the caret is on, or in its place when that line is empty. The caret goes to the line after it.
+  E.insertBlock = function (block, range = null) {
+    if (!root || readOnly) throw new Error('readonly');
+    useRange(range);
+    const r = rangeInEditor();
+    let line = r ? r.startContainer : null;
+    while (line && line.parentNode !== root) line = line.parentNode;
+    history.commit();
+    const after = document.createElement('div');
+    after.innerHTML = '<br>';
+    if (line && line.nodeType === 1 && !line.textContent.trim() && !line.querySelector('img, table, .nt-block, .nt-file')) {
+      line.replaceWith(block);
+    } else if (line) {
+      line.after(block);
+    } else {
+      root.appendChild(block);
+    }
+    block.after(after);
+    placeCaret(after, 0);
+    E.changed();
+    history.commit();
+    if (N.plugins) N.plugins.hydrateBlocks(root);
+  };
+
+  // Typed text that turns into other text right away (registry: N.inputRules), such as -> into an arrow.
+  function applyInputRules() {
+    const r = rangeInEditor();
+    if (!r || !r.collapsed || r.startContainer.nodeType !== 3 || closestIn(r.startContainer, 'pre, code, a')) return false;
+    const node = r.startContainer;
+    const before = node.nodeValue.slice(0, r.startOffset);
+    const rule = N.inputRules.all().find((x) => before.endsWith(x.match));
+    if (!rule) return false;
+    const del = document.createRange();
+    del.setStart(node, r.startOffset - rule.match.length);
+    del.setEnd(node, r.startOffset);
+    sel().removeAllRanges();
+    sel().addRange(del);
+    exec('insertText', rule.replace);
+    return true;
+  }
 
   function serializeNow(el) {
     let text = (el.innerText || '').replace(/\u00a0/g, ' ');
@@ -1895,6 +1971,7 @@
   function onInput(e) {
     if (!root || e.target !== root) return;
     if (e.inputType === 'insertText') joinScripts();
+    if (e.inputType === 'insertText' && !readOnly && applyInputRules()) { E.changed(); return; }
     if (e.inputType === 'insertText' && e.data === '$' && dollarFormula()) { E.changed(); return; }
     if (slash) setTimeout(updateSlash, 0);
     else maybeOpenSlash(e);
@@ -2083,6 +2160,8 @@
   }
 
   function onDblClick(e) {
+    const block = e.target.closest && e.target.closest('.nt-block[data-plugin]');
+    if (block && root.contains(block) && !readOnly && N.plugins) { N.plugins.editBlock(block); return; }
     const img = e.target.closest && e.target.closest('img.nt-img');
     if (img && root.contains(img)) N.send('openExternal', img.getAttribute('src'));
   }
@@ -2100,7 +2179,6 @@
   // Other URIs (links dragged from a browser) keep the default drop.
   async function onDrop(e) {
     if (readOnly || !e.dataTransfer) return;
-    N.send('log', 'DROPDEBUG', Array.from(e.dataTransfer.types).join('|'), e.dataTransfer.files.length, JSON.stringify(e.dataTransfer.getData('text/uri-list')), JSON.stringify(e.dataTransfer.getData('text/html')).slice(0, 300));
     const pos = document.caretRangeFromPoint(e.clientX, e.clientY);
     const range = pos && root.contains(pos.startContainer) ? pos : null;
     if (e.dataTransfer.files.length) {

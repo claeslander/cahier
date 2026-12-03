@@ -329,7 +329,9 @@ class PluginHost:
         if len(parts) != 2:
             return None
         plugin = self.plugins.get(parts[0])
-        if plugin is None or plugin.runtime != "web" or not self.is_enabled(plugin):
+        if plugin is None or not self.is_enabled(plugin) or self.needs_trust(plugin):
+            return None
+        if plugin.runtime == "native" and not plugin.manifest.get("script"):
             return None
         if parts[1] == "__frame.html":
             return frame_html(plugin).encode("utf-8"), "text/html"
@@ -428,11 +430,14 @@ class NativeHost:
         if self._plugins.bridge is not None:
             self._plugins.bridge.register(f"plugin.{self.id}.{name}", fn, scope="plugin:" + self.id)
 
+    # The same storage as cahier.storage in the plugin's web part (keys there are stored as "data:<key>").
     def storage_get(self, key=None):
-        return self._plugins.store.plugin_data(self.id, key)
+        if key is not None:
+            return self._plugins.store.plugin_data(self.id, "data:" + key)
+        return {k[5:]: v for k, v in self._plugins.store.plugin_data(self.id).items() if k.startswith("data:")}
 
     def storage_set(self, key, value):
-        self._plugins.store.set_plugin_data(self.id, key, value)
+        self._plugins.store.set_plugin_data(self.id, "data:" + key, value)
 
     def register_source(self, source, folders=None, read_only=True):
         """Notes this plugin mirrors from elsewhere get this source (and are read-only if asked)."""
@@ -451,7 +456,8 @@ class NativeHost:
 def frame_html(plugin):
     """The page a web plugin runs in: its own sandboxed frame, with no network and no access to the app."""
     pid = urllib.parse.quote(plugin.id)
-    main = plugin.manifest.get("main")
+    m = plugin.manifest
+    main = m.get("main") if m["runtime"] == "web" else m.get("script")
     scripts = f'<script src="cahier://plugin/{pid}/__runtime.js"></script>'
     if main:
         scripts += f'\n<script src="cahier://plugin/{pid}/{urllib.parse.quote(main)}"></script>'

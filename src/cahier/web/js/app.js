@@ -312,7 +312,7 @@
       throw err;
     }
     if (S.currentNoteId !== id) return;
-    N.editor.mount(n, content, { readOnly: !!n.deletedAt || n.icloud, focus: opts.focus && !n.icloud, caret: opts.caret });
+    N.editor.mount(n, content, { readOnly: !!n.deletedAt || n.readOnly, focus: opts.focus && !n.readOnly, caret: opts.caret });
     document.getElementById('trash-banner').hidden = !n.deletedAt;
     document.getElementById('icloud-banner').hidden = !n.icloud || !!n.deletedAt;
     showView('editor');
@@ -321,9 +321,11 @@
     document.getElementById('editor-scroll').scrollTop = 0;
     if (S.search) N.editor.refreshHighlights(true);
     updateToolbar();
+    N.plugins.emit('noteOpened', { id });
   }
 
   A.noteSaved = function (meta) {
+    N.plugins.emit('noteSaved', { id: meta.id });
     const old = S.notes.get(meta.id);
     S.notes.set(meta.id, meta);
     if (meta.id === S.currentNoteId) document.getElementById('note-date').textContent = N.date.long(meta.updatedAt);
@@ -1228,6 +1230,9 @@
     else N.ui.toast(`Exported ${written} ${written === 1 ? 'note' : 'notes'}`);
   }
 
+  A.copyText = (text) => copyText(text);
+  A.currentNote = () => currentNote();
+
   function copyText(text) {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -1534,12 +1539,82 @@
     cmd('notes.undo', 'Undo', 'Ctrl+Z', () => A.undo(), { when: outside, shortcutTitle: null });
     cmd('notes.redo', 'Redo', ['Ctrl+Shift+Z', 'Ctrl+Y'], () => A.redo(), { when: outside, shortcutTitle: null });
     describe('place.switch', 'iCloud / Local', 'Ctrl+← / Ctrl+→, or Ctrl+Tab');
+    cmd('app.palette', 'Command Palette', 'Ctrl+Shift+P', () => A.openPalette(), { palette: false });
     cmd('app.settings', 'Settings', 'Ctrl+,', () => openSettings());
     cmd('app.shortcuts', 'Keyboard Shortcuts', null, () => showShortcuts());
     cmd('app.about', 'About Cahier', null, () => showAbout());
     describe('app.quit', 'Quit', 'Ctrl+Q');
     describe('slash.menu', 'Command menu (enable in Settings)', '/');
   }
+
+  // ------------------------------------------------------- command palette
+
+  // Every command, the app's own and the plugins', searchable by name (Ctrl+Shift+P).
+  A.openPalette = function () {
+    if (document.querySelector('.palette-backdrop')) return;
+    N.ui.closeTransient();
+    const ctx = { inEditor: false, inInput: false };
+    const all = N.commands.all().filter((c) => c.run && c.palette !== false && !c.describe && c.title);
+    const backdrop = N.el('<div class="palette-backdrop"><div class="palette" role="dialog" aria-label="Command Palette">' +
+      '<div class="palette-search">' + N.icon('command') + '<input type="text" placeholder="Type a command" spellcheck="false" autocomplete="off" aria-label="Command"></div>' +
+      '<div class="palette-list" role="listbox"></div></div></div>');
+    document.getElementById('overlay-root').appendChild(backdrop);
+    const input = backdrop.querySelector('input');
+    const listEl = backdrop.querySelector('.palette-list');
+    const before = document.activeElement;
+    let items = [];
+    let index = 0;
+    const sourceName = (c) => {
+      if (c.source === 'core') return '';
+      const info = N.plugins.info(c.source);
+      return info ? info.name : c.source;
+    };
+    // Words in order, each the start of a word in the title or anywhere in it: "ch li" finds Checklist.
+    const score = (c, q) => {
+      const t = c.title.toLowerCase();
+      if (!q) return 1;
+      if (t.startsWith(q)) return 3;
+      if (t.split(/\s+/).some((w) => w.startsWith(q))) return 2;
+      let at = 0;
+      for (const part of q.split(/\s+/)) {
+        const i = t.indexOf(part, at);
+        if (i < 0) return 0;
+        at = i + part.length;
+      }
+      return 1;
+    };
+    const draw = () => {
+      const q = input.value.trim().toLowerCase();
+      items = all.map((c) => [c, score(c, q)]).filter(([, sc]) => sc > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c).slice(0, 60);
+      index = Math.min(index, Math.max(0, items.length - 1));
+      listEl.innerHTML = items.length ? items.map((c, i) => `<div class="palette-item${i === index ? ' active' : ''}" role="option" data-i="${i}">` +
+        `<span class="palette-icon">${N.icon(c.icon || 'command')}</span><span class="palette-title">${N.esc(c.title)}</span>` +
+        `${sourceName(c) ? `<span class="palette-source">${N.esc(sourceName(c))}</span>` : ''}` +
+        `${c.keys.length ? `<kbd>${N.esc(c.keys[0])}</kbd>` : ''}</div>`).join('')
+        : '<div class="palette-empty">No commands found</div>';
+      const active = listEl.querySelector('.active');
+      if (active) active.scrollIntoView({ block: 'nearest' });
+    };
+    const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey, true); };
+    const run = async (c) => {
+      close();
+      if (before && before.focus) before.focus({ preventScroll: true });
+      try { await N.commands.run(c.id, ctx); } catch (err) { N.send('log', `command ${c.id} failed`, String(err)); }
+    };
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); index = Math.min(items.length - 1, index + 1); draw(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); index = Math.max(0, index - 1); draw(); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (items[index]) run(items[index]); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    input.addEventListener('input', () => { index = 0; draw(); });
+    listEl.addEventListener('mousedown', (e) => e.preventDefault());
+    listEl.addEventListener('click', (e) => { const row = e.target.closest('[data-i]'); if (row) run(items[+row.dataset.i]); });
+    backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
+    draw();
+    setTimeout(() => input.focus(), 20);
+  };
 
   function setTextSize(delta) {
     A.setSetting('textSize', N.clamp((S.settings.textSize || 15) + delta, 10, 32));
@@ -1679,6 +1754,7 @@
     initDividers();
     applyLayout();
     registerCoreCommands();
+    await N.plugins.init();
     document.addEventListener('keydown', onGlobalKey);
     for (const ev of ['keydown', 'mousedown', 'wheel']) document.addEventListener(ev, noteActivity, true);
     setInterval(checkAutoLock, 15000);
@@ -1709,6 +1785,7 @@
       .observe(document.getElementById('overlay-root'), { childList: true });
     updateDragRegions();
     if (data.startAction === 'new-note') A.newNote();
+    N.plugins.emit('appReady', {});
   }
 
   boot().catch((err) => N.send('log', 'boot failed', String(err && err.stack || err)));

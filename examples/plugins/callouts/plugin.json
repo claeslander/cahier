@@ -1,0 +1,23 @@
+{
+  "id": "org.cahier.example.callouts",
+  "name": "Callouts",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "main": "main.js",
+  "styles": ["style.css"],
+  "description": "A highlighted box for a tip or a warning. Double-click one to edit it.",
+  "author": "Cahier examples",
+  "license": "MIT",
+  "permissions": ["notes:write"],
+  "contributes": {
+    "commands": [{ "id": "insert", "title": "Insert Callout", "icon": "quote" }],
+    "slash": [{ "command": "insert", "keywords": ["callout", "tip", "note", "warning", "info"] }],
+    "menus": { "media": [{ "command": "insert" }] },
+    "blocks": [{ "type": "callout", "title": "Callout" }],
+    "settings": [
+      { "key": "icon", "title": "Icon", "type": "string", "default": "💡", "description": "Shown before every callout." },
+      { "key": "tone", "title": "Colour", "type": "choice", "choices": ["Yellow", "Blue", "Green"], "default": "Yellow" }
+    ]
+  }
+}

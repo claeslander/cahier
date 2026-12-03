@@ -100,7 +100,21 @@ def set_autostart(enabled):
                  "X-GNOME-Autostart-enabled=true\n")
 
 
+def pack_plugin(folder):
+    """cahier --pack-plugin <folder>: check a plugin and zip it for installing or publishing."""
+    from .plugins import ManifestError, pack
+    try:
+        path, digest = pack(os.path.abspath(folder))
+    except ManifestError as exc:
+        print(f"{folder}: {exc}", file=sys.stderr)
+        return 1
+    print(f"{path}\nsha256 {digest}")
+    return 0
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--pack-plugin":
+        return pack_plugin(sys.argv[2])
     app = NotesApplication()
     flags = {"--background", "--new-note"}
     argv = [a for a in sys.argv if a not in flags]

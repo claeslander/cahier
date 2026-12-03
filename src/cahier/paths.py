@@ -1,10 +1,10 @@
-"""Where Cahier keeps things, and the one-time move from the folder of before the rename."""
+"""Where Cahier keeps things. migrate_legacy_data() is only used by tools/migrate-from-debian-notes.py,
+for the one user of the app before its rename; the app itself never runs it."""
 
 import os
 import shutil
 import sqlite3
 import sys
-import traceback
 
 from gi.repository import GLib
 
@@ -21,13 +21,7 @@ def env(name, default=None):
 
 
 def data_dir():
-    override = env("DATA_DIR")
-    path = override or os.path.join(GLib.get_user_data_dir(), SLUG)
-    if not override:
-        try:
-            migrate_legacy_data(path, os.path.join(GLib.get_user_data_dir(), LEGACY_SLUG))
-        except Exception:  # never stop the app from starting; the old folder is untouched
-            traceback.print_exc()
+    path = env("DATA_DIR") or os.path.join(GLib.get_user_data_dir(), SLUG)
     os.makedirs(path, exist_ok=True)
     os.chmod(path, 0o700)  # notes, locked-note keys and sessions live here
     return path

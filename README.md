@@ -126,8 +126,8 @@ The full list is under ⋯ → *Keyboard Shortcuts*.
 ## Privacy
 
 - Local notes are stored only on your computer, in `~/.local/share/cahier/` (`notes.db` and an
-  `attachments/` folder). Coming from *Notes for Debian*? Your notes are copied over from
-  `~/.local/share/debian-notes/` the first time Cahier starts; that folder is left as it was. There is no account, no telemetry and no server of ours.
+  `attachments/` folder). Coming from *Notes for Debian*? Copy your notes over once with
+  `python3 tools/migrate-from-debian-notes.py`; the old folder is left as it was. There is no account, no telemetry and no server of ours.
 - Locked notes are encrypted with your password, photos and attachments included; the password is never stored.
   Opening an attachment in another app gives that app a decrypted copy in `$XDG_RUNTIME_DIR` (kept in memory),
   removed when locked notes close.
@@ -137,6 +137,14 @@ The full list is under ⋯ → *Keyboard Shortcuts*.
   lost or stolen.
 - For iCloud, your password goes straight to Apple's sign-in page. The app keeps only Apple's session cookies,
   in a folder that only your user can read (`~/.local/share/cahier/icloud-web/`).
+
+## Plugins
+
+Settings → Plugins turns plugins on and off, installs one from a file and loads one you are writing
+from its folder. Web plugins run in a sandbox with only the permissions they list; plugins with Full
+Access are labelled. Every command, the plugins' included, is in the command palette
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>). Writing one takes two files: see
+[docs/plugins](docs/plugins/README.md) and the [examples](examples/plugins).
 
 ## Development
 

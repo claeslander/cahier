@@ -353,7 +353,7 @@
     const close = () => { if (list) { out.push(`</${list.split(' ')[0]}>`); list = null; } };
     for (const line of lines) {
       const num = line.match(/^\s*\d+[.)]\s+(.*)$/);
-      const dash = line.match(/^\s*[-–—]\s+(.*)$/);
+      const dash = line.match(/^\s*[-\u2013\u2014]\s+(.*)$/);
       const bullet = line.match(/^\s*[•*◦▪]\s+(.*)$/);
       const item = num || dash || bullet;
       const want = num ? 'ol' : dash ? 'ul class="dashed"' : bullet ? 'ul' : null;
@@ -532,6 +532,12 @@
     if (node.nodeType === 3) return node.nodeValue.trim() ? node.nodeValue : '';
     if (node.nodeType !== 1) return '';
     const text = () => Array.from(node.childNodes).map(inline).join('');
+    // A plugin block exports its fallback, as a paragraph of its own (never the plugin's view).
+    if (node.classList.contains('nt-block')) {
+      const fb = node.querySelector(':scope > .nt-block-fallback');
+      const t = fb ? Array.from(fb.childNodes).map(inline).join('').trim() : '';
+      return t ? t + '\n' : '';
+    }
     switch (node.tagName) {
       case 'H1': return '# ' + text().trim() + '\n';
       case 'H2': return '## ' + text().trim() + '\n';

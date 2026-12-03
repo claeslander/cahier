@@ -177,6 +177,24 @@
     all: () => tabs.slice(),
   };
 
+  // --------------------------------------------------------- input rules
+
+  const rules = [];
+
+  N.inputRules = {
+    // { match: '->', replace: '→', source } : typed text that becomes other text right away.
+    register(rule) {
+      const entry = Object.assign({ source: 'core' }, rule);
+      rules.push(entry);
+      rules.sort((a, b) => b.match.length - a.match.length);  // the longest match wins
+      return () => { const i = rules.indexOf(entry); if (i >= 0) rules.splice(i, 1); };
+    },
+    unregisterSource(source) {
+      for (let i = rules.length - 1; i >= 0; i--) if (rules[i].source === source) rules.splice(i, 1);
+    },
+    all: () => rules,
+  };
+
   // --------------------------------------------------------------- places
 
   const places = [];

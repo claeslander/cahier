@@ -1,0 +1,13 @@
+{
+  "id": "org.cahier.test.probe",
+  "name": "Sandbox Probe",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "main": "main.js",
+  "description": "Tests only: tries every way out of its sandbox and reports what happened.",
+  "license": "MIT",
+  "contributes": {
+    "commands": [{ "id": "probe", "title": "Run Sandbox Probe" }, { "id": "writeNote", "title": "Probe Write" }]
+  }
+}

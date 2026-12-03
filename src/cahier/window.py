@@ -20,7 +20,7 @@ from .bridge import Bridge  # noqa: E402
 from .icloud_view import ICloudViewMixin  # noqa: E402
 from .paths import PACKAGE_DIR, env, webkit_dirs  # noqa: E402
 from .plugins import PluginHost  # noqa: E402
-from .scheme import APP_URI, Schemes, is_app_uri  # noqa: E402
+from .scheme import APP_URI, Schemes, is_app_uri, is_plugin_frame_uri  # noqa: E402
 from .spelling import installed_dictionaries, link_bundled_dictionaries, spelling_languages  # noqa: E402
 
 DEBUG = bool(env("DEBUG"))
@@ -298,7 +298,8 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
     def _on_decide_policy(self, _view, decision, kind):
         if kind in (WebKit2.PolicyDecisionType.NAVIGATION_ACTION, WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION):
             uri = decision.get_navigation_action().get_request().get_uri()
-            if is_app_uri(uri) and kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+            # The app's page, and a plugin's sandboxed frame inside it (plugins.js).
+            if (is_app_uri(uri) or is_plugin_frame_uri(uri)) and kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
                 return False
             decision.ignore()
             if not uri.startswith("about:"):

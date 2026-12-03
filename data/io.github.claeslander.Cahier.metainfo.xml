@@ -43,7 +43,7 @@
   <releases>
     <release version="0.2.0" date="2026-12-03">
       <description>
-        <p>The app is now called Cahier. Your notes move over by themselves; the folder of the old version is left as it was.</p>
+        <p>The app is now called Cahier, with plugins, a command palette and a safer page.</p>
       </description>
     </release>
     <release version="0.1.0" date="2026-10-10"/>

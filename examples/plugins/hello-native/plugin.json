@@ -1,0 +1,15 @@
+{
+  "id": "org.cahier.example.hellonative",
+  "name": "Hello from Python",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "native",
+  "main": "plugin.py",
+  "script": "web.js",
+  "description": "A native plugin: Python with full access, plus a sandboxed web part that calls it.",
+  "author": "Cahier examples",
+  "license": "MIT",
+  "contributes": {
+    "commands": [{ "id": "hello", "title": "Say Hello from Python" }]
+  }
+}

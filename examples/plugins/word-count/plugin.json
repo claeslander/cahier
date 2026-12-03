@@ -1,0 +1,17 @@
+{
+  "id": "org.cahier.example.wordcount",
+  "name": "Word Count",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "main": "main.js",
+  "description": "Counts the words and characters of the open note.",
+  "author": "Cahier examples",
+  "license": "MIT",
+  "permissions": ["notes:read"],
+  "contributes": {
+    "commands": [{ "id": "count", "title": "Count Words", "icon": "list", "key": "Ctrl+Alt+W" }],
+    "slash": [{ "command": "count", "keywords": ["words", "count", "woorden"] }],
+    "menus": { "more": [{ "command": "count" }] }
+  }
+}

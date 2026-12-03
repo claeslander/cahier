@@ -8,6 +8,7 @@ up as a clear message in Settings → Plugins instead of a plugin that half work
       "api": 1,                            the plugin API version it was written for
       "runtime": "web" | "native",         sandboxed JavaScript, or Python with full access
       "main": "main.js" | "plugin.py",     optional for a web plugin that only declares things
+      "script": "web.js",                  native plugins: an optional web part, sandboxed like a web plugin
       "styles": ["style.css"],             web plugins: CSS for its blocks
       "description", "author", "license", "homepage",
       "permissions": ["notes:read", "network:api.example.com", ...],
@@ -112,11 +113,19 @@ def validate(data, folder=None):
     elif runtime == "native":
         raise ManifestError('a native plugin needs "main" (its .py file)')
     out["main"] = main
+    script = data.get("script")
+    if script is not None:
+        if runtime != "native":
+            raise ManifestError('"script" is for native plugins; a web plugin\'s code is its "main"')
+        script = _rel(script, '"script"')
+        if not script.endswith(".js"):
+            raise ManifestError('"script" must be a .js file')
+    out["script"] = script
     out["styles"] = [_rel(p, '"styles"') for p in _list(data.get("styles"), "styles", 10)]
     if any(not p.endswith(".css") for p in out["styles"]):
         raise ManifestError('"styles" must be .css files')
     if folder is not None:
-        for path in [p for p in [main] + out["styles"] if p]:
+        for path in [p for p in [main, script] + out["styles"] if p]:
             if not os.path.isfile(os.path.join(folder, path)):
                 raise ManifestError(f"{path} is missing")
 
@@ -137,7 +146,8 @@ def validate(data, folder=None):
     if activation not in ("lazy", "startup"):
         raise ManifestError('"activation" must be "lazy" or "startup"')
     out["activation"] = activation
-    out["contributes"] = _contributes(data.get("contributes") or {}, has_code=main is not None)
+    web_code = main if runtime == "web" else script
+    out["contributes"] = _contributes(data.get("contributes") or {}, has_code=web_code is not None)
     return out
 
 
@@ -162,7 +172,7 @@ def _contributes(c, has_code):
         out["commands"].append(entry)
     ids = {cmd["id"] for cmd in out["commands"]}
     if out["commands"] and not has_code:
-        raise ManifestError('commands need code: add "main"')
+        raise ManifestError('commands need code: add "main" (a native plugin: "script")')
 
     for s in _list(c.get("slash"), "slash"):
         if not isinstance(s, dict) or s.get("command") not in ids:
@@ -188,7 +198,7 @@ def _contributes(c, has_code):
             raise ManifestError(f"Block type {entry['type']!r}: letters, digits, - and _ only")
         out["blocks"].append(entry)
     if out["blocks"] and not has_code:
-        raise ManifestError('blocks need code: add "main"')
+        raise ManifestError('blocks need code: add "main" (a native plugin: "script")')
 
     for s in _list(c.get("settings"), "settings", 30):
         if not isinstance(s, dict):

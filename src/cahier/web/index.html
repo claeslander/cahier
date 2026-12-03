@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- Scripts only from the app itself; photos and files only through the app's schemes (scheme.py).
      https: images stay allowed for photos pasted from the web. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: notes-file: notes-locked: cahier:; media-src 'self' blob: notes-file: notes-locked:; font-src 'self' data:; connect-src 'self' notes-file: notes-locked:; frame-src cahier:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' cahier:; img-src 'self' data: blob: https: notes-file: notes-locked: cahier:; media-src 'self' blob: notes-file: notes-locked:; font-src 'self' data:; connect-src 'self' notes-file: notes-locked:; frame-src cahier:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Cahier</title>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="css/notes.css">
@@ -123,6 +123,7 @@
 <script src="js/importer.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/notelist.js"></script>
+<script src="js/plugins.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
