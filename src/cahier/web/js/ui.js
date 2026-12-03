@@ -5,17 +5,34 @@
 
   // ---------------------------------------------------------- traffic lights
 
-  UI.renderTrafficLights = function () {
-    const html =
+  // Window buttons. Classic: the traffic lights at the top left. System: the buttons the desktop's
+  // layout names, on its side of the window (layout: { left: [...], right: [...] } of close, minimize,
+  // maximize), drawn like the desktop's own.
+  const TITLES = { close: 'Close', minimize: 'Minimise', maximize: 'Maximise' };
+  const ICONS = { close: 'windowClose', minimize: 'windowMinimize', maximize: 'windowMaximize' };
+  let wmBound = false;
+
+  UI.renderWindowButtons = function (style, layout) {
+    const traffic =
       '<button class="tl tl-close" data-tl="close" title="Close"><svg viewBox="0 0 12 12"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg></button>' +
       '<button class="tl tl-min" data-tl="minimize" title="Minimise"><svg viewBox="0 0 12 12"><path d="M2.8 6h6.4"/></svg></button>' +
       '<button class="tl tl-max" data-tl="maximize" title="Zoom"><svg viewBox="0 0 12 12"><path class="fill" d="M3.2 7.6V3.2h4.4zM8.8 4.4v4.4H4.4z"/></svg></button>';
-    N.$$('[data-traffic]').forEach((el) => { el.innerHTML = html; });
-    document.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-tl]');
-      if (b) N.send('windowControl', b.dataset.tl);
-    });
+    const buttons = (names) => names.map((n) => `<button class="wm-btn" data-tl="${n}" title="${TITLES[n]}">${N.icon(ICONS[n])}</button>`).join('');
+    const system = style === 'system';
+    const left = system ? buttons((layout && layout.left) || []) : traffic;
+    const right = system ? buttons((layout && layout.right) || ['close']) : '';
+    N.$$('[data-traffic]').forEach((el) => { el.innerHTML = left; el.classList.toggle('empty', !left); });
+    N.$$('[data-wm-right]').forEach((el) => { el.innerHTML = right; el.classList.toggle('empty', !right); });
+    document.body.classList.toggle('wm-left', !!left);
+    if (!wmBound) {
+      wmBound = true;
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tl]');
+        if (b) N.send('windowControl', b.dataset.tl);
+      });
+    }
   };
+  UI.renderTrafficLights = () => UI.renderWindowButtons('classic');
 
   // ------------------------------------------------------------------- menus
 

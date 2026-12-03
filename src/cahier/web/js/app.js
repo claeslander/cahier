@@ -69,6 +69,33 @@
   }
 
   N.onSystemTheme = (t) => { S.systemTheme = t; applyTheme(); };
+
+  // Style: "system" (default) follows the desktop: its window buttons, font, accent colour and icon
+  // theme (look.py). "classic" is the app's original macOS-like look, with its own icons.
+  const styleName = () => (S.settings.style === 'classic' ? 'classic' : 'system');
+
+  async function applyStyle(redraw = false) {
+    const st = styleName();
+    const look = S.look || {};
+    const root = document.documentElement;
+    root.dataset.style = st;
+    const quote = (f) => `"${String(f || '').replace(/["\\]/g, '')}"`;
+    if (look.font) root.style.setProperty('--system-font', quote(look.font));
+    if (look.mono) root.style.setProperty('--system-mono', quote(look.mono));
+    if (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent)) root.style.setProperty('--system-accent', look.accent);
+    root.classList.toggle('high-contrast', !!look.highContrast);
+    root.classList.toggle('reduce-motion', look.animations === false);
+    await N.setIconStyle(st);
+    N.ui.renderWindowButtons(st, look.buttons);
+    if (redraw) {
+      N.sidebar.render();
+      N.notelist.render();
+      N.notelist.updateSelection();
+      updateDragRegionsSoon();
+    }
+  }
+
+  N.onDesktopLook = (look) => { S.look = look; applyStyle(true); };
   N.onWindowActive = (active) => {
     if (active) checkAutoLock();
     body.classList.toggle('window-inactive', !active);
@@ -1290,6 +1317,8 @@
       `<div class="pref-row${top ? ' pref-top' : ''}"><span>${label}</span><div class="pref-control">${control}</div></div>`;
     const tabs = [
       ['general', 'General', 'gear', `
+        ${row('Style:', `${sel('style', [['system', 'System'], ['classic', 'Classic']], styleName())}
+          ${note('System follows your desktop: its window buttons, font, accent colour and icons. Classic is the original look.')}`, true)}
         ${row('Appearance:', sel('appearance', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.settings.appearance || 'system'))}
         ${row('Sidebar:', `${check('noTransparency', 'Disable transparency', noTransparency())}
           <div class="pref-inline" data-glass-row ${noTransparency() ? 'hidden' : ''}>Transparency ${sel('sidebarGlass', [[0.04, 'Subtle'], [0.1, 'Light'], [0.2, 'Medium']], sidebarGlass() || 0.04)}</div>`, true)}
@@ -1355,6 +1384,7 @@
           const v = t.type === 'checkbox' ? t.checked : (t.name === 'textSize' || t.name === 'sidebarGlass') ? +t.value : t.value;
           A.setSetting(t.name, v);
           if (t.name === 'appearance') applyTheme();
+          if (t.name === 'style') applyStyle(true).then(() => N.renderIcons(sheet, true));
           if (t.name === 'textSize') applyTextSize();
           if (['sortBy', 'groupByDate'].includes(t.name)) N.notelist.render();
           if (t.name === 'showCounts') N.sidebar.render();
@@ -1465,7 +1495,7 @@
     const rect = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
     const visible = (el) => el.offsetParent !== null && el.getBoundingClientRect().width > 0;
     const areas = overlayOpen ? [] : N.$$('.toolbar').filter(visible).map(rect);
-    const exclude = N.$$('.toolbar button, .toolbar input, .tb-search, .segmented, .traffic').filter(visible).map(rect);
+    const exclude = N.$$('.toolbar button, .toolbar input, .tb-search, .segmented, .traffic, .wm-buttons').filter(visible).map(rect);
     N.send('setDragRegions', { areas, exclude, width: window.innerWidth });  // width: page pixels to screen pixels
   }
   const updateDragRegionsSoon = N.debounce(updateDragRegions, 60);
@@ -1745,7 +1775,8 @@
 
     applyTheme();
     applyTextSize();
-    N.ui.renderTrafficLights();
+    S.look = data.look || {};
+    await applyStyle();
     N.renderIcons();
     N.editor.init();
     N.sidebar.init();

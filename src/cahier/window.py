@@ -18,6 +18,7 @@ from . import APP_NAME, SLUG  # noqa: E402
 from .api import Api  # noqa: E402
 from .bridge import Bridge  # noqa: E402
 from .icloud_view import ICloudViewMixin  # noqa: E402
+from .look import DesktopLook, icon_file  # noqa: E402
 from .paths import PACKAGE_DIR, env, webkit_dirs  # noqa: E402
 from .plugins import PluginHost  # noqa: E402
 from .scheme import APP_URI, Schemes, is_app_uri, is_plugin_frame_uri  # noqa: E402
@@ -105,6 +106,9 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         self.plugins = PluginHost(store, self.bridge, self)
         self.api.plugins = self.plugins
         self.schemes.extra["plugin"] = self.plugins.serve  # cahier://plugin/<id>/<file>
+        # cahier://app/__icon/<name>-symbolic: an icon of the desktop's theme, for the System style.
+        self.schemes.extra["icon"] = lambda path: icon_file(path.lstrip("/").split("/")[0])
+        self.look = DesktopLook(lambda look: self.eval_js(f"window.N && N.onDesktopLook && N.onDesktopLook({json.dumps(look)})"))
         self.plugins.activate_all()
         ctx.set_spell_checking_languages(spelling_languages(GLib.get_language_names(), installed_dictionaries()))
 

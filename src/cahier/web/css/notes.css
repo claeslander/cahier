@@ -1,4 +1,7 @@
-/* Notes: visual design modelled on macOS Notes. */
+/* Cahier's styles. Two looks share every rule below and differ only in their tokens (the variables):
+   "classic" (the :root and [data-theme="dark"] blocks), modelled on macOS Notes, and "system"
+   (the [data-style="system"] blocks), which follows the desktop: libadwaita's palette, the desktop's
+   font, accent colour and icon theme (look.py). Plugins theme through the same variables. */
 
 :root {
   --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Inter Variable", "Cantarell", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
@@ -949,6 +952,137 @@ input.plugin-prompt { width: 100%; box-sizing: border-box; }
 .switch input:disabled + span { opacity: 0.4; }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 #plugin-frames { display: none; }
+
+/* ------------------------------------------------------------ System style */
+
+:root[data-style="system"] {
+  --ui-font: var(--system-font, "Cantarell"), "Adwaita Sans", "Inter", "Noto Sans", "Ubuntu", sans-serif;
+  --mono-font: var(--system-mono, "Monospace"), "Adwaita Mono", "DejaVu Sans Mono", "Noto Sans Mono", monospace;
+  --accent: var(--system-accent, #3584e4);
+  --accent-text: color-mix(in srgb, var(--accent) 82%, #000);
+  --link: var(--accent-text);
+  --caret: var(--text);
+  --sidebar-bg: #ebebed;
+  --sidebar-rgb: 235, 235, 237;
+  --list-bg: #fafafb;
+  --editor-bg: #ffffff;
+  --text: #2e2e32;
+  --text-soft: rgba(0, 0, 6, 0.72);
+  --secondary: #77777c;
+  --secondary2: #9a9a9e;
+  --icon: #3d3d42;
+  --separator: rgba(0, 0, 6, 0.07);
+  --divider: rgba(0, 0, 6, 0.12);
+  --hover: rgba(0, 0, 6, 0.06);
+  --pressed: rgba(0, 0, 6, 0.12);
+  --sel-active: color-mix(in srgb, var(--accent) 20%, #fff);
+  --sel-inactive: rgba(0, 0, 6, 0.08);
+  --sel-text: inherit;
+  --sidebar-sel: rgba(0, 0, 6, 0.1);
+  --search-bg: rgba(0, 0, 6, 0.06);
+  --search-hl: rgba(246, 211, 45, 0.6);
+  --tag-pill: rgba(0, 0, 6, 0.07);
+  --check-border: rgba(0, 0, 6, 0.3);
+  --quote-bar: rgba(0, 0, 6, 0.18);
+  --table-border: rgba(0, 0, 6, 0.15);
+  --menu-bg: #ffffff;
+  --menu-border: rgba(0, 0, 6, 0.12);
+  --menu-hl: var(--accent);
+  --popover-bg: #ffffff;
+  --sheet-bg: #fafafb;
+  --btn-bg: rgba(0, 0, 6, 0.08);
+  --btn-primary: var(--accent);
+  --field-bg: rgba(0, 0, 6, 0.06);
+  --field-border: transparent;
+  --seg-bg: rgba(0, 0, 6, 0.06);
+  --card-bg: #ffffff;
+  --card-border: rgba(0, 0, 6, 0.09);
+  --card-alt: #f4f4f5;
+  --text-sel: color-mix(in srgb, var(--accent) 28%, transparent);
+  --scroll-thumb: rgba(0, 0, 6, 0.25);
+  --shadow-pop: 0 1px 3px rgba(0, 0, 6, 0.1), 0 6px 22px rgba(0, 0, 6, 0.16);
+  --wm-btn: rgba(0, 0, 6, 0.1);
+  --wm-btn-hover: rgba(0, 0, 6, 0.15);
+}
+
+:root[data-style="system"][data-theme="dark"] {
+  --accent-text: color-mix(in srgb, var(--accent) 70%, #fff);
+  --sidebar-bg: #2e2e32;
+  --sidebar-rgb: 46, 46, 50;
+  --list-bg: #222226;
+  --editor-bg: #1d1d20;
+  --text: #ffffff;
+  --text-soft: rgba(255, 255, 255, 0.8);
+  --secondary: #9d9da1;
+  --secondary2: #77777b;
+  --icon: #e4e4e7;
+  --separator: rgba(255, 255, 255, 0.07);
+  --divider: rgba(0, 0, 6, 0.36);
+  --hover: rgba(255, 255, 255, 0.07);
+  --pressed: rgba(255, 255, 255, 0.14);
+  --sel-active: color-mix(in srgb, var(--accent) 38%, #222226);
+  --sel-inactive: rgba(255, 255, 255, 0.08);
+  --sel-text: #fff;
+  --sidebar-sel: rgba(255, 255, 255, 0.1);
+  --search-bg: rgba(255, 255, 255, 0.08);
+  --search-hl: rgba(246, 211, 45, 0.4);
+  --tag-pill: rgba(255, 255, 255, 0.1);
+  --check-border: rgba(255, 255, 255, 0.35);
+  --check-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1d20' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.2-8.3'/%3E%3C/svg%3E");
+  --quote-bar: rgba(255, 255, 255, 0.2);
+  --table-border: rgba(255, 255, 255, 0.15);
+  --menu-bg: #36363a;
+  --menu-border: rgba(0, 0, 6, 0.5);
+  --popover-bg: #36363a;
+  --sheet-bg: #36363a;
+  --btn-bg: rgba(255, 255, 255, 0.1);
+  --field-bg: rgba(255, 255, 255, 0.08);
+  --seg-bg: rgba(255, 255, 255, 0.08);
+  --card-bg: rgba(255, 255, 255, 0.08);
+  --card-border: rgba(0, 0, 6, 0.36);
+  --card-alt: #2a2a2e;
+  --scroll-thumb: rgba(255, 255, 255, 0.25);
+  --shadow-pop: 0 1px 3px rgba(0, 0, 0, 0.3), 0 6px 22px rgba(0, 0, 0, 0.4);
+  --wm-btn: rgba(255, 255, 255, 0.1);
+  --wm-btn-hover: rgba(255, 255, 255, 0.15);
+}
+
+/* High contrast (the desktop's accessibility setting): stronger lines and text, in both styles. */
+:root.high-contrast { --separator: rgba(0, 0, 6, 0.5); --divider: rgba(0, 0, 6, 0.6); --secondary: var(--text); --text-soft: var(--text); --card-border: rgba(0, 0, 6, 0.5); }
+:root.high-contrast[data-theme="dark"] { --separator: rgba(255, 255, 255, 0.5); --divider: rgba(255, 255, 255, 0.5); --card-border: rgba(255, 255, 255, 0.5); }
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after { transition: none !important; animation-duration: 0s !important; }
+
+/* Icons from the desktop's theme: a mask filled with the text colour, like GTK's symbolic icons. */
+.icon.sym {
+  display: block; flex: none; background-color: currentColor;
+  -webkit-mask: var(--sym) center / 84% no-repeat; mask: var(--sym) center / 84% no-repeat;
+}
+
+/* Window buttons drawn like the desktop's (System style); Classic keeps the traffic lights. */
+.traffic.empty, .wm-buttons.empty { display: none; }
+.wm-buttons { display: flex; align-items: center; gap: 8px; margin-left: 10px; flex: none; }
+.traffic .wm-btn:last-child { margin-right: 4px; }
+.wm-btn {
+  width: 24px; height: 24px; border-radius: 50%; padding: 0; border: none; display: flex; align-items: center;
+  justify-content: center; background: var(--wm-btn); color: var(--text);
+}
+.wm-btn:hover { background: var(--wm-btn-hover); }
+.wm-btn:active { background: var(--pressed); }
+.wm-btn .icon { width: 16px; height: 16px; }
+.window-inactive .wm-btn { opacity: 0.6; }
+
+/* System style: shapes closer to the desktop's. */
+:root[data-style="system"] .tb-btn { border-radius: 6px; }
+:root[data-style="system"] .push-btn { border-radius: 6px; box-shadow: none; font-weight: 500; }
+:root[data-style="system"] .push-btn.primary { background: var(--accent); color: #fff; }
+:root[data-style="system"] .sheet { border-radius: 14px; }
+:root[data-style="system"] .menu { border-radius: 12px; padding: 6px; }
+:root[data-style="system"] .menu-item { border-radius: 6px; height: 28px; }
+:root[data-style="system"] .menu-item.active { background: var(--hover); color: var(--text); }
+:root[data-style="system"] .menu-item.active .menu-shortcut, :root[data-style="system"] .menu-item.active .menu-arrow { color: var(--secondary); }
+:root[data-style="system"] .palette-item.active { background: var(--hover); color: var(--text); }
+:root[data-style="system"] .palette-item.active .palette-source, :root[data-style="system"] .palette-item.active kbd,
+:root[data-style="system"] .palette-item.active .palette-icon { color: var(--secondary); }
 
 @media print {
   /* PDF export and printing: always the light look, whatever the app's appearance. */

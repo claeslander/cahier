@@ -1,4 +1,7 @@
-// Line icons in the spirit of SF Symbols. All drawn on a 24×24 grid with currentColor.
+// Icons. The Classic style draws its own line icons, in the spirit of SF Symbols, on a 24×24 grid with
+// currentColor. The System style uses the symbolic icons of the desktop's own icon theme (Adwaita,
+// Yaru, Breeze...), served by Python as cahier://app/__icon/<name>, so the icons match the desktop the app
+// runs on; an icon the theme doesn't have falls back to the drawn one.
 (function (N) {
   const S = (body, extra = '') =>
     `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ` +
@@ -61,6 +64,10 @@
     pen: S('<path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="M13.5 6.5l4 4"/>'),
     calendar: S('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>'),
     gear: S('<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6"/><circle cx="12" cy="12" r="6.3"/>'),
+    // Window buttons, for desktops whose buttons the page draws (System style).
+    windowClose: S('<path d="M7 7l10 10M17 7L7 17"/>'),
+    windowMinimize: S('<path d="M7 16.5h10"/>'),
+    windowMaximize: S('<rect x="6.5" y="6.5" width="11" height="11" rx="1.8"/>'),
     // A puzzle piece: plugins.
     puzzle: S('<path d="M5 8.5h3.2a2 2 0 1 1 3.6 0H15v3.3a2 2 0 1 1 0 3.6V19H11.7a2 2 0 1 0-3.6 0H5v-3.4a2 2 0 1 0 0-3.6z"/>'),
     // The command key: the command palette.
@@ -80,14 +87,63 @@
     undo: S('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
     eraser: S('<path d="M8.5 20.5h11"/><path d="M4.4 14.6l9.2-9.2a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8l-8.2 8.2a2 2 0 0 1-1.4.6H8.3a2 2 0 0 1-1.4-.6l-2.5-2.5a1.8 1.8 0 0 1 0-2.5z"/><path d="M9.5 9.5l5 5"/>'),
     marker: S('<path d="M9 15l-3 6h6l1-3"/><path d="M9 15l7.5-11 4 2.7-6.4 11.5z"/>'),
-    notesApp: '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="nag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset="1" stop-color="#f5b800"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="#fff"/><path d="M2 16A14 14 0 0 1 16 2h32a14 14 0 0 1 14 14v4H2z" fill="url(#nag)"/><g stroke="#d9d9de" stroke-width="1.4"><path d="M10 31h44M10 40h44M10 49h44"/></g><g fill="#c7c7cc"><circle cx="13" cy="25" r="1"/><circle cx="20" cy="25" r="1"/><circle cx="27" cy="25" r="1"/><circle cx="34" cy="25" r="1"/><circle cx="41" cy="25" r="1"/><circle cx="48" cy="25" r="1"/></g></svg>',
+    // The app's icon (data/icons): an exercise book, in both styles.
+    notesApp: '<svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="nac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a90e2"/><stop offset="1" stop-color="#3a7bd0"/></linearGradient></defs><rect x="22" y="14" width="88" height="104" rx="10" fill="#1f4f94"/><rect x="22" y="12" width="88" height="100" rx="10" fill="#deddda"/><rect x="22" y="12" width="85" height="98" rx="9" fill="#f6f5f4"/><rect x="18" y="10" width="86" height="98" rx="9" fill="url(#nac)"/><rect x="18" y="10" width="14" height="98" rx="7" fill="#2f69b8"/><path d="M25 22v6M25 40v6M25 58v6M25 76v6M25 94v6" stroke="#9ec3f0" stroke-width="2.4" stroke-linecap="round"/><rect x="42" y="30" width="50" height="34" rx="5" fill="#fff"/><path d="M50 42h34M50 52h24" stroke="#3a7bd0" stroke-width="3.4" stroke-linecap="round"/></svg>',
   };
 
-  N.icon = (name) => P[name] || '';
+  // Each app icon's names in freedesktop / GNOME icon themes, the first one found wins. Icons not
+  // listed (text styles, table tools, the app's own pictures) are drawn in every style.
+  const SYSTEM = {
+    sidebar: ['sidebar-show-symbolic'], list: ['view-list-symbolic'], gallery: ['view-grid-symbolic'],
+    trash: ['user-trash-symbolic'], trashSidebar: ['user-trash-symbolic'],
+    compose: ['document-new-symbolic', 'document-edit-symbolic'], checklist: ['checkbox-checked-symbolic'],
+    table: ['table-symbolic', 'x-office-spreadsheet-symbolic'], photo: ['image-x-generic-symbolic', 'insert-image-symbolic'],
+    share: ['send-to-symbolic', 'document-send-symbolic'], lock: ['changes-prevent-symbolic'],
+    lockOpen: ['changes-allow-symbolic'], lockSmall: ['changes-prevent-symbolic'], lockLarge: ['changes-prevent-symbolic'],
+    more: ['open-menu-symbolic', 'view-more-symbolic'], search: ['system-search-symbolic', 'edit-find-symbolic'],
+    xCircle: ['edit-clear-symbolic'], chevronLeft: ['go-previous-symbolic'], chevronRight: ['go-next-symbolic'],
+    chevronDown: ['pan-down-symbolic'], disclosure: ['pan-end-symbolic'], folder: ['folder-symbolic'],
+    allNotes: ['x-office-document-symbolic', 'text-x-generic-symbolic'], tag: ['tag-symbolic', 'bookmark-new-symbolic'],
+    plusCircle: ['list-add-symbolic'], plus: ['list-add-symbolic'], minus: ['list-remove-symbolic'],
+    pin: ['view-pin-symbolic', 'pin-symbolic'], pinOutline: ['view-pin-symbolic', 'pin-symbolic'],
+    bulleted: ['view-list-bullet-symbolic'], numbered: ['view-list-ordered-symbolic'],
+    indent: ['format-indent-more-symbolic'], outdent: ['format-indent-less-symbolic'],
+    textBold: ['format-text-bold-symbolic'], textItalic: ['format-text-italic-symbolic'],
+    textUnderline: ['format-text-underline-symbolic'], textStrike: ['format-text-strikethrough-symbolic'],
+    computer: ['computer-symbolic'], cloud: ['weather-overcast-symbolic'], sync: ['emblem-synchronizing-symbolic', 'view-refresh-symbolic'],
+    pen: ['document-edit-symbolic'], calendar: ['x-office-calendar-symbolic'], gear: ['preferences-system-symbolic', 'emblem-system-symbolic'],
+    puzzle: ['application-x-addon-symbolic'], clock: ['preferences-system-time-symbolic', 'alarm-symbolic'],
+    paperclip: ['mail-attachment-symbolic'], play: ['media-playback-start-symbolic'], pause: ['media-playback-pause-symbolic'],
+    file: ['text-x-generic-symbolic'], check: ['object-select-symbolic'], undo: ['edit-undo-symbolic'],
+    windowClose: ['window-close-symbolic'], windowMinimize: ['window-minimize-symbolic'], windowMaximize: ['window-maximize-symbolic'],
+  };
+  let style = 'classic';
+  let themed = {};  // app icon name -> the theme's icon name, in the System style
 
-  N.renderIcons = function (root = document) {
+  // style: 'system' or 'classic'. Asks Python which of the theme's icons exist, then redraws.
+  N.setIconStyle = async function (next) {
+    style = next;
+    themed = {};
+    if (style === 'system') {
+      const wanted = Array.from(new Set(Object.values(SYSTEM).flat()));
+      const have = new Set(await N.call('themeIcons', wanted));
+      for (const [name, options] of Object.entries(SYSTEM)) {
+        const hit = options.find((o) => have.has(o));
+        if (hit) themed[name] = hit;
+      }
+    }
+    N.renderIcons(document, true);
+  };
+
+  N.icon = (name) => {
+    const t = themed[name];
+    if (t) return `<span class="icon sym" style="--sym: url('cahier://app/__icon/${t}')" aria-hidden="true"></span>`;
+    return P[name] || '';
+  };
+
+  N.renderIcons = function (root = document, force = false) {
     root.querySelectorAll('[data-icon]').forEach((el) => {
-      if (el.dataset.iconDone === el.dataset.icon) return;
+      if (!force && el.dataset.iconDone === el.dataset.icon) return;
       const keep = Array.from(el.childNodes).filter((n) => !(n.nodeType === 1 && n.classList.contains('icon')));
       el.innerHTML = N.icon(el.dataset.icon);
       keep.forEach((n) => el.appendChild(n));

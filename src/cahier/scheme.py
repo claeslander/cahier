@@ -1,6 +1,7 @@
 """The URI schemes the window serves itself, so the page needs no access to the file system.
 
     cahier://app/<path>                     the app's own page: index.html, scripts, styles, fonts
+    cahier://app/__icon/<name>-symbolic     an icon of the desktop's icon theme (look.py)
     cahier://runtime/<name>                 a few files the app writes at run time (the iCloud picture)
     notes-file://attachment/<name>          a plain attachment (attachments.py)
     notes-locked://attachment/<name>        an encrypted attachment, decrypted in memory
@@ -70,6 +71,12 @@ class Schemes:
         parsed = urllib.parse.urlsplit(request.get_uri())
         host, path = parsed.netloc, parsed.path
         try:
+            if host == "app" and path.startswith("/__icon/") and "icon" in self.extra:
+                # On the page's own origin: CSS masks are fetched with CORS, and another origin would fail.
+                found = self.extra["icon"](path[len("/__icon"):])
+                if found is None:
+                    return _fail(request, f"No icon {path}")
+                return _finish_bytes(request, found[0], found[1])
             if host == "app":
                 found = resolve_in(WEB_DIR, path)
                 if found is None:

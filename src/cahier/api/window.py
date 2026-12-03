@@ -4,6 +4,13 @@ from gi.repository import GLib
 
 
 class WindowApi:
+    # ----------------------------------------------------------------- look
+
+    def themeIcons(self, names):
+        """Which of these symbolic icons the desktop's icon theme has (the System style uses them)."""
+        from ..look import theme_icons
+        return theme_icons(names or [])
+
     # --------------------------------------------------------------- window
 
     def windowControl(self, action):

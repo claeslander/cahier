@@ -24,6 +24,7 @@ class NotesApi:
             "maximized": self.win.is_maximized(),
             "icloudConfigured": self.win.icloud_configured(),
             "startAction": self.win.take_start_action(),
+            "look": self.win.look.read(),
         }
 
     def log(self, *parts):

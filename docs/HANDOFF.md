@@ -63,25 +63,29 @@ and what comes next, precisely enough to continue in a new session. Update it at
 - The copy from `~/.local/share/debian-notes` is no longer automatic: it is the one-off
   `tools/migrate-from-debian-notes.py` (the app had one user before the rename).
 
+### Redesign (first part done)
+
+- Two styles, chosen in Settings → General → Style: **System** (default) and **Classic** (the original
+  macOS-like look, unchanged). `<html data-style>` switches the CSS tokens; every rule is shared.
+- System follows the desktop, read by `look.py` and updated live: window buttons from GTK's decoration
+  layout (side and which buttons; drawn as round desktop-style buttons, `ui.js renderWindowButtons`),
+  the UI and monospace fonts, the accent colour (GNOME 47+), high contrast and reduced motion. Colours
+  follow libadwaita's light and dark palettes.
+- Icons follow the look: in System, icons come from the desktop's own icon theme (Adwaita, Yaru,
+  Breeze...) through `cahier://app/__icon/<name>-symbolic` (`icons.js` SYSTEM map, first available name
+  wins, drawn icon as fallback); Classic keeps the drawn set. New app icon: an exercise book
+  (`data/icons/io.github.claeslander.Cahier.svg`, and `notesApp` in `icons.js`).
+- README screenshots retaken in the System style.
+
 ## Next, in order
 
-The user asked for the redesign right after phase 2, before phase 3.
-
-1. **Redesign (from phase 6, moved forward):** a default look that follows the desktop, the current
-   look kept as the "Classic" theme (PROPOSAL 4.2):
-   - Window buttons from `org.gnome.desktop.wm.preferences button-layout` (side and which buttons),
-     drawn in the desktop's style instead of the macOS traffic lights (Classic keeps those).
-   - The system UI font (`org.gnome.desktop.interface font-name`) instead of `-apple-system`/SF Pro.
-   - The system accent colour (`org.gnome.desktop.interface accent-color`, GNOME 47+), else a neutral blue.
-   - Colours, radii and spacing as a documented set of CSS variables (`--...` in `notes.css`), with the
-     current values moved into a Classic theme block; plugins can theme through the same variables.
-   - **Icons follow the look** (the user's explicit rule): a new set in the style of the desktop's
-     symbolic icons for the default look in `icons.js`, Classic keeps the current set; every new icon
-     drawn for both; a new app icon for the name Cahier (`data/icons/io.github.claeslander.Cahier.svg`).
-   - Settings → General: Appearance gets "Style: System / Classic".
-   - Check light and dark, both styles, with screenshots; update `assets/screenshots`.
+1. **Finish the redesign** with a pass over every screen in System style, light and dark: the formatting
+   popover, sheets and dialogs (lock, export, version history), the importer, the sketch window,
+   gallery view, the table tools, the iCloud place's toolbar, menus with submenus. Look for leftovers of
+   the Classic look (yellow highlights, macOS-like shapes) and icons that read wrong; the text-style and
+   table-tool icons are still drawn ones in both styles (the icon themes have none for them).
 2. Then phase 3 (professional maintenance, PROPOSAL section 12), starting with turning the manual
-   page checks (probe, plugins, palette) into automatic tests.
+   page checks (probe, plugins, palette, both styles) into automatic tests.
 3. Then phase 4 (first-party plugins: Math and iCloud moved out, Productivity, importers), phase 5
    (marketplace), phase 6 (rest of the release work).
 
