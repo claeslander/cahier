@@ -76,14 +76,36 @@ For the maintainer (repository settings, can't be done from the code):
 - Turn on private vulnerability reporting (Settings → Code security), which `SECURITY.md` points to.
 - A signing key for release tags (`git config user.signingkey`), used by `tools/release`.
 
+### Phase 4: code health (in progress)
+
+Done:
+- Research into the mistakes typical of AI-assisted code and into maintenance practice, written down as
+  a checklist with sources: [code-health.md](code-health.md).
+- `tools/code_health.py` counts them; its baseline (`tools/dev/code-health-baseline.json`) can only go
+  down, and `tools/check` refuses an increase. A deliberate exception carries a `reviewed:`,
+  `boundary:` or `html-safe:` comment saying why.
+- Findings from 70 to 33: silently dropped errors now logged or handled; guessed delays replaced by
+  waiting for the next paint or given a reason; HTML built from values reviewed; duplicated dialog code
+  shared; the command palette moved out of `app.js` into `palette.js`. Property tests found and fixed
+  three ways damaged Apple note data escaped as the wrong kind of error.
+
+Next, in order:
+1. The rest of `app.js` (about 1,750 lines) into modules by job: settings sheet, locking, export and
+   import, the core commands, the iCloud place (which then moves to the iCloud plugin in phase 5).
+2. `editor.js` (about 2,350 lines): lists, tables, formulas, audio and attachments, slash commands as
+   separate modules behind the editor's existing `N.editor` interface.
+3. The three long Python functions (`window.py __init__`, `applenotes.table_to_html`,
+   `icloud._apply_changes`).
+4. Mutation testing (`mutmut`) on `store.py`, `crypto.py`, `attachments.py` and the plugin manifest, to
+   find tests that can't fail.
+5. The remaining findings are in the iCloud code (`icloud.py`, `icloud_view.py`); they are fixed as it
+   moves into its plugin.
+
 ## Next phases
 
-1. **Phase 4, code health** (PROPOSAL section 13): starts with in-depth research into the mistakes
-   typically made in AI-assisted ("vibe-coded") code and into code maintenance practice, written down
-   as a checklist before any code changes.
-2. **Phase 5**: first-party plugins (Math and iCloud moved out, Productivity, importers).
-3. **Phase 6**: the marketplace.
-4. **Phase 7**: release work (translations, accessibility, locked notes v2, Debian packaging, Flathub).
+1. **Phase 5**: first-party plugins (Math and iCloud moved out, Productivity, importers).
+2. **Phase 6**: the marketplace.
+3. **Phase 7**: release work (translations, accessibility, locked notes v2, Debian packaging, Flathub).
 
 ## Remove before the first release
 
