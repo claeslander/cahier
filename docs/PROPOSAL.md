@@ -345,6 +345,8 @@ works.
    policy.
 7. **Release:** translations; accessibility; locked notes v2; `debian/`, AppStream add-ons,
    autopkgtest, a release tarball; the ITP; Flathub. (The native look came earlier, after phase 2.)
+   Before the first release, everything that only existed to move the one user of "Notes for Debian"
+   over is removed (the list is in HANDOFF.md, "Remove before the first release").
 8. **Later:** GTK 4 / WebKitGTK 6.0, Markdown Folder, a GNOME search provider, FTS5 and the virtual
    note list.
 

@@ -96,6 +96,29 @@ and what comes next, precisely enough to continue in a new session. Update it at
 3. Then phase 5 (first-party plugins: Math and iCloud moved out, Productivity, importers), phase 6
    (marketplace), phase 7 (release work).
 
+## Remove before the first release
+
+The app had one user before its rename, who has been moved over. None of this may ship; it is removed
+in the release phase (7), once that user no longer needs to switch back to `main`:
+
+- `tools/migrate-from-debian-notes.py`, and in `paths.py` `migrate_legacy_data` and `LEGACY_SLUG`, with
+  their tests in `tests/test_migrations.py` (`LegacyDataTest`).
+- The README line "Coming from Notes for Debian? Copy your notes over once with ...".
+- The `file://` link handling for notes of before 0.2: `attachments.rewrite_legacy_uris`,
+  `LEGACY_FILE_URI`, the `file://` branch of `attachments.file_path`, the calls in `api/notes.py`
+  (`getNote`) and `api/locking.py` (`removeLock`), and its tests.
+- Store migration 2 (`_migrate_attachment_links`): no version has been released, so the migrations
+  can be folded into one fresh baseline (`MIGRATIONS` starts again at 1, with `plugin_data` in the
+  schema). The user's own database must be at the newest version first.
+- `NOTES_*` environment variables (only `CAHIER_*` stays), in `paths.env` and the docs.
+- The secret guard's fallback to `~/.config/debian-notes/secret-guard.json` (move the user's file to
+  `~/.config/cahier/` first, so the guard keeps its fingerprints).
+- The `icloud` flag kept next to `source`/`readOnly` on notes and folders (once the page uses only those).
+- Release notes and AppStream text that mention the old name.
+
+Not part of this list: the locked-note markers in `crypto.py` (`DNLOCK1`, `debian-notes-password-check`)
+belong to the stored data format, not to the migration, and stay as they are.
+
 ## Known loose ends
 
 - The old app-grid launcher `~/.local/share/applications/org.debiannotes.Notes.desktop` points at
