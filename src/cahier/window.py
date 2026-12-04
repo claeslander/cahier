@@ -113,6 +113,7 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         self.look = DesktopLook(lambda look: self.eval_js(f"window.N && N.onDesktopLook && N.onDesktopLook({json.dumps(look)})"))
         self.plugins.activate_all()
         if env("TEST"):  # page tests set what the plugins' file pickers answer (tests/page/run.py)
+            self.bridge.register("testKey", self._test_key)
             fixtures = os.environ["CAHIER_FIXTURES"]
             self.bridge.register("testSetPick", lambda name: setattr(self.plugins, "test_pick", os.path.join(fixtures, name)))
         ctx.set_spell_checking_languages(spelling_languages(GLib.get_language_names(), installed_dictionaries()))
@@ -179,6 +180,30 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
             return False  # already there: the key does what it normally does (jump a word)
         self.eval_js(f"window.N && N.app && N.app.setMode('{mode}')")
         return True
+
+    def _test_key(self, name, shift=False):
+        """Page tests: a key event built like the keyboard's (keyval, hardware keycode, keyboard device) and
+        handed to GTK's event loop, so it passes everything between the keyboard and the page: the window's
+        handlers, WebKit's key mapping, then the page."""
+        if not self.webview.has_focus():  # keys go to the widget with GTK's keyboard focus; only move it once
+            self.present()
+            self.webview.grab_focus()
+        keyval = Gdk.keyval_from_name(name)
+        keys = Gdk.Keymap.get_for_display(self.get_display()).get_entries_for_keyval(keyval)[1]
+        if not keys:
+            raise RuntimeError(f"No key on this keyboard gives {name}")
+        device = self.get_display().get_default_seat().get_keyboard()
+        for kind in (Gdk.EventType.KEY_PRESS, Gdk.EventType.KEY_RELEASE):
+            ev = Gdk.Event.new(kind)
+            ev.key.window = self.get_window()
+            ev.key.send_event = 0
+            ev.key.time = Gtk.get_current_event_time()
+            ev.key.keyval = keyval
+            ev.key.hardware_keycode = keys[0].keycode
+            ev.key.group = keys[0].group
+            ev.key.state = Gdk.ModifierType.SHIFT_MASK if shift else 0
+            ev.set_device(device)
+            Gtk.main_do_event(ev)
 
     def take_start_action(self):
         """What the launcher asked for on start ("new-note"), once."""

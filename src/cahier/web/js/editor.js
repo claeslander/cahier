@@ -1473,7 +1473,7 @@
     if (!n) { if (e.key === 'Escape') closeSlash(); return false; }
     if (e.key === 'ArrowDown') slash.index = (slash.index + 1) % n;
     else if (e.key === 'ArrowUp') slash.index = (slash.index - 1 + n) % n;
-    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); runSlash(slash.index); return true; }
+    else if (e.key === 'Enter' || N.isTab(e)) { e.preventDefault(); runSlash(slash.index); return true; }
     else return false;
     e.preventDefault();
     renderSlash();
@@ -1975,7 +1975,7 @@
       return;
     }
     if (mod && e.shiftKey && key === 'v') { plainPaste = true; return; }
-    if (e.key === 'Tab' && !mod && !e.altKey) {
+    if (N.isTab(e) && !mod && !e.altKey) {
       e.preventDefault();
       const r = rangeInEditor();
       const td = r && closestIn(r.startContainer, 'td');

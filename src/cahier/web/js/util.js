@@ -23,6 +23,10 @@
 
   N.isMod = (e) => e.ctrlKey || e.metaKey;
 
+  // Tab, also with Shift: GTK turns Shift+Tab into a key of its own (ISO_Left_Tab), which WebKitGTK passes
+  // on as key "Unidentified"; its code is still "Tab".
+  N.isTab = (e) => e.key === 'Tab' || e.code === 'Tab';
+
   // For a promise whose failure needs no handling beyond being reported: .catch(N.logError('what'))
   N.logError = (what) => (err) => N.send('log', `${what} failed:`, String((err && err.stack) || err));
 

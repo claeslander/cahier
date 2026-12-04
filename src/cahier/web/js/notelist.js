@@ -244,7 +244,7 @@
       else if (gallery && e.key === 'ArrowLeft') next = order[Math.max(0, i - 1)];
       else if (e.key === 'Home') next = order[0];
       else if (e.key === 'End') next = order[order.length - 1];
-      else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && !gallery)) {
+      else if (e.key === 'Enter' || (N.isTab(e) && !e.shiftKey && !gallery)) {
         e.preventDefault();
         if (gallery) N.app.openGalleryNote(S().currentNoteId);
         else N.editor.focus();
