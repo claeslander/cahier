@@ -24,6 +24,7 @@ import sys
 import tempfile
 import time
 import traceback
+import types
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -74,6 +75,9 @@ def host_allowed(host, permissions):
             return True
     return False
 
+
+# The stand-in module of a native plugin that has only page code.
+PAGE_ONLY = types.SimpleNamespace()
 
 class Plugin:
     def __init__(self, folder, origin, manifest=None, error=None):
@@ -147,7 +151,9 @@ class PluginHost:
             return False
         choice = self._enabled_map().get(plugin.id)
         if choice is None:
-            return plugin.origin == "developer"  # a folder you load yourself starts on; others off
+            # A folder you load yourself starts on, and so do first-party plugins that say so; others off.
+            # Only plugins shipped with Cahier may start on: an installed one is the user's choice.
+            return plugin.origin == "developer" or (plugin.origin in ("system", "builtin") and plugin.manifest["enabledByDefault"])
         return bool(choice)
 
     def needs_trust(self, plugin):
@@ -209,6 +215,9 @@ class PluginHost:
         if plugin.native is not None or plugin.runtime != "native":
             return
         plugin.native_error = None
+        if not plugin.manifest["main"]:
+            plugin.native = PAGE_ONLY  # only page code, which the page loads itself
+            return
         name = "cahier_plugin_" + re.sub(r"\W", "_", plugin.id)
         try:
             spec = importlib.util.spec_from_file_location(name, os.path.join(plugin.folder, plugin.manifest["main"]))
@@ -389,8 +398,10 @@ class PluginHost:
         plugin = self.plugins.get(parts[0])
         if plugin is None or not self.is_enabled(plugin) or self.needs_trust(plugin):
             return None
-        if plugin.runtime == "native" and not plugin.manifest.get("script") \
-                and parts[1] not in plugin.manifest["page"] + plugin.manifest["pageStyles"]:
+        # A native plugin's page code runs with full trust, so its other files (the fonts its styles name)
+        # may be served too; one without page code serves only its script.
+        if plugin.runtime == "native" and not plugin.manifest["page"] and not plugin.manifest["pageStyles"] \
+                and parts[1] not in (plugin.manifest.get("script"), "__frame.html", "__runtime.js"):
             return None
         if parts[1] == "__frame.html":
             return frame_html(plugin).encode("utf-8"), "text/html"

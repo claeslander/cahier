@@ -1,72 +1,107 @@
-// The command palette (Ctrl+Shift+P): every command, the app's own and the plugins', searchable by
-// name. Commands come from the registry (registry.js); running one is N.commands.run.
+// Pickers: a search field over a list, chosen with the arrow keys and Enter. The command palette
+// (Ctrl+Shift+P) is one: every command, the app's own and the plugins'. N.ui.pickNote is another, for
+// plugins that link to or open notes.
 (function (N) {
-  // Every command, the app's own and the plugins', searchable by name (Ctrl+Shift+P).
-  N.app.openPalette = function () {
-    if (document.querySelector('.palette-backdrop')) return;
+  // Words in order, each the start of a word in the text or anywhere in it: "ch li" finds Checklist.
+  N.ui.matchScore = (text, q) => {
+    const t = text.toLowerCase();
+    if (!q) return 1;
+    if (t.startsWith(q)) return 3;
+    if (t.split(/\s+/).some((w) => w.startsWith(q))) return 2;
+    let at = 0;
+    for (const part of q.split(/\s+/)) {
+      const i = t.indexOf(part, at);
+      if (i < 0) return 0;
+      at = i + part.length;
+    }
+    return 1;
+  };
+
+  // opts: { label, placeholder, icon, empty, items(query) -> [{ title, icon, detail, key, value }] }.
+  // Resolves to the chosen item's value, or null when closed. Focus goes back where it was before.
+  N.ui.pick = function (opts) {
+    document.querySelectorAll('.palette-backdrop').forEach((b) => b.remove());
     N.ui.closeTransient();
-    const ctx = { inEditor: false, inInput: false };
+    return new Promise((resolve) => {
+      const backdrop = N.el(`<div class="palette-backdrop"><div class="palette" role="dialog" aria-label="${N.esc(opts.label)}">` +
+        `<div class="palette-search">${N.icon(opts.icon || 'command')}<input type="text" placeholder="${N.esc(opts.placeholder)}" spellcheck="false" autocomplete="off" aria-label="${N.esc(opts.label)}"></div>` +
+        '<div class="palette-list" role="listbox"></div></div></div>');
+      document.getElementById('overlay-root').appendChild(backdrop);
+      N.ui.movable(backdrop.querySelector('.palette'));
+      const input = backdrop.querySelector('input');
+      const listEl = backdrop.querySelector('.palette-list');
+      const before = document.activeElement;
+      let items = [];
+      let index = 0;
+      const draw = () => {
+        items = opts.items(input.value.trim().toLowerCase(), input.value.trim()).slice(0, 60);
+        index = Math.min(index, Math.max(0, items.length - 1));
+        // html-safe: the index is a number; titles, details and keys below go through N.esc
+        listEl.innerHTML = items.length ? items.map((c, i) => `<div class="palette-item${i === index ? ' active' : ''}" role="option" data-i="${i}">` + // html-safe: see above
+          `<span class="palette-icon">${N.icon(c.icon || opts.icon || 'command')}</span><span class="palette-title">${N.esc(c.title)}</span>` +
+          `${c.detail ? `<span class="palette-source">${N.esc(c.detail)}</span>` : ''}` +
+          `${c.key ? `<kbd>${N.esc(c.key)}</kbd>` : ''}</div>`).join('')
+          : `<div class="palette-empty">${N.esc(opts.empty || 'Nothing found')}</div>`;
+        const active = listEl.querySelector('.active');
+        if (active) active.scrollIntoView({ block: 'nearest' });
+      };
+      const close = (value) => {
+        backdrop.remove();
+        document.removeEventListener('keydown', onKey, true);
+        if (before && before.focus) before.focus({ preventScroll: true });
+        resolve(value);
+      };
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); index = Math.min(items.length - 1, index + 1); draw(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); index = Math.max(0, index - 1); draw(); }
+        else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (items[index]) close(items[index].value); }
+      }
+      document.addEventListener('keydown', onKey, true);
+      input.addEventListener('input', () => { index = 0; draw(); });
+      listEl.addEventListener('mousedown', (e) => e.preventDefault());
+      listEl.addEventListener('click', (e) => { const row = e.target.closest('[data-i]'); if (row) close(items[+row.dataset.i].value); });
+      backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(null); });
+      if (opts.query) input.value = opts.query;
+      draw();
+      requestAnimationFrame(() => input.focus());  // once it is laid out
+    });
+  };
+
+  // A note of this computer, by title. With create: true, a title that no note has can be chosen too,
+  // as { create: title }. Resolves to { id } or { create } or null.
+  N.ui.pickNote = function (opts = {}) {
+    const notes = () => Array.from(N.state.notes.values()).filter((n) => !n.deletedAt && !n.source && !n.locked);
+    const folder = (n) => { const f = N.state.folders.find((x) => x.id === n.folderId); return f ? f.name : ''; };
+    return N.ui.pick({
+      label: opts.label || 'Choose a Note', placeholder: opts.placeholder || 'Note title', icon: 'note', query: opts.query,
+      empty: 'No notes with that title',
+      items(q, typed) {
+        const found = notes().map((n) => [n, N.ui.matchScore(n.title || 'New Note', q)]).filter(([, s]) => s > 0)
+          .sort((a, b) => b[1] - a[1] || b[0].updatedAt - a[0].updatedAt)
+          .map(([n]) => ({ title: n.title || 'New Note', detail: folder(n), value: { id: n.id } }));
+        if (opts.create && typed && !notes().some((n) => (n.title || '').toLowerCase() === q)) {
+          found.push({ title: `New Note “${typed}”`, icon: 'compose', value: { create: typed } });
+        }
+        return found;
+      },
+    });
+  };
+
+  N.app.openPalette = async function () {
+    if (document.querySelector('.palette-backdrop')) return;
     const all = N.commands.all().filter((c) => c.run && c.palette !== false && !c.describe && c.title);
-    const backdrop = N.el('<div class="palette-backdrop"><div class="palette" role="dialog" aria-label="Command Palette">' +
-      '<div class="palette-search">' + N.icon('command') + '<input type="text" placeholder="Type a command" spellcheck="false" autocomplete="off" aria-label="Command"></div>' +
-      '<div class="palette-list" role="listbox"></div></div></div>');
-    document.getElementById('overlay-root').appendChild(backdrop);
-    N.ui.movable(backdrop.querySelector('.palette'));
-    const input = backdrop.querySelector('input');
-    const listEl = backdrop.querySelector('.palette-list');
-    const before = document.activeElement;
-    let items = [];
-    let index = 0;
     const sourceName = (c) => {
       if (c.source === 'core') return '';
       const info = N.plugins.info(c.source);
       return info ? info.name : c.source;
     };
-    // Words in order, each the start of a word in the title or anywhere in it: "ch li" finds Checklist.
-    const score = (c, q) => {
-      const t = c.title.toLowerCase();
-      if (!q) return 1;
-      if (t.startsWith(q)) return 3;
-      if (t.split(/\s+/).some((w) => w.startsWith(q))) return 2;
-      let at = 0;
-      for (const part of q.split(/\s+/)) {
-        const i = t.indexOf(part, at);
-        if (i < 0) return 0;
-        at = i + part.length;
-      }
-      return 1;
-    };
-    const draw = () => {
-      const q = input.value.trim().toLowerCase();
-      items = all.map((c) => [c, score(c, q)]).filter(([, sc]) => sc > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c).slice(0, 60);
-      index = Math.min(index, Math.max(0, items.length - 1));
-      // html-safe: the index is a number; titles, sources and keys below go through N.esc
-      listEl.innerHTML = items.length ? items.map((c, i) => `<div class="palette-item${i === index ? ' active' : ''}" role="option" data-i="${i}">` + // html-safe: see above
-        `<span class="palette-icon">${N.icon(c.icon || 'command')}</span><span class="palette-title">${N.esc(c.title)}</span>` +
-        `${sourceName(c) ? `<span class="palette-source">${N.esc(sourceName(c))}</span>` : ''}` +
-        `${c.keys.length ? `<kbd>${N.esc(c.keys[0])}</kbd>` : ''}</div>`).join('')
-        : '<div class="palette-empty">No commands found</div>';
-      const active = listEl.querySelector('.active');
-      if (active) active.scrollIntoView({ block: 'nearest' });
-    };
-    const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey, true); };
-    const run = async (c) => {
-      close();
-      if (before && before.focus) before.focus({ preventScroll: true });
-      try { await N.commands.run(c.id, ctx); } catch (err) { N.send('log', `command ${c.id} failed`, String(err)); }
-    };
-    function onKey(e) {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); index = Math.min(items.length - 1, index + 1); draw(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); index = Math.max(0, index - 1); draw(); }
-      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (items[index]) run(items[index]); }
-    }
-    document.addEventListener('keydown', onKey, true);
-    input.addEventListener('input', () => { index = 0; draw(); });
-    listEl.addEventListener('mousedown', (e) => e.preventDefault());
-    listEl.addEventListener('click', (e) => { const row = e.target.closest('[data-i]'); if (row) run(items[+row.dataset.i]); });
-    backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
-    draw();
-    requestAnimationFrame(() => input.focus());  // once it is laid out
+    const id = await N.ui.pick({
+      label: 'Command Palette', placeholder: 'Type a command', icon: 'command', empty: 'No commands found',
+      items: (q) => all.map((c) => [c, N.ui.matchScore(c.title, q)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1])
+        .map(([c]) => ({ title: c.title, icon: c.icon, detail: sourceName(c), key: c.keys[0], value: c.id })),
+    });
+    if (id == null) return;
+    try { await N.commands.run(id, { inEditor: false, inInput: false }); } catch (err) { N.send('log', `command ${id} failed`, String(err)); }
   };
 })(window.N = window.N || {});

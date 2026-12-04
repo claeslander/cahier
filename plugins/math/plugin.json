@@ -1,0 +1,14 @@
+{
+  "id": "io.github.claeslander.cahier.math",
+  "name": "Math",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "native",
+  "page": ["vendor/katex/katex.min.js", "math.js", "editor.js"],
+  "pageStyles": ["vendor/katex/katex.min.css", "math.css"],
+  "enabledByDefault": true,
+  "description": "Formulas in your notes, drawn with KaTeX: type $x^2$, or press Ctrl+M. \\pi followed by a space becomes π. Without this plugin a formula shows as its TeX.",
+  "author": "Cahier",
+  "license": "MIT",
+  "homepage": "https://github.com/claeslander/debian-notes"
+}

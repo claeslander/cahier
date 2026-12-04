@@ -7,7 +7,9 @@ up as a clear message in Settings → Plugins instead of a plugin that half work
       "version": "1.0.0",
       "api": 1,                            the plugin API version it was written for
       "runtime": "web" | "native",         sandboxed JavaScript, or Python with full access
-      "main": "main.js" | "plugin.py",     optional for a web plugin that only declares things
+      "main": "main.js" | "plugin.py",     optional for a web plugin that only declares things, and for a
+                                           native one that only adds page code
+      "enabledByDefault": true,            first-party plugins shipped with Cahier: on until turned off
       "script": "web.js",                  native plugins: an optional web part, sandboxed like a web plugin
       "page": ["page.js"],                 native plugins: scripts that run in the app's own page (trusted)
       "pageStyles": ["page.css"],          native plugins: styles for the app's own page
@@ -80,6 +82,13 @@ def _list(value, what, max_items=50):
     return value
 
 
+def _flag(data, key):
+    value = data.get(key, False)
+    if not isinstance(value, bool):
+        raise ManifestError(f'"{key}" must be true or false')
+    return value
+
+
 def validate(data, folder=None):
     """Check a parsed plugin.json; returns a clean copy with defaults filled in."""
     if not isinstance(data, dict):
@@ -112,8 +121,6 @@ def validate(data, folder=None):
             raise ManifestError('"main" of a web plugin must be a .js file')
         if runtime == "native" and not main.endswith(".py"):
             raise ManifestError('"main" of a native plugin must be a .py file')
-    elif runtime == "native":
-        raise ManifestError('a native plugin needs "main" (its .py file)')
     out["main"] = main
     script = data.get("script")
     if script is not None:
@@ -130,6 +137,9 @@ def validate(data, folder=None):
         if any(not p.endswith(ext) for p in paths):
             raise ManifestError(f'"{key}" must be {ext} files')
         out[key] = paths
+    if runtime == "native" and not main and not out["page"]:
+        raise ManifestError('a native plugin needs "main" (its .py file) or "page" (code for the app\'s page)')
+    out["enabledByDefault"] = _flag(data, "enabledByDefault")
     out["styles"] = [_rel(p, '"styles"') for p in _list(data.get("styles"), "styles", 10)]
     if any(not p.endswith(".css") for p in out["styles"]):
         raise ManifestError('"styles" must be .css files')

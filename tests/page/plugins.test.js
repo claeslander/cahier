@@ -90,5 +90,5 @@ test('the command palette finds plugin commands', async () => {
   input.value = 'callout';
   input.dispatchEvent(new Event('input'));
   const items = Array.from(document.querySelectorAll('.palette-item')).map((e) => e.querySelector('.palette-title').textContent);
-  eq(items, ['Insert Callout']);
+  eq(items.filter((t) => t === 'Insert Callout').length, 2, 'the example plugin\'s and Productivity\'s');
 });

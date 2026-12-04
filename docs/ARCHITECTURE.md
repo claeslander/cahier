@@ -86,7 +86,15 @@ own entries there; plugins use the same calls. The sanitizer's schema (`N.conver
 - **Native plugins** are Python modules with `activate(host)`, loaded in the app. A user-installed one
   runs only after the user trusts that exact version (a hash of its files). They may add trusted code to
   the app's page (`page`, `pageStyles`), which the page's security policy names one by one. The iCloud
-  plugin (`plugins/icloud`) is one: it lays iCloud Notes on the web over the window as its place.
+  plugin (`plugins/icloud`) is one: it lays iCloud Notes on the web over the window as its place. The
+  Math plugin (`plugins/math`) has only page code: KaTeX and the formula editor, which extends the
+  editor through `N.editor.extend`. A note keeps a formula as `<span class="nt-math" data-tex>` with its
+  TeX as text (`N.convert.formulaHtml`), so it reads as TeX without the plugin. **Linked Notes**
+  (`plugins/linked-notes`) and **Productivity** (`plugins/productivity`) have page code and a Python
+  part that reads the notes with `notetext.py` (backlinks, the graph, the Tasks view).
+- **Links between notes and dates** belong to the core's stored format, so they work without a plugin:
+  `<a class="nt-note-link" href="note:12">` opens note 12; `<time class="nt-date" datetime="...">` is a
+  date. Plugins make and read them.
 - **Blocks** are stored as `<div class="nt-block" data-plugin data-type data-src>fallback</div>`. The
   plugin's view is drawn into a `.nt-block-view` child that is never saved.
 

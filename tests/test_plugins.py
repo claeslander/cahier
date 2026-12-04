@@ -39,6 +39,8 @@ class ManifestTest(unittest.TestCase):
             (manifest(main="../x.js"), "inside the plugin"),
             (manifest(main="main.py"), ".js"),
             (manifest(runtime="native"), '"main"'),
+            (manifest(runtime="native", page=["p.css"]), ".js"),
+            (manifest(enabledByDefault="yes"), "true or false"),
             (manifest(permissions=["root"]), "Unknown permission"),
             (manifest(permissions=["network:*"]), "name a host"),
             (manifest(homepage="http://x.org"), "https"),
@@ -90,6 +92,9 @@ class HostTest(unittest.TestCase):
             if data.get(key):
                 with open(os.path.join(path, data[key]), "w") as fh:
                     fh.write(over.get("_code", "") if key == "main" else "")
+        for name in data.get("page", []):
+            with open(os.path.join(path, name), "w") as fh:
+                fh.write("")
         return path
 
     def test_discovery_order_and_errors(self):
@@ -114,6 +119,23 @@ class HostTest(unittest.TestCase):
         self.assertTrue(h.is_enabled(h.plugins["org.example.dev"]))
         h.set_enabled("org.example.test", True)
         self.assertTrue(PluginHost(self.store).is_enabled(PluginHost(self.store).plugins["org.example.test"]))
+
+    def test_only_shipped_plugins_may_start_on(self):
+        self.make(self.system, "a", enabledByDefault=True)
+        h = PluginHost(self.store)
+        self.assertTrue(h.is_enabled(h.plugins["org.example.test"]))
+        h.set_enabled("org.example.test", False)
+        self.assertFalse(PluginHost(self.store).is_enabled(PluginHost(self.store).plugins["org.example.test"]))
+        self.make(os.path.join(self.store.data_dir, "plugins"), "u", id="org.example.user", enabledByDefault=True)
+        self.assertFalse(PluginHost(self.store).is_enabled(PluginHost(self.store).plugins["org.example.user"]))
+
+    def test_native_plugin_with_only_page_code(self):
+        self.make(self.system, "p", runtime="native", page=["page.js"])
+        h = PluginHost(self.store, self.bridge)
+        h.set_enabled("org.example.test", True)
+        h.activate_all()
+        self.assertEqual(h.page_assets(), [("org.example.test", ["page.js"], [])])
+        self.assertIsNotNone(h.serve("org.example.test/page.js"))
 
     def test_user_native_plugin_needs_trust_per_version(self):
         user = os.path.join(self.store.data_dir, "plugins")

@@ -408,6 +408,7 @@
   // ---------------------------------------------------------------- events
 
   P.emit = function (event, data) {
+    N.events.emit(event, data);
     for (const [id, entry] of active) {
       if (entry.events.has(event)) P.invoke(id, 'event', event, data).catch((err) => N.send('log', `plugin ${id}: ${event}`, String(err)));
     }

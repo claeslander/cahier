@@ -342,14 +342,17 @@
 
   // ---------------------------------------------------------------- notes
 
-  A.newNote = async function () {
+  // A new note in the folder shown (or opts.folderId), opened for typing. opts.body: its content (from a
+  // template, say); without it, the note starts with the style set in Settings.
+  A.newNote = async function (opts = {}) {
     if (S.search) clearSearch(false);
-    const folderId = S.scope.type === 'folder' ? S.scope.id : S.scope.type === 'folders' ? S.scope.ids[0] : S.defaultFolderId;
-    let initial = '';
+    const folderId = opts.folderId || (S.scope.type === 'folder' ? S.scope.id : S.scope.type === 'folders' ? S.scope.ids[0] : S.defaultFolderId);
+    let initial = opts.body || '';
     if (S.scope.type === 'trash') await A.setScope({ type: 'folder', id: folderId });
     if (S.mode !== 'local') await A.setMode('local');  // new notes are always made here
     if (S.scope.type === 'alltags') await A.setScope({ type: 'local' });  // it has no tags yet, so it wouldn't show
-    if (S.scope.type === 'tag') initial = N.editor.initialHtml() + `<div>#${N.esc(S.scope.tag)}</div>`;
+    if (S.scope.type === 'tag' && !opts.body) initial = N.editor.initialHtml() + `<div>#${N.esc(S.scope.tag)}</div>`;
+    if (opts.folderId && (S.scope.type !== 'folder' || S.scope.id !== opts.folderId)) await A.setScope({ type: 'folder', id: opts.folderId });
     await leaveCurrent();
     const meta = await N.call('createNote', folderId, initial);
     S.notes.set(meta.id, meta);
@@ -358,6 +361,28 @@
     N.sidebar.render();
     N.notelist.render();
     await A.selectNote(meta.id, { focus: true, caret: 'start', force: true });
+  };
+
+  // A note made without opening it (a linked note, a daily note): it is in the list right away. Its
+  // content is opts.body, or a title line with opts.title.
+  A.createNote = async function (opts = {}) {
+    const data = N.editor.serializeHtml(opts.body || `<h1>${N.esc(opts.title || '')}</h1><div><br></div>`);
+    const meta = await N.call('importNote', opts.folderId || S.defaultFolderId, data);
+    S.notes.set(meta.id, meta);
+    A.refresh();
+    return meta;
+  };
+
+  // Opens any note of this computer, wherever it is: its place and folder are shown first. Resolves to
+  // false for a note that no longer exists (a link to a deleted note).
+  A.openNote = async function (id) {
+    const n = S.notes.get(id);
+    if (!n || n.deletedAt) { N.ui.toast('That note has been deleted.'); return false; }
+    if (S.search) clearSearch(false);
+    if (S.mode !== 'local') await A.setMode('local');
+    if (!N.notelist.order.includes(id)) await A.setScope({ type: 'folder', id: n.folderId });
+    await A.selectNote(id, { focus: true, force: true });
+    return true;
   };
 
   function neighbourOf(id) {
@@ -1199,9 +1224,7 @@
         ${row('Default text size:', sel('textSize', [12, 13, 14, 15, 16, 17, 18, 20, 22].map((s) => [s, s + ' pt']), S.settings.textSize || 15))}
         ${row('Checklists:', check('sortChecked', 'Move checked items to the bottom', !!S.settings.sortChecked), true)}
         ${row('Typing:', `${check('slashCommands', 'Slash commands', !!S.settings.slashCommands)}
-          ${note('Type / to format a line.')}
-          ${check('math', 'Math formulas', S.settings.math !== false)}
-          ${note('\\pi becomes π, $x^2$ becomes a formula, Ctrl+M inserts one.')}`, true)}`],
+          ${note('Type / to format a line.')}`, true)}`],
       ...N.settingsTabs.all().map((t) => [t.id, t.label, t.icon || 'gear', t.render()]),
     ];
     const extraTab = (el) => {
@@ -1418,7 +1441,6 @@
     describe('text.inline', 'Bold / italic / underline', 'Ctrl+B / I / U');
     describe('text.scripts', 'Superscript / subscript', 'Ctrl+Alt+= / Ctrl+Alt+-');
     describe('text.plainPaste', 'Paste and match style', 'Ctrl+Shift+V');
-    describe('math.formula', 'Formula', 'Ctrl+M');
     cmd('view.list', 'View as List', 'Ctrl+1', () => setView('list'), { shortcutTitle: 'List / gallery view', keyLabel: 'Ctrl+1 / Ctrl+2' });
     cmd('view.gallery', 'View as Gallery', 'Ctrl+2', () => setView('gallery'), { shortcutTitle: null });
     cmd('text.bigger', 'Bigger Text', ['Ctrl+=', 'Ctrl++'], () => setTextSize(1), { shortcutTitle: 'Bigger / smaller text', keyLabel: 'Ctrl+= / Ctrl+-' });

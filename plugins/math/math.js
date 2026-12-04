@@ -1,8 +1,8 @@
-// Math: formulas rendered with KaTeX (bundled in vendor/katex), and \name symbols typed as text.
+// The Math plugin: formulas rendered with KaTeX (vendor/katex), and \name symbols typed as text.
 //
 // A formula is <span class="nt-math" data-tex="\frac{a}{b}">…</span>, with data-display="true" for one
-// on its own line. A note stores the TeX source as the span's text, so search, snippets and exports
-// see it; the editor renders it when the note opens.
+// on its own line. A note stores the TeX source as the span's text (N.convert.formulaHtml), so search,
+// snippets, exports and Cahier without this plugin see it; this plugin renders it when the note opens.
 (function (N) {
   const M = (N.math = {});
 
@@ -27,20 +27,14 @@
 
   const OPTIONS = { throwOnError: false, output: 'html', strict: 'ignore' };
 
-  M.available = () => typeof window.katex !== 'undefined';
-
   M.texOf = (el) => el.getAttribute('data-tex') || '';
   M.isDisplay = (el) => el.getAttribute('data-display') === 'true';
 
   // Render TeX into an element; an empty formula shows a placeholder box.
   M.renderInto = function (target, tex, display) {
     if (!tex.trim()) { target.innerHTML = '<span class="nt-math-placeholder">Formula</span>'; return; }
-    if (!M.available()) { target.textContent = tex; return; }
-    try {
-      window.katex.render(tex, target, Object.assign({ displayMode: display }, OPTIONS));
-    } catch (_) {
-      target.textContent = tex;
-    }
+    // throwOnError is off, so KaTeX shows mistakes in the TeX itself, in red, and doesn't throw for them.
+    window.katex.render(tex, target, Object.assign({ displayMode: display }, OPTIONS));
   };
 
   M.render = function (el) {
@@ -63,11 +57,6 @@
     if (display) el.setAttribute('data-display', 'true');
     M.render(el);
     return el;
-  };
-
-  // The stored form of a formula: its TeX as text.
-  M.plainHtml = function (tex, display) {
-    return `<span class="nt-math" contenteditable="false" data-tex="${N.esc(tex)}"${display ? ' data-display="true"' : ''}>${N.esc(tex)}</span>`;
   };
 
   // Run fn while each formula in el shows its TeX source instead of the rendering (for saving and
@@ -94,11 +83,6 @@
 
   // MathML for exported HTML: browsers show it without KaTeX's styles and fonts.
   M.toMathML = function (tex, display) {
-    if (!M.available()) return N.esc(tex);
-    try {
-      return window.katex.renderToString(tex, { displayMode: display, throwOnError: false, output: 'mathml', strict: 'ignore' });
-    } catch (_) {
-      return N.esc(tex);
-    }
+    return window.katex.renderToString(tex, Object.assign({ displayMode: display }, OPTIONS, { output: 'mathml' }));
   };
 })(window.N = window.N || {});

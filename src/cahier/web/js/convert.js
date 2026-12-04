@@ -2,6 +2,21 @@
 (function (N) {
   const C = (N.convert = {});
 
+  // A formula as notes store it: <span class="nt-math" data-tex="..."> with its TeX as text, so it reads
+  // as TeX wherever the Math plugin doesn't draw it. Part of the stored format: don't change it.
+  C.formulaHtml = (tex, display) =>
+    `<span class="nt-math" contenteditable="false" data-tex="${N.esc(tex)}"${display ? ' data-display="true"' : ''}>${N.esc(tex)}</span>`;
+  C.formulaToExport = null;  // (tex, display) -> HTML; the Math plugin sets it
+
+  // A link to another note: <a class="nt-note-link" href="note:12">Its title</a>. Clicking it opens the
+  // note; Markdown exports it as [[Its title]]. Part of the stored format.
+  C.noteLinkHtml = (id, title) => `<a class="nt-note-link" href="note:${Number(id)}">${N.esc(title || 'New Note')}</a>`;
+  C.noteIdOf = (a) => { const m = /^note:(\d+)$/.exec(a.getAttribute('href') || ''); return m ? Number(m[1]) : null; };
+
+  // A date: <time class="nt-date" datetime="2026-12-10">10 Dec</time>, which plugins read as a due date.
+  // Part of the stored format.
+  C.dateHtml = (iso, label) => `<time class="nt-date" contenteditable="false" datetime="${N.esc(iso)}">${N.esc(label)}</time>`;
+
   // -------------------------------------------------------------- sanitize
 
   const RENAME = {
@@ -10,12 +25,12 @@
     P: 'div', DIV: 'div', SECTION: 'div', ARTICLE: 'div', HEADER: 'div', FOOTER: 'div', MAIN: 'div',
     UL: 'ul', OL: 'ol', LI: 'li', PRE: 'pre', BLOCKQUOTE: 'blockquote', BR: 'br', A: 'a', IMG: 'img',
     TABLE: 'table', TBODY: 'tbody', THEAD: 'tbody', TFOOT: 'tbody', TR: 'tr', TD: 'td', TH: 'td',
-    CODE: 'code', SUB: 'sub', SUP: 'sup',
+    CODE: 'code', SUB: 'sub', SUP: 'sup', TIME: 'time',
   };
   // Dropped with their content. <object>/<embed> are *unwrapped* instead: Apple Notes wraps tables in <object>.
   const DROP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'HEAD', 'NOSCRIPT', 'IFRAME', 'SVG',
     'CANVAS', 'VIDEO', 'AUDIO', 'FORM', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'TEMPLATE', 'COLGROUP', 'COL']);
-  const KEEP_CLASSES = new Set(['nt-missing', 'checklist', 'dashed', 'bullet', 'nt-table', 'nt-img', 'nt-sketch', 'nt-file', 'nt-audio',
+  const KEEP_CLASSES = new Set(['nt-missing', 'nt-note-link', 'nt-date', 'checklist', 'dashed', 'bullet', 'nt-table', 'nt-img', 'nt-sketch', 'nt-file', 'nt-audio',
     'nt-file-icon', 'nt-file-meta', 'nt-file-name', 'nt-file-size']);
   // U+FFFC marks an attachment (table, image, drawing) in Apple's text; it renders as an "OBJ" box.
   const JUNK_CHARS = /[\uFFFC\uFFFD\u200B\u2028\u2029]/g;
@@ -168,10 +183,10 @@
         continue;
       }
       if (node.nodeType !== 1 || DROP.has(node.tagName)) continue;
-      // A formula keeps only its TeX; the editor renders it again (math.js).
+      // A formula keeps only its TeX; the Math plugin renders it again.
       if (node.classList && node.classList.contains('nt-math') && node.hasAttribute('data-tex')) {
         const tmp = document.createElement('div');
-        tmp.innerHTML = N.math.plainHtml(node.getAttribute('data-tex'), node.getAttribute('data-display') === 'true');
+        tmp.innerHTML = C.formulaHtml(node.getAttribute('data-tex'), node.getAttribute('data-display') === 'true');
         dst.appendChild(tmp.firstChild);
         continue;
       }
@@ -200,7 +215,12 @@
         el = document.createElement(tag);
         if (tag === 'a') {
           const href = node.getAttribute('href') || '';
-          if (/^(https?:|mailto:|tel:|file:|notes-file:|notes-locked:)/i.test(href)) el.setAttribute('href', href);
+          if (/^(https?:|mailto:|tel:|file:|notes-file:|notes-locked:)/i.test(href) || /^note:\d+$/.test(href)) el.setAttribute('href', href);
+        } else if (tag === 'time') {
+          const when = node.getAttribute('datetime') || '';
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(when)) { walk(node, dst); continue; }
+          dst.appendChild(N.el(C.dateHtml(when, node.textContent)));
+          continue;
         } else if (tag === 'img') {
           // Safari/Notes put placeholders like webkit-fake-url:// on the clipboard; they never load.
           const src = node.getAttribute('src') || '';
@@ -400,7 +420,7 @@
     // Formulas first, kept out of the way of the other rules (a_1 is no italic).
     const maths = [];
     s = s.replace(/\$\$([^$]+)\$\$|\$([^\s$](?:[^$]*[^\s$])?)\$(?!\d)/g, (m, block, inl) => {
-      maths.push(N.math.plainHtml((block || inl).trim(), !!block));
+      maths.push(C.formulaHtml((block || inl).trim(), !!block));
       return `\u0000${maths.length - 1}\u0000`;
     });
     s = N.esc(s);
@@ -505,7 +525,8 @@
       case 'U': return `<u>${inner()}</u>`;
       case 'SUP': return `<sup>${inner()}</sup>`;
       case 'SUB': return `<sub>${inner()}</sub>`;
-      case 'A': return node.classList.contains('nt-file')
+      case 'A': if (C.noteIdOf(node) != null) return `[[${node.textContent}]]`;
+        return node.classList.contains('nt-file')
         ? `[${node.querySelector('.nt-file-name')?.textContent || node.getAttribute('title') || 'Attachment'}](${node.getAttribute('href')})`
         : `[${inner()}](${node.getAttribute('href')})`;
       case 'IMG': return `![](${node.getAttribute('src')})`;
@@ -565,11 +586,14 @@
     // The editor's player needs its scripts; an exported page gets the browser's own.
     const tmp = document.createElement('div');
     tmp.innerHTML = bodyHtml;
-    // Formulas as MathML, which browsers show on their own.
+    // Formulas as the Math plugin exports them (MathML, which browsers show on their own); without it,
+    // as their TeX.
     for (const m of tmp.querySelectorAll('.nt-math')) {
       const display = m.getAttribute('data-display') === 'true';
       const out = document.createElement(display ? 'div' : 'span');
-      out.innerHTML = N.math.toMathML(m.getAttribute('data-tex') || '', display);
+      const tex = m.getAttribute('data-tex') || '';
+      if (C.formulaToExport) out.innerHTML = C.formulaToExport(tex, display);  // html-safe: KaTeX's MathML
+      else out.textContent = tex;
       m.replaceWith(out);
     }
     for (const a of tmp.querySelectorAll('a.nt-audio')) {

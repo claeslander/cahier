@@ -149,6 +149,24 @@ Coming from another app? Cahier comes with importers for **Obsidian** (and any f
 files), **Notion**, **Evernote** and **Google Keep**: turn one on in Settings → Plugins and find it in
 the ⋯ menu. Folders, tags, checklists, pictures and dates come along.
 
+Plugins that come with Cahier, to turn on in Settings → Plugins:
+
+- **Linked Notes**, for a personal wiki as in Obsidian: type `[[` to link to a note, see under each note
+  the notes that link to it (and those that name it without a link), and the **graph** of all your notes
+  and their links (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>). Open any note by its title
+  (<kbd>Ctrl</kbd>+<kbd>O</kbd>), jump through a note's headings, and turn `[[links]]` brought along
+  from Obsidian into real links.
+- **Productivity**, for a workspace as in Notion: toggles, callouts and dividers; type `@` for a date
+  (`@tomorrow`, `@fri`, `@10 dec`) or a link to a note; every open to-do of every note in one **Tasks**
+  view by when it's due (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>); templates; and today's note
+  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>).
+- **Math** (on from the start): formulas drawn with KaTeX. Type `$x^2$`, or press
+  <kbd>Ctrl</kbd>+<kbd>M</kbd>; `\pi` and a space become π.
+- **iCloud Notes**: your iCloud notes in a place of their own next to Local.
+
+Whatever a plugin adds is ordinary note content: without the plugin a link is still a link, a date its
+text, a formula its TeX.
+
 Anyone can write a plugin: a folder with a `plugin.json` and a JavaScript file, no build step. Start with
 the [guide](docs/plugins/README.md), build a real one with the [tutorial](docs/plugins/tutorial.md), read
 [how plugins work](docs/plugins/how-it-works.md), and look up every call in the

@@ -12,7 +12,7 @@ const common = {
 };
 
 export default [
-  { ignores: ['src/cahier/web/vendor/**', '**/node_modules/**'] },
+  { ignores: ['**/vendor/**', '**/node_modules/**'] },
   {
     files: ['src/cahier/web/js/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.browser, N: 'writable', katex: 'readonly' } },

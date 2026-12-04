@@ -9,6 +9,8 @@
 //   N.slash      the slash command menu
 //   N.settingsTabs   extra tabs in Settings
 //   N.places     the places at the top left (iCloud, Local, ...)
+//   N.events     noteOpened {id}, noteSaved {id}, appReady: for trusted page code (web plugins get them
+//                through cahier.on)
 (function (N) {
   // ------------------------------------------------------------- commands
 
@@ -193,6 +195,27 @@
       for (let i = rules.length - 1; i >= 0; i--) if (rules[i].source === source) rules.splice(i, 1);
     },
     all: () => rules,
+  };
+
+  // --------------------------------------------------------------- events
+
+  const listeners = new Map();  // event -> Set of functions
+
+  N.events = {
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+      return () => listeners.get(event).delete(fn);
+    },
+    emit(event, data) {
+      for (const fn of listeners.get(event) || []) {
+        try {
+          fn(data);
+        } catch (err) {  // one listener failing must not stop the others or the app; it is logged
+          N.send('log', `${event} listener failed`, String(err && err.stack || err));
+        }
+      }
+    },
   };
 
   // --------------------------------------------------------------- places

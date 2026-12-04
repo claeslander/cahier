@@ -1,0 +1,18 @@
+/* Formulas: one block in the text; a click opens their editor. */
+.editor .nt-math { cursor: pointer; border-radius: 4px; padding: 0 1px; }
+.editor .nt-math:hover, .editor .nt-math.pressed { background: var(--hover); }
+.editor .nt-math.pressed { box-shadow: 0 0 0 1.5px var(--accent); }
+.editor .nt-math[data-display="true"] { display: block; padding: 2px 0; }
+.editor .nt-math .katex { font-size: 1.12em; }
+.editor .nt-math .katex-display { margin: 0.35em 0; }
+.nt-math-placeholder { display: inline-block; padding: 0 6px; border: 1px dashed var(--secondary); border-radius: 4px; color: var(--secondary); font-size: 0.85em; }
+.math-popover { width: 440px; }
+.math-edit { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.math-source { font-family: var(--mono-font); font-size: 13px; resize: vertical; min-height: 44px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--separator); background: var(--bg, transparent); color: var(--text); outline: none; }
+.math-source:focus { border-color: var(--accent); }
+.math-preview { min-height: 44px; display: flex; align-items: center; justify-content: center; overflow-x: auto; padding: 6px; border-radius: 7px; background: var(--hover); font-size: 15px; }
+.math-preview .katex { font-size: 1.25em; }
+.math-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.math-check { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.math-hint { flex: 1; color: var(--secondary); font-size: 11px; text-align: right; white-space: nowrap; }
+.math-row .push-btn { flex: none; min-width: 72px; }

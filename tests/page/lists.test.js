@@ -82,3 +82,16 @@ test('undo brings back the list as it was before Tab', async () => {
   N.editor.undo();
   eq(ed.innerHTML, `<h1>First note</h1>${before}`);
 });
+
+test('a click in the margin left of the text keeps the note focused, with the caret on that line', async () => {
+  const ed = await startWith('<div>alpha</div><div>beta</div>');
+  ed.blur();  // so the click has to bring the focus back
+  const line = Array.from(ed.children).find((d) => d.textContent === 'beta');
+  const r = line.getBoundingClientRect();
+  const scroller = document.getElementById('editor-scroll');
+  const x = scroller.getBoundingClientRect().left + 3;  // in the margin, before the text
+  assert(x < r.left, 'the margin is not left of the text');
+  scroller.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: x, clientY: r.top + r.height / 2, button: 0 }));
+  eq(document.activeElement, ed, 'focus');
+  eq(getSelection().getRangeAt(0).startContainer.parentElement === line || getSelection().getRangeAt(0).startContainer === line, true, 'caret on the line');
+});

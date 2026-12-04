@@ -12,9 +12,10 @@ it stays compatible, and a new major version is announced with a deprecation per
 | `version` | yes | `1.2.0` (semantic versioning) |
 | `api` | yes | `1` |
 | `runtime` | no | `"web"` (default, sandboxed) or `"native"` (Python, full access) |
-| `main` | web: no, native: yes | The `.js` file (web) or the `.py` file (native) |
+| `main` | web: no, native: unless it has `page` | The `.js` file (web) or the `.py` file (native) |
 | `script` | no | Native only: a `.js` web part, sandboxed like a web plugin |
-| `page`, `pageStyles` | no | Native only: `.js` and `.css` files that run in the app's own page, trusted (the iCloud plugin's place). The page's security policy names exactly these files; turning such a plugin on or off reloads the page |
+| `page`, `pageStyles` | no | Native only: `.js` and `.css` files that run in the app's own page, trusted (the iCloud plugin's place, the Math plugin's formulas). The page's security policy names exactly these files; other files of the plugin, such as fonts its styles name, are served too. Turning such a plugin on or off reloads the page. Page code can extend the editor with `N.editor.extend({...})` (see `editor.js`) |
+| `enabledByDefault` | no | `true`: on until turned off. Only for plugins shipped with Cahier; an installed plugin always starts off |
 | `styles` | no | `.css` files for your blocks |
 | `description`, `author`, `license`, `homepage` | no | Shown in Settings; `homepage` must be `https://` |
 | `permissions` | no | See the guide |
@@ -122,3 +123,23 @@ way into the app:
 
 A native plugin installed by the user only runs after they trust it, and again after any of its files
 change. Plugins from distribution packages and developer folders are trusted as they are.
+
+### Page code
+
+A native plugin's `page` scripts run in the app's own page, with full trust, and use the page's own
+interfaces. They can change between versions like `host.window`; the first-party plugins in `plugins/`
+show them in use (Math, Linked Notes, Productivity, iCloud).
+
+| | |
+| --- | --- |
+| `N.commands`, `N.menus`, `N.slash`, `N.settingsTabs`, `N.places`, `N.inputRules` | The registries (`registry.js`); pass `source: <your id>` |
+| `N.events.on(event, fn)` | `noteOpened` `{id}`, `noteSaved` `{id}`, `appReady` |
+| `N.editor.extend({ hydrate, withSource, beforeBreak, input, click })` | Extends the editor (see `editor.js`); `N.editor.internals` gives its own tools |
+| `N.editor.serializeHtml(html, change?)` | A note's stored form from HTML, for a note that isn't open |
+| `N.app.openNote(id)`, `N.app.createNote({ title, body, folderId })`, `N.app.newNote({ body, folderId })` | Open a note anywhere; make one without or with opening it |
+| `N.ui.pick({ label, placeholder, items(query) })`, `N.ui.pickNote({ create })` | A searchable list, like the command palette |
+| `N.convert.noteLinkHtml(id, title)`, `N.convert.dateHtml(iso, label)`, `N.convert.formulaHtml(tex)` | The stored forms of links between notes, dates and formulas |
+| `N.convert.allowClass(cls)` | Keeps your class on pasted content |
+
+In Python, `cahier.notetext.lines(body)` reads a stored note's lines, with the notes each links to, its
+dates and whether it is a checklist item, ticked or not.

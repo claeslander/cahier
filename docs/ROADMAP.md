@@ -84,7 +84,7 @@ Done:
 - `tools/code_health.py` counts them; its baseline (`tools/dev/code-health-baseline.json`) can only go
   down, and `tools/check` refuses an increase. A deliberate exception carries a `reviewed:`,
   `boundary:` or `html-safe:` comment saying why.
-- Findings from 70 to 33: silently dropped errors now logged or handled; guessed delays replaced by
+- Findings from 70 to 33 (5 after iCloud moved into its plugin): silently dropped errors now logged or handled; guessed delays replaced by
   waiting for the next paint or given a reason; HTML built from values reviewed; duplicated dialog code
   shared; the command palette moved out of `app.js` into `palette.js`. Property tests found and fixed
   three ways damaged Apple note data escaped as the wrong kind of error.
@@ -120,10 +120,20 @@ Next:
    (`page`, `pageStyles`), named one by one in the page's security policy. Local is always on ("Use
    Local" is gone). The old iCloud import and sync, unreachable since the iCloud place replaced them, are
    kept on the `icloud-import` branch and are not part of the plugin.
-3. The Math plugin: needs inline blocks in the plugin API (formulas sit inside a line) and a migration of
-   existing formulas (`<span class="nt-math">`) to them; KaTeX from Debian's `libjs-katex`.
-4. The Productivity plugin: templates, a daily note, due dates with "Today" and "Upcoming" views,
-   reminders, backlinks and outline panels (needs panels and smart views in the plugin API).
+3. Done: **Math is a plugin** (`plugins/math`, native with only page code, on by default): KaTeX, typing
+   `$x^2$` and `\pi`, Ctrl+M, the formula editor and MathML in exported HTML. Formulas keep their stored
+   form, so no migration; without the plugin they read as TeX. Still to do: KaTeX from Debian's
+   `libjs-katex` in the Debian package instead of the bundled copy.
+4. Done: **Productivity** (`plugins/productivity`, in the spirit of Notion): toggles, callouts, dividers,
+   `@` dates and note links, the Tasks view (open to-dos by due date, tickable), templates, today's note.
+5. Done: **Linked Notes** (`plugins/linked-notes`, in the spirit of Obsidian): `[[` links, the notes
+   linking here (and unlinked mentions) under each note, the graph, Ctrl+O, outline, random note,
+   `[[links]]` from imports turned into links. Links between notes and dates are part of the core's
+   stored format (`note:<id>`, `<time class="nt-date">`); `notetext.py` reads them in Python.
+6. Next for these: reminders (a notification when a dated to-do is due), a board view of a folder
+   (columns by a tag or status), databases (notes with properties in a table), block references and
+   embeds (`![[note]]`), links kept current when a note is renamed, the page API above as an API for web
+   plugins too (with permissions).
 
 ## Next phases
 

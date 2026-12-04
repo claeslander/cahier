@@ -198,14 +198,16 @@ class NotesWindow(Gtk.ApplicationWindow):
     def _page_with_plugins(self, html):
         """index.html with the page code of turned-on native plugins, which run in the page with full trust.
         The page's security policy names exactly these files, so nothing else can be added to the page."""
-        scripts, styles = [], []
+        scripts, styles, bases = [], [], []
         for plugin_id, page, page_styles in self.plugins.page_assets():
             base = "cahier://plugin/" + urllib.parse.quote(plugin_id) + "/"
+            bases.append(base)
             scripts += [base + "/".join(urllib.parse.quote(p) for p in path.split("/")) for path in page]
             styles += [base + "/".join(urllib.parse.quote(p) for p in path.split("/")) for path in page_styles]
         if not scripts and not styles:
             return html
         html = html.replace("script-src 'self';", "script-src 'self' " + " ".join(scripts) + ";", 1)
+        html = html.replace("font-src 'self' data:;", "font-src 'self' data: " + " ".join(bases) + ";", 1)  # fonts its styles use
         tags = "".join(f'<link rel="stylesheet" href="{s}">\n' for s in styles)
         tags += "".join(f'<script src="{s}"></script>\n' for s in scripts)
         return html.replace('<script src="js/app.js"></script>', tags + '<script src="js/app.js"></script>', 1)
