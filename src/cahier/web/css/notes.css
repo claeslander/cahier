@@ -1060,6 +1060,15 @@ input.plugin-prompt { width: 100%; box-sizing: border-box; }
   -webkit-mask: var(--sym) center / 84% no-repeat; mask: var(--sym) center / 84% no-repeat;
 }
 
+/* "Coming from another app?" (welcome.js). */
+.sheet.welcome-sheet { width: 380px; }
+.welcome-sources { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.welcome-source { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 9px; background: var(--seg-bg); text-align: left; color: var(--text); }
+.welcome-source:hover { background: var(--hover); }
+.welcome-source .icon { width: 22px; height: 22px; color: var(--icon); flex: none; }
+.welcome-source > span { display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: var(--secondary); }
+.welcome-source b { font-size: 13px; color: var(--text); font-weight: 600; }
+
 /* Dialogs can be dragged by their non-control parts (ui.js movable). */
 .sheet.moving, .importer.moving, .palette.moving { cursor: grabbing; }
 

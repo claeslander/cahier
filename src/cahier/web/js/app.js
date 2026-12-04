@@ -1173,6 +1173,7 @@
     N.ui.menuFor(anchor, N.menus.build('more', [
       { label: 'New Folder', shortcut: 'Ctrl+Shift+N', action: () => A.newFolder() },
       { label: 'Import Files…', action: () => importNotes() },
+      { label: 'Import from Another App…', action: () => N.welcome.open() },
       {
         label: 'Export All Notes', submenu: [
           { label: 'As Markdown…', action: () => exportAll('md') },
@@ -1577,6 +1578,7 @@
     cmd('notes.redo', 'Redo', ['Ctrl+Shift+Z', 'Ctrl+Y'], () => A.redo(), { when: outside, shortcutTitle: null });
     describe('place.switch', 'iCloud / Local', 'Ctrl+← / Ctrl+→, or Ctrl+Tab');
     cmd('app.palette', 'Command Palette', 'Ctrl+Shift+P', () => A.openPalette(), { palette: false });
+    cmd('app.import', 'Import from Another App…', null, () => N.welcome.open());
     cmd('app.settings', 'Settings', 'Ctrl+,', () => openSettings());
     cmd('app.shortcuts', 'Keyboard Shortcuts', null, () => showShortcuts());
     cmd('app.about', 'About Cahier', null, () => showAbout());
@@ -1754,6 +1756,7 @@
       .observe(document.getElementById('overlay-root'), { childList: true });
     updateDragRegions();
     if (data.startAction === 'new-note') A.newNote();
+    else if (data.firstRun) N.welcome.open({ first: true });
     N.plugins.emit('appReady', {});
   }
 

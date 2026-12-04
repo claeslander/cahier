@@ -26,6 +26,7 @@ class NotesApi:
             "maximized": self.win.is_maximized(),
             "icloudConfigured": self.win.icloud_configured(),
             "startAction": self.win.take_start_action(),
+            "firstRun": self.store.first_run,  # a new notes database: the app asks where you come from
             "look": self.win.look.read(),
         }
 

@@ -55,3 +55,18 @@ test('Evernote: content, checkboxes, tags, a picture found by its hash, dates', 
   assert(r.bodies['Trip notes'].includes('☑ Pack') && r.bodies['Trip notes'].includes('☐ Book train'), r.bodies['Trip notes']);
   assert(r.bodies['Trip notes'].includes('notes-file://attachment/'), 'the picture');
 });
+
+test('"Import from Another App" turns the importer on and runs it', async () => {
+  const keep = 'io.github.claeslander.cahier.import-keep';
+  await N.call('pluginSetEnabled', keep, false, false);
+  await N.plugins.reload();
+  assert(!N.commands.get(`${keep}:import`), 'the importer is still on');
+  await N.call('testSetPick', 'import/keep/Keep');
+  const before = N.state.notes.size;
+  const done = N.welcome.open();
+  const button = await until(() => document.querySelector('.welcome-source[data-source="keep"]'), 'the choices');
+  button.click();
+  await done;
+  assert((await N.call('pluginList')).find((p) => p.id === keep).enabled, 'the importer was not turned on');
+  eq(N.state.notes.size - before, 2, 'notes imported');
+});
