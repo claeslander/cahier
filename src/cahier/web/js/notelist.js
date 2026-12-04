@@ -5,7 +5,7 @@
 
   L.visible = function () {
     const s = S();
-    let arr = Array.from(s.notes.values()).filter((n) => !n.icloud);  // iCloud notes live in the iCloud mode
+    let arr = Array.from(s.notes.values()).filter((n) => !n.source);  // notes mirrored from elsewhere live in their own place
     if (s.searchIds) arr = arr.filter((n) => !n.deletedAt && s.searchIds.has(n.id));
     else {
       const sc = s.scope;
@@ -14,8 +14,7 @@
         if (n.deletedAt) return false;
         if (sc.type === 'folder') return n.folderId === sc.id;
         if (sc.type === 'folders') return sc.ids.includes(n.folderId);
-        if (sc.type === 'local') return !n.icloud;
-        if (sc.type === 'icloud') return !!n.icloud;
+        if (sc.type === 'local') return true;
         if (sc.type === 'tag') return n.tags.includes(sc.tag);
         if (sc.type === 'alltags') return n.tags.length > 0;
         return true;
@@ -63,7 +62,7 @@
 
   function showFolder() {
     const t = S().scope.type;
-    return !!S().searchIds || t === 'folders' || t === 'local' || t === 'icloud' || t === 'tag' || t === 'alltags' || t === 'trash';
+    return !!S().searchIds || t === 'folders' || t === 'local' || t === 'tag' || t === 'alltags' || t === 'trash';
   }
 
   function highlight(text) {
@@ -85,7 +84,7 @@
     const sub = n.locked ? 'Locked' : (n.snippet || 'No additional text');
     const thumb = n.thumbnail && !n.locked ? `<img class="note-thumb" src="${N.esc(n.thumbnail)}" alt="" loading="lazy">` : '';
     const badge = n.locked ? `<span class="note-lock">${N.icon('lockSmall')}</span>`
-      : n.icloud ? `<span class="note-cloud" title="iCloud note (read-only)">${N.icon('cloud')}</span>` : '';
+      : '';
     return `<div class="note-row${isSelected(n.id) ? ' selected' : ''}" data-id="${n.id}" draggable="true" role="option" aria-selected="${isSelected(n.id)}">` +
       '<div class="note-row-text">' +
       `<div class="note-title">${badge}${highlight(title)}</div>` +
@@ -146,7 +145,7 @@
       const sc = s.scope;
       title = s.searchIds ? 'Search Results' : sc.type === 'folder' ? folderName(sc.id) : sc.type === 'trash'
         ? 'Recently Deleted' : sc.type === 'tag' ? '#' + sc.tag : sc.type === 'alltags' ? 'All Tags'
-        : sc.type === 'folders' ? `${sc.ids.length} Folders` : sc.type === 'local' ? 'Local' : sc.type === 'icloud' ? 'iCloud' : 'All';
+        : sc.type === 'folders' ? `${sc.ids.length} Folders` : sc.type === 'local' ? 'Local' : 'All';
     }
     h.innerHTML = title ? `<div class="list-header-title">${N.esc(title)}</div><div class="list-header-count">${count} ${count === 1 ? 'note' : 'notes'}</div>` : '';  // html-safe: count is a number
     h.hidden = !title;
@@ -196,9 +195,7 @@
     listEl.addEventListener('dblclick', (e) => {
       const r = e.target.closest('[data-id]');
       if (!r) return;
-      const n = S().notes.get(+r.dataset.id);
-      if (n && n.icloud && !n.deletedAt) N.app.editInICloud(n.id);  // read-only here: edit it in iCloud
-      else if (S().view === 'gallery') N.app.openGalleryNote(+r.dataset.id);
+      if (S().view === 'gallery') N.app.openGalleryNote(+r.dataset.id);
       else N.editor.focus();
     });
     listEl.addEventListener('focus', () => document.body.classList.add('list-focused'));

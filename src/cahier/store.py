@@ -110,9 +110,8 @@ SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
 class Store:
-    # Sources whose notes mirror a note elsewhere, with the source of their folders. Their notes are
-    # read-only here. A place that keeps its notes in this database registers itself (register_source).
-    LINKED_SOURCES = {"icloud": {"folders": "icloud-folder", "read_only": True}}
+    # Sources whose notes mirror a note elsewhere, with the source of their folders: a plugin registers
+    # them (register_source) and the store remembers them in the setting "store.linkedSources".
 
     def __init__(self, data_dir):
         self.data_dir = data_dir
@@ -125,8 +124,8 @@ class Store:
         # Deleted text (old versions, a note's plaintext once it is locked) is overwritten, not just freed.
         self.db.execute("PRAGMA secure_delete = ON")
         self.db.executescript(SCHEMA)
-        self.linked_sources = dict(self.LINKED_SOURCES)
         self.migrate()
+        self.linked_sources = dict(self.get_setting("store.linkedSources", {}) or {})
         self.first_run = self.default_folder_id() is None
         if self.first_run:
             self.db.execute(
@@ -166,6 +165,7 @@ class Store:
     def register_source(self, source, folders=None, read_only=True):
         """A place whose notes mirror notes elsewhere: they get this source and, if read_only, can't be edited."""
         self.linked_sources[source] = {"folders": folders, "read_only": read_only}
+        self.set_setting("store.linkedSources", self.linked_sources)
 
     def _source_sql(self, kind):
         """SQL giving the linked source of a note (kind "notes") or folder (kind "folders"), or NULL."""
@@ -262,8 +262,7 @@ class Store:
     def _folder(self, r):
         source = r["source"] if "source" in r.keys() and not r["is_default"] else None
         return {"id": r["id"], "name": r["name"], "parentId": r["parent_id"], "isDefault": bool(r["is_default"]),
-                "source": source, "readOnly": self._read_only_source(source, "folders"),
-                "icloud": source == "icloud-folder"}
+                "source": source, "readOnly": self._read_only_source(source, "folders")}
 
     # ------------------------------------------------------------------ notes
 
@@ -297,9 +296,6 @@ class Store:
         """Notes that mirror a note elsewhere (an iCloud note) are read-only here; a sync keeps them current."""
         return self._read_only_source(self.note_source(note_id))
 
-    def is_icloud(self, note_id):
-        return self.note_source(note_id) == "icloud"
-
     def note_row(self, note_id):
         r = self.db.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
         if r is None:
@@ -307,10 +303,10 @@ class Store:
         return r
 
     def _new_note_id(self):
-        """An id no note ever had. SQLite would hand out the id of a note deleted for good again, and the
-        iCloud link (or undo step) still pointing at that id would then latch onto the new note."""
+        """An id no note ever had. SQLite would hand out the id of a note deleted for good again, and a link
+        from another source (or an undo step) still pointing at that id would then latch onto the new note."""
         row = self.db.execute("SELECT max((SELECT ifnull(max(id), 0) FROM notes),"
-                              " (SELECT ifnull(max(note_id), 0) FROM imports WHERE source = 'icloud'))").fetchone()
+                              " (SELECT ifnull(max(note_id), 0) FROM imports))").fetchone()
         note_id = max(row[0], self.get_setting("notes.lastId", 0) or 0) + 1
         self.db.execute("INSERT INTO settings (key, value) VALUES ('notes.lastId', ?)"
                         " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (json.dumps(note_id),))
@@ -510,7 +506,6 @@ class Store:
             "locked": locked,
             "source": r["source"],
             "readOnly": self._read_only_source(r["source"]),
-            "icloud": r["source"] == "icloud",
             "deletedAt": r["deleted_at"],
             "tags": tags,
         }

@@ -114,9 +114,12 @@ Done:
 
 Next:
 1. A "Coming from" screen on first start that turns on the matching importer and runs it.
-2. The iCloud plugin: needs a plugin API for places with their own view (the iCloud place lays iCloud
-   Notes on the web over the window) and for the import dialog; then `icloud.py`, `applenotes.py`,
-   `icloud_view.py`, `importer.js` and the iCloud parts of `app.js` move into it.
+2. Done: **iCloud is a plugin** (`plugins/icloud`, native): its place with iCloud Notes on the web, the
+   session that keeps you signed in, and Sign Out in its settings tab. The core knows places with a view of
+   their own and read-only sources in general, not iCloud. Native plugins can add trusted page code
+   (`page`, `pageStyles`), named one by one in the page's security policy. Local is always on ("Use
+   Local" is gone). The old iCloud import and sync, unreachable since the iCloud place replaced them, are
+   kept on the `icloud-import` branch and are not part of the plugin.
 3. The Math plugin: needs inline blocks in the plugin API (formulas sit inside a line) and a migration of
    existing formulas (`<span class="nt-math">`) to them; KaTeX from Debian's `libjs-katex`.
 4. The Productivity plugin: templates, a daily note, due dates with "Today" and "Upcoming" views,
@@ -144,7 +147,8 @@ phase 7, once that installation no longer needs to switch back to `main`:
 - `NOTES_*` environment variables (only `CAHIER_*` stays).
 - The secret guard's fallback to `~/.config/debian-notes/secret-guard.json` (move that file to
   `~/.config/cahier/` first).
-- The `icloud` flag kept next to `source`/`readOnly` on notes and folders.
+- `_keep_icloud_on` in `window.py`, which switches the iCloud plugin on once for the installation that
+  used iCloud before it became a plugin, and the old `icloudEnabled`/`localEnabled` settings it reads.
 - Release notes and AppStream text that mention the old name.
 - The **Classic** style: its entry in the Style menu and the code and tokens only it uses (traffic
   lights, the Classic token blocks in `notes.css`, the see-through sidebar and its setting, drawn icons

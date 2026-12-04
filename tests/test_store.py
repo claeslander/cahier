@@ -91,19 +91,21 @@ class NoteIdTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_ids_of_deleted_notes_are_never_reused(self):
-        # Regression: SQLite reused the id of an iCloud note deleted for good, so a brand-new note took over
-        # its iCloud link and opened read-only.
+        # Regression: SQLite reused the id of a mirrored note deleted for good, so a brand-new note took over
+        # its link (to iCloud then) and opened read-only.
+        self.store.register_source("example")
         f = self.store.default_folder_id()
-        icloud_id = self.store.save_imported_note("icloud", "REC", f, {"title": "From iCloud"}, 1.0, 1.0)
+        linked_id = self.store.save_imported_note("example", "REC", f, {"title": "From elsewhere"}, 1.0, 1.0)
         self.store.commit()
-        self.store.delete_note(icloud_id)
+        self.store.delete_note(linked_id)
         new = self.store.create_note(f)
-        self.assertNotEqual(new["id"], icloud_id)
-        self.assertFalse(new["icloud"])
+        self.assertNotEqual(new["id"], linked_id)
+        self.assertIsNone(new["source"])
+        self.assertFalse(new["readOnly"])
         # Also for a plain local note deleted for good (undo steps refer to note ids).
         self.store.delete_note(new["id"])
         self.assertGreater(self.store.create_note(f)["id"], new["id"])
-        self.assertGreater(self.store.duplicate_note(icloud_id + 2)["id"], icloud_id + 2)
+        self.assertGreater(self.store.duplicate_note(linked_id + 2)["id"], linked_id + 2)
 
 
 class CryptoTest(unittest.TestCase):

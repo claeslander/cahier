@@ -366,6 +366,17 @@ class PluginHost:
                     raise ValueError("The folder holds more than 5000 files")
         return {"name": os.path.basename(os.path.normpath(folder)), "files": out}
 
+    def page_assets(self):
+        """Scripts and styles that turned-on native plugins add to the app's page: [(id, scripts, styles)].
+        Native plugins have full access anyway; this lets them extend the page itself (the iCloud place)."""
+        out = []
+        for plugin in self.plugins.values():
+            m = plugin.manifest
+            if m and m["runtime"] == "native" and self.is_enabled(plugin) and not self.needs_trust(plugin) \
+                    and plugin.native is not None and (m["page"] or m["pageStyles"]):
+                out.append((plugin.id, m["page"], m["pageStyles"]))
+        return out
+
     # --------------------------------------------------- files of web plugins
 
     def serve(self, path):
@@ -378,7 +389,8 @@ class PluginHost:
         plugin = self.plugins.get(parts[0])
         if plugin is None or not self.is_enabled(plugin) or self.needs_trust(plugin):
             return None
-        if plugin.runtime == "native" and not plugin.manifest.get("script"):
+        if plugin.runtime == "native" and not plugin.manifest.get("script") \
+                and parts[1] not in plugin.manifest["page"] + plugin.manifest["pageStyles"]:
             return None
         if parts[1] == "__frame.html":
             return frame_html(plugin).encode("utf-8"), "text/html"
@@ -468,6 +480,10 @@ class NativeHost:
         self.id = plugin.id
         self.folder = plugin.folder
         self.api_version = 1
+        # Full access: the app's window and store. Their insides can change between versions; first-party
+        # plugins move with them, others should prefer the calls below.
+        self.window = plugins.win
+        self.store = plugins.store
         self.data_dir = os.path.join(plugins.store.data_dir, "plugin-data", plugin.id)
 
     def register_method(self, name, fn):
@@ -487,7 +503,8 @@ class NativeHost:
         self._plugins.store.set_plugin_data(self.id, "data:" + key, value)
 
     def register_source(self, source, folders=None, read_only=True):
-        """Notes this plugin mirrors from elsewhere get this source (and are read-only if asked)."""
+        """Notes this plugin mirrors from elsewhere get this source (and are read-only if asked). The store
+        remembers it, so the notes stay read-only (and out of Local) while the plugin is off."""
         self._plugins.store.register_source(source, folders, read_only)
 
     def emit(self, event, data=None):

@@ -6,7 +6,7 @@
     settings: {},
     defaultFolderId: null,
     scope: { type: 'local' },
-    mode: 'icloud',  // 'icloud': iCloud Notes on the web; 'local': the notes on this computer
+    mode: 'local',  // the place shown: 'local' (the notes on this computer) or one a plugin adds
     currentNoteId: null,
     selection: new Set(),  // more than one id while several notes are selected
     view: 'list',
@@ -122,15 +122,15 @@
     if (S.currentNoteId != null && !S.notes.has(S.currentNoteId)) {
       await A.selectNote(N.notelist.order[0] ?? null, { force: true });
     } else if (opts.changed && opts.changed.includes(S.currentNoteId) && !N.editor.isDirty()) {
-      await openNote(S.currentNoteId);  // updated from iCloud while open and not being edited
+      await openNote(S.currentNoteId);  // updated from elsewhere while open and not being edited
     }
   };
 
-  const readOnlyToast = () => N.ui.toast('iCloud notes are read-only here. Use Edit in iCloud or make a local copy');
+  const readOnlyToast = () => N.ui.toast('This note is read-only here. Make a local copy to edit it');
 
   function versionMenuItems(id = S.currentNoteId) {
     const n = id != null ? S.notes.get(id) : null;
-    if (!n || n.deletedAt || n.locked || n.icloud) return [];
+    if (!n || n.deletedAt || n.locked || n.readOnly) return [];
     return ['-', { label: 'Version History…', icon: 'undo', action: () => showVersions(id) }];
   }
 
@@ -138,7 +138,7 @@
 
   const REASONS = {
     edit: 'Edited here', 'before-push': 'iCloud version before sending', pushed: 'Sent to iCloud',
-    'before-sync': 'Before an iCloud update', 'before-restore': 'Before restoring',
+    'before-sync': 'Before an update from elsewhere', 'before-restore': 'Before restoring',
   };
 
   async function showVersions(id) {
@@ -184,27 +184,6 @@
     N.ui.toast('Version restored');
   }
 
-  // ------------------------------------------------------------ iCloud sync
-
-  N.sync = Object.assign(N.sync || {}, {
-    state: { state: 'off' },
-    onStatus(st) {
-      const prev = N.sync.state;
-      N.sync.state = st;
-      const c = st.changes;
-      if (st.state === 'idle' && prev.state === 'syncing' && c && (c.added || c.updated || c.removed || c.moved || c.conflicts || c.copies || (c.changed || []).length)) {
-        A.reloadData({ changed: c.changed || [] });
-        const parts = [];
-        if (c.added) parts.push(`${c.added} new`);
-        if (c.updated) parts.push(`${c.updated} updated`);
-        if (c.removed) parts.push(`${c.removed} removed`);
-        if (c.conflicts) parts.push(`${c.conflicts} kept as local copies`);
-        if (c.copies) parts.push(`${c.copies} ${c.copies === 1 ? 'duplicate' : 'duplicates'} removed`);
-        if (parts.length) N.ui.toast(`iCloud: ${parts.join(', ')}`);
-      }
-    },
-  });
-
   A.refresh = function () {
     N.sidebar.render();
     N.notelist.render();
@@ -221,7 +200,7 @@
     N.$$('[data-needs-note]').forEach((b) => { b.disabled = !editable; });
     N.$$('[data-needs-note-any]').forEach((b) => { b.disabled = !n || !!n.deletedAt; });
     N.$$('[data-needs-view]').forEach((b) => { b.disabled = !n || !!n.deletedAt || !N.editor.isMounted(); });
-    N.$('[data-action="lockMenu"]').disabled = !n || !!n.deletedAt || n.icloud;
+    N.$('[data-action="lockMenu"]').disabled = !n || !!n.deletedAt || n.readOnly;
     N.$('[data-action="deleteNote"]').disabled = !n && S.selection.size < 2;
     const lockBtn = N.$('[data-action="lockMenu"]');
     const icon = n && n.locked ? (S.lock.unlocked ? 'lockOpen' : 'lock') : 'lock';
@@ -279,7 +258,7 @@
     const prevId = N.editor.noteId();
     if (prevId == null) return;
     const prev = S.notes.get(prevId);
-    const discard = prev && !prev.deletedAt && !prev.locked && !prev.icloud && N.editor.isEmpty();
+    const discard = prev && !prev.deletedAt && !prev.locked && !prev.readOnly && N.editor.isEmpty();
     if (discard) {
       N.editor.unmount();
       // Python erases it only if it never held anything; otherwise it goes to Recently Deleted.
@@ -311,7 +290,7 @@
   async function openNote(id, opts = {}) {
     const n = id != null ? S.notes.get(id) : null;
     document.getElementById('trash-banner').hidden = true;
-    document.getElementById('icloud-banner').hidden = true;
+    document.getElementById('readonly-banner').hidden = true;
     if (!n) {
       N.editor.unmount();
       showView('empty');
@@ -341,7 +320,7 @@
     if (S.currentNoteId !== id) return;
     N.editor.mount(n, content, { readOnly: !!n.deletedAt || n.readOnly, focus: opts.focus && !n.readOnly, caret: opts.caret });
     document.getElementById('trash-banner').hidden = !n.deletedAt;
-    document.getElementById('icloud-banner').hidden = !n.icloud || !!n.deletedAt;
+    document.getElementById('readonly-banner').hidden = !n.readOnly || !!n.deletedAt;
     showView('editor');
     // A note that opens is only readable when the caret lands in it, also when search opens it.
     veiled = !inNote(document.activeElement);
@@ -368,10 +347,7 @@
     const folderId = S.scope.type === 'folder' ? S.scope.id : S.scope.type === 'folders' ? S.scope.ids[0] : S.defaultFolderId;
     let initial = '';
     if (S.scope.type === 'trash') await A.setScope({ type: 'folder', id: folderId });
-    if (S.mode === 'icloud') {
-      if (!localEnabled()) return;  // Local is turned off: new notes are made in iCloud itself
-      await A.setMode('local');  // new notes are always local
-    }
+    if (S.mode !== 'local') await A.setMode('local');  // new notes are always made here
     if (S.scope.type === 'alltags') await A.setScope({ type: 'local' });  // it has no tags yet, so it wouldn't show
     if (S.scope.type === 'tag') initial = N.editor.initialHtml() + `<div>#${N.esc(S.scope.tag)}</div>`;
     await leaveCurrent();
@@ -497,7 +473,7 @@
   A.moveNote = async function (id, folderId) {
     const n = S.notes.get(id);
     if (!n || (n.folderId === folderId && !n.deletedAt)) return;
-    if (n.icloud) { readOnlyToast(); return; }
+    if (n.readOnly) { readOnlyToast(); return; }
     if (N.editor.noteId() === id) await N.editor.flush();
     const next = neighbourOf(id);
     const before = placeOf([id]);
@@ -516,7 +492,7 @@
   A.togglePin = async function (id = S.currentNoteId) {
     const n = S.notes.get(id);
     if (!n || n.deletedAt) return;
-    if (n.icloud) { readOnlyToast(); return; }
+    if (n.readOnly) { readOnlyToast(); return; }
     const before = placeOf([id]);
     S.notes.set(id, await N.call('setPinned', id, !n.pinned));
     recordPlaces(n.pinned ? 'Unpin' : 'Pin', before);
@@ -607,7 +583,7 @@
 
   A.moveNotes = async function (ids, folderId) {
     if (ids.length === 1 && S.selection.size < 2) return A.moveNote(ids[0], folderId);
-    const movable = ids.map((id) => S.notes.get(id)).filter((n) => n && !n.icloud);
+    const movable = ids.map((id) => S.notes.get(id)).filter((n) => n && !n.readOnly);
     if (!movable.length) { readOnlyToast(); return; }
     if (ids.includes(N.editor.noteId())) await N.editor.flush();
     const before = placeOf(movable.map((n) => n.id));
@@ -619,7 +595,7 @@
     const f = S.folders.find((x) => x.id === folderId);
     const skipped = ids.length - movable.length;
     N.ui.toast(`Moved ${movable.length} ${movable.length === 1 ? 'note' : 'notes'} to “${f ? f.name : 'Notes'}”` +
-      (skipped ? `. ${skipped} iCloud ${skipped === 1 ? 'note stays' : 'notes stay'} in iCloud's folders` : ''));
+      (skipped ? `. ${skipped} read-only ${skipped === 1 ? 'note stays' : 'notes stay'} where ${skipped === 1 ? 'it is' : 'they are'}` : ''));
   };
 
   async function recoverSelected() {
@@ -651,129 +627,30 @@
     ], { noteIds: ids });
   };
 
-  // Edit an iCloud note where it lives: iCloud Notes on the web, signed in with the app's session.
-  A.editInICloud = async function (id = S.currentNoteId) {
-    const n = S.notes.get(id);
-    if (!n || !n.icloud) return;
-    try {
-      pendingICloudUrl = await N.call('icloudNoteUrl', id);
-      await A.setMode('icloud');
-    } catch (err) {
-      N.ui.alert('Couldn’t open iCloud', err.message);
-    }
-  };
+  // ------------------------------------------------------------- places
+  // The places at the top left (registry.js): Local, and any a plugin adds. A place with a view of its own
+  // (iCloud) takes the place of the notes: the plugin shows its view, the core hides the notes.
 
-  // ------------------------------------------------- iCloud / Local
-  // Two modes, switched at the top left. iCloud: the window lays iCloud Notes on the web (signed in with
-  // the app's iCloud session) over everything but its top bar. Local: this app, with only the notes made
-  // on this computer.
-
-  let icloudWebShown = false;
-  let pendingICloudUrl = null;
-  let icloudFrozen = false;
-  let freezing = null;  // promise while the live view is being swapped for a picture of it
-  let freezeDone = null;
-  let thawTimer = null;
-
-  const isCovered = () => !!document.querySelector('#overlay-root .sheet-backdrop, #overlay-root .menu, #overlay-root .popover, #overlay-root .importer-backdrop');
-  const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-
-  // Before a sheet or menu of the page opens over iCloud: show a picture of iCloud in its place and only
-  // then hide the live view (it lies above the page, so the menu would otherwise appear underneath it).
-  A.freezeICloud = function () {
-    if (S.mode !== 'icloud' || !icloudWebShown) return freezing || Promise.resolve();
-    icloudWebShown = false;
-    freezing = new Promise((resolve) => { freezeDone = resolve; });
-    N.call('freezeICloudWeb').catch(() => A.icloudFrozen(null));
-    return freezing;
-  };
-
-  // Called by Python with the picture (or null when there is none, e.g. while iCloud is still loading).
-  A.icloudFrozen = async function (url, rect) {
-    if (url) {
-      icloudFrozen = true;
-      // Exactly where (and as large as) the live view is, so nothing shifts when they swap.
-      const img = document.getElementById('icloud-freeze');
-      Object.assign(img.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
-      img.src = `${url}?${Date.now()}`;
-      await img.decode().catch(N.logError('decoding the iCloud picture'));
-      img.hidden = false;
-      await nextFrame();
-    }
-    await N.call('hideICloudWeb').catch(N.logError('hiding iCloud'));
-    const done = freezeDone;
-    freezing = freezeDone = null;
-    if (done) done();
-  };
-
-  function unfreeze() {
-    if (!icloudFrozen) return;
-    icloudFrozen = false;
-    const img = document.getElementById('icloud-freeze');
-    img.hidden = true;
-    img.removeAttribute('src');
-    N.call('forgetFrozenICloud').catch(N.logError('removing the iCloud picture'));
-  }
-
-  const icloudEnabled = () => S.settings.icloudEnabled !== false;
-  const localEnabled = () => S.settings.localEnabled !== false;
-
-  // iCloud or Local can be turned off in Settings: then the switch goes and the app stays in the other one.
-  function applyParts() {
-    body.classList.toggle('single-part', !icloudEnabled() || !localEnabled());
-    N.send('partsChanged', icloudEnabled());
-    if (S.mode === 'icloud' && !icloudEnabled()) A.setMode('local');
-    else if (S.mode === 'local' && !localEnabled()) A.setMode('icloud');
-  }
-
-  A.setMode = async function (mode) {
-    if ((mode === 'icloud' && !icloudEnabled()) || (mode === 'local' && !localEnabled())) return;
-    if (mode === S.mode && body.classList.contains('mode-' + mode)) return;
-    if (mode === 'icloud') await leaveCurrent();
-    S.mode = mode;
-    unfreeze();
-    N.send('modeChanged', mode);
-    A.setSetting('lastMode', mode);  // the app opens where it was closed
-    body.classList.toggle('mode-icloud', mode === 'icloud');
-    N.places.markActive(mode);
-    syncICloudWeb();
+  A.setMode = async function (id) {
+    const place = N.places.get(id);
+    if (!place || !place.enabled()) return;
+    if (id === S.mode && body.dataset.place === id) return;
+    const previous = N.places.get(S.mode);
+    if (place.view) await leaveCurrent();
+    if (previous && previous !== place && previous.view) previous.view.hide();
+    S.mode = id;
+    N.send('placeChanged', id, N.places.enabled().map((p) => p.id));
+    A.setSetting('lastMode', id);  // the app opens where it was closed
+    body.dataset.place = id;
+    body.classList.toggle('place-view', !!place.view);
+    N.places.markActive(id);
+    if (place.view) place.view.show();
     updateDragRegionsSoon();
-    if (mode === 'local') {
+    if (!place.view) {
       A.refresh();
       await A.selectNote(N.notelist.order.includes(S.currentNoteId) ? S.currentNoteId : N.notelist.order[0] ?? null, { force: true });
     }
   };
-
-  function showLive() {
-    const r = document.getElementById('icloud-area').getBoundingClientRect();
-    const box = { left: r.left, top: r.top, right: window.innerWidth - r.right, bottom: window.innerHeight - r.bottom,
-      pageWidth: window.innerWidth };
-    N.call('showICloudWeb', box, pendingICloudUrl).catch(N.logError('showing iCloud'));
-    pendingICloudUrl = null;
-    icloudWebShown = true;
-    if (icloudFrozen) setTimeout(unfreeze, 150);  // reviewed: GTK gives no signal when the live view has painted; the picture stays a moment longer
-  }
-
-  function syncICloudWeb() {
-    const active = S.mode === 'icloud';
-    const covered = isCovered();
-    body.classList.toggle('icloud-covered', active && covered);
-    if (active && covered) {
-      if (icloudWebShown) A.freezeICloud();
-    } else if (active) {
-      if (icloudFrozen || freezing) {
-        // Wait a moment: a menu often closes to open a sheet (Settings…), and iCloud shouldn't flash in between.
-        clearTimeout(thawTimer);
-        thawTimer = setTimeout(() => { if (S.mode === 'icloud' && !isCovered()) showLive(); }, 150);
-      } else {
-        showLive();
-      }
-    } else if (icloudWebShown) {
-      N.call('hideICloudWeb').catch(N.logError('hiding iCloud'));
-      icloudWebShown = false;
-    }
-  }
-
 
   A.localCopy = async function (id = S.currentNoteId) {
     await A.duplicateNote(id);
@@ -796,14 +673,13 @@
     if (n.deletedAt) {
       return [
         { label: 'Recover', action: () => A.recoverNote(id) },
-        ...(n.icloud ? [] : [{ label: 'Move to', submenu: folderMenu((f) => A.moveNote(id, f.id)) }]),
+        ...(n.readOnly ? [] : [{ label: 'Move to', submenu: folderMenu((f) => A.moveNote(id, f.id)) }]),
         '-',
         { label: 'Delete Permanently…', danger: true, action: () => A.deleteNote(id) },
       ];
     }
-    if (n.icloud) {
+    if (n.readOnly) {
       return [
-        { label: 'Edit in iCloud…', icon: 'cloud', action: () => A.editInICloud(id) },
         { label: 'Make Local Copy', action: () => A.localCopy(id) },
         '-',
         { label: 'Delete', icon: 'trash', shortcut: 'Ctrl+⌫', action: () => A.deleteNote(id) },
@@ -967,7 +843,7 @@
   async function lockNote(id = S.currentNoteId) {
     const n = S.notes.get(id);
     if (!n || n.locked || n.deletedAt) return;
-    if (n.icloud) { readOnlyToast(); return; }
+    if (n.readOnly) { readOnlyToast(); return; }
     if (!(await ensureUnlocked())) return;
     if (N.editor.noteId() !== id) await A.selectNote(id);
     if (!(await N.editor.flush())) return;  // not over edits that are still waiting to be saved
@@ -1155,18 +1031,6 @@
     ], { noteId: S.currentNoteId }));
   }
 
-  // The same ⋯ menu in iCloud, with what applies there.
-  async function icloudMenu(anchor) {
-    await A.freezeICloud();  // so the menu opens above iCloud straight away
-    N.ui.menuFor(anchor, [
-      { label: 'Settings…', shortcut: 'Ctrl+,', action: () => openSettings() },
-      { label: 'Keyboard Shortcuts', action: () => showShortcuts() },
-      { label: 'About Cahier', action: () => showAbout() },
-      '-',
-      { label: 'Quit Cahier', shortcut: 'Ctrl+Q', action: () => N.send('quitApp') },
-    ]);
-  }
-
   function moreMenu(anchor) {
     const sortBy = S.settings.sortBy || 'updated';
     const setSort = (v) => { A.setSetting('sortBy', v); N.notelist.render(); };
@@ -1302,7 +1166,7 @@
 
   A.openSettings = async () => {
     if (document.querySelector('#overlay-root .sheet-backdrop')) return;
-    await A.freezeICloud();
+    await N.places.beforeOverlay();  // a place's own view steps aside for the dialog
     openSettings();
   };
 
@@ -1326,8 +1190,6 @@
         ${row('Background:', `${check('background', 'Keep Cahier running in the background', !!S.settings.background)}
           ${note('Opens instantly: closing only hides the window.')}`, true)}`],
       ['notes', 'Notes', 'allNotes', `
-        ${row('Local notes:', `${check('localEnabled', 'Use Local', localEnabled())}
-          ${note('Notes stored on this computer.')}`, true)}
         ${row('Sort notes by:', sel('sortBy', [['updated', 'Date Edited'], ['created', 'Date Created'], ['title', 'Title']], S.settings.sortBy || 'updated'))}
         ${row('List:', `${check('groupByDate', 'Group notes by date', S.settings.groupByDate !== false)}
           ${check('showCounts', 'Show note counts', S.settings.showCounts !== false)}`, true)}
@@ -1340,9 +1202,6 @@
           ${note('Type / to format a line.')}
           ${check('math', 'Math formulas', S.settings.math !== false)}
           ${note('\\pi becomes π, $x^2$ becomes a formula, Ctrl+M inserts one.')}`, true)}`],
-      ['icloud', 'iCloud', 'cloud', `
-        ${row('iCloud notes:', `${check('icloudEnabled', 'Use iCloud', icloudEnabled())}
-          ${note('iCloud Notes on the web, in the app.')}`, true)}`],
       ...N.settingsTabs.all().map((t) => [t.id, t.label, t.icon || 'gear', t.render()]),
     ];
     const extraTab = (el) => {
@@ -1376,14 +1235,6 @@
           const t = e.target;
           const extra = extraTab(t);
           if (extra) { if (extra.onChange) extra.onChange(t, sheet); return; }
-          if (t.name === 'icloudEnabled' || t.name === 'localEnabled') {
-            // One of the two always stays on.
-            const other = sheet.querySelector(`[name="${t.name === 'icloudEnabled' ? 'localEnabled' : 'icloudEnabled'}"]`);
-            if (!t.checked && !other.checked) { t.checked = true; N.ui.toast('Keep iCloud or Local on'); return; }
-            A.setSetting(t.name, t.checked);
-            applyParts();
-            return;
-          }
           if (t.name === 'background') {
             S.settings.background = t.checked;
             N.call('setBackground', t.checked);
@@ -1499,7 +1350,7 @@
   // --------------------------------------------------- window drag regions
 
   function updateDragRegions() {
-    const overlayOpen = document.querySelector('#overlay-root .sheet-backdrop, #overlay-root .menu, #overlay-root .popover, #overlay-root .importer-backdrop, #overlay-root .palette-backdrop');
+    const overlayOpen = document.querySelector('#overlay-root .sheet-backdrop, #overlay-root .menu, #overlay-root .popover, #overlay-root .palette-backdrop');
     const rect = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
     const visible = (el) => el.offsetParent !== null && el.getBoundingClientRect().width > 0;
     const areas = overlayOpen ? [] : N.$$('.toolbar').filter(visible).map(rect);
@@ -1576,7 +1427,7 @@
     cmd('notes.selectAll', 'Select All Notes', 'Ctrl+A', () => A.selectAll(), { when: outside, shortcutTitle: null });
     cmd('notes.undo', 'Undo', 'Ctrl+Z', () => A.undo(), { when: outside, shortcutTitle: null });
     cmd('notes.redo', 'Redo', ['Ctrl+Shift+Z', 'Ctrl+Y'], () => A.redo(), { when: outside, shortcutTitle: null });
-    describe('place.switch', 'iCloud / Local', 'Ctrl+← / Ctrl+→, or Ctrl+Tab');
+    describe('place.switch', 'Places at the top left (when a plugin adds one)', 'Ctrl+← / Ctrl+→, or Ctrl+Tab');
     cmd('app.palette', 'Command Palette', 'Ctrl+Shift+P', () => A.openPalette(), { palette: false });
     cmd('app.import', 'Import from Another App…', null, () => N.welcome.open());
     cmd('app.settings', 'Settings', 'Ctrl+,', () => openSettings());
@@ -1594,17 +1445,13 @@
   // -------------------------------------------------------------- actions
 
   const ACTIONS = {
-    icloudMenu: (b) => icloudMenu(b),
     place: (b) => A.setMode(b.dataset.place),
-    modeICloud: () => A.setMode('icloud'),
-    modeLocal: () => A.setMode('local'),
     newFolder: () => A.newFolder(),
     newNote: () => A.newNote(),
     retrySaves: () => N.editor.retrySaves(),
     deleteNote: () => (S.selection.size > 1 ? A.deleteSelected() : A.deleteNote()),
     deleteSelected: () => A.deleteSelected(),
     localCopy: () => A.localCopy(),
-    editInICloud: () => A.editInICloud(),
     recoverNote: () => A.recoverNote(),
     viewList: () => setView('list'),
     viewGallery: () => setView('gallery'),
@@ -1658,10 +1505,6 @@
     });
     document.addEventListener('focusin', reportTextFocus);
     document.addEventListener('focusout', reportTextFocus);
-    document.getElementById('editor-scroll').addEventListener('dblclick', () => {
-      const n = currentNote();
-      if (n && n.icloud && !n.deletedAt) A.editInICloud(n.id);  // read-only here: edit it in iCloud
-    });
     document.getElementById('unlock-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = document.getElementById('unlock-input');
@@ -1732,28 +1575,21 @@
     window.addEventListener('resize', updateDragRegionsSoon);
     new MutationObserver(updateDragRegionsSoon).observe(document.getElementById('overlay-root'), { childList: true });
 
-    N.places.register({ id: 'icloud', label: 'iCloud', title: 'iCloud Notes', order: 10, enabled: icloudEnabled });
-    N.places.register({ id: 'local', label: 'Local', title: 'Notes on this computer', order: 20, enabled: localEnabled });
+    N.places.register({ id: 'local', label: 'Local', title: 'Notes on this computer', order: 20 });
 
-    // The app opens where it was closed (iCloud by default, Local until iCloud is set up), and chooses
-    // before anything is drawn so the other one never flashes first.
+    // The app opens in the place where it was closed, if that place can start (iCloud: once set up), and
+    // chooses before anything is drawn so another place never flashes first.
     S.scope = { type: 'local' };
-    const startOn = !localEnabled() ? 'icloud' : !icloudEnabled() ? 'local'
-      : data.icloudConfigured && S.settings.lastMode !== 'local' ? 'icloud' : 'local';
-    body.classList.toggle('single-part', !icloudEnabled() || !localEnabled());
+    const last = N.places.get(S.settings.lastMode);
+    const startOn = last && last.enabled() && (!last.canStart || await last.canStart()) ? last.id : 'local';
     await A.setMode(startOn);
     N.sidebar.render();
     N.notelist.render();
-    const last = S.settings.lastNote;
-    const start = N.notelist.order.includes(last) ? last : N.notelist.order[0] ?? null;
+    const lastNote = S.settings.lastNote;
+    const start = N.notelist.order.includes(lastNote) ? lastNote : N.notelist.order[0] ?? null;
     await A.selectNote(start, { force: true });
     document.getElementById('note-list').focus({ preventScroll: true });
     body.classList.add('ready');
-    // Keep the iCloud view laid exactly over its place, and out of the way of sheets and menus.
-    new ResizeObserver(() => { if (S.mode === 'icloud') syncICloudWeb(); })
-      .observe(document.getElementById('icloud-area'));
-    new MutationObserver(() => { if (S.mode === 'icloud') syncICloudWeb(); })
-      .observe(document.getElementById('overlay-root'), { childList: true });
     updateDragRegions();
     if (data.startAction === 'new-note') A.newNote();
     else if (data.firstRun) N.welcome.open({ first: true });

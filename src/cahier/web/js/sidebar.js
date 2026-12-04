@@ -10,7 +10,7 @@
   function counts() {
     const c = { local: 0, trash: 0, folders: {}, tags: {} };
     for (const n of S().notes.values()) {
-      if (n.icloud) continue;
+      if (n.source) continue;  // mirrored from elsewhere: shown in its own place
       if (n.deletedAt) { c.trash++; continue; }
       c.local++;
       c.folders[n.folderId] = (c.folders[n.folderId] || 0) + 1;
@@ -59,7 +59,7 @@
     if (!sectionCollapsed) {
       html += row({ scope: { type: 'local' }, icon: 'computer', label: 'Local', count: c.local });
       // Folders made by an iCloud pull only show up while they hold local notes.
-      const used = (f) => !f.icloud || c.folders[f.id] || (tree.get(f.id) || []).some(used);
+      const used = (f) => !f.source || c.folders[f.id] || (tree.get(f.id) || []).some(used);
       const walk = (parentKey, depth) => {
         for (const f of (tree.get(parentKey) || []).filter(used)) {
           const kids = tree.has(f.id);

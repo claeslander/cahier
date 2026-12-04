@@ -4,6 +4,13 @@ from gi.repository import GLib
 
 
 class WindowApi:
+    # --------------------------------------------------------------- places
+
+    def placeChanged(self, place, places):
+        """The page shows another place; places is their order in the switch (for Ctrl+Left/Right/Tab)."""
+        self.win.place = str(place)
+        self.win.places = [str(p) for p in places]
+
     # ----------------------------------------------------------------- look
 
     def themeIcons(self, names):

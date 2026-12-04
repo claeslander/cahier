@@ -603,6 +603,22 @@
     });
   }
 
+  // A native plugin's page code (plugin.json "page") is added when the page loads: turning such a plugin on
+  // or off reloads the page. Everything is saved, so nothing is lost.
+  const changesPage = (info) => !!(info && info.manifest && info.manifest.runtime === 'native' &&
+    ((info.manifest.page || []).length || (info.manifest.pageStyles || []).length));
+
+  P.setEnabled = async function (id, on) {
+    await N.call('pluginSetEnabled', id, on, false);
+    const info = (await N.call('pluginList')).find((x) => x.id === id);
+    if (changesPage(info)) {
+      await N.editor.flush();
+      location.reload();
+      return;
+    }
+    await P.reload();
+  };
+
   async function setEnabled(id, on, page) {
     const info = list.find((x) => x.id === id);
     let trust = false;
@@ -614,6 +630,11 @@
     }
     try {
       await N.call('pluginSetEnabled', id, on, trust);
+      if (changesPage(info)) {
+        await N.editor.flush();
+        location.reload();
+        return;
+      }
       await P.reload();
     } catch (err) {
       N.ui.alert('That didn\'t work', String(err.message || err));

@@ -64,9 +64,8 @@
         <span>Recently deleted notes can't be edited.</span>
         <button class="link-btn" data-action="recoverNote">Recover</button>
       </div>
-      <div id="icloud-banner" class="trash-banner" hidden>
-        <span>iCloud notes are read-only here.</span>
-        <button class="link-btn" data-action="editInICloud">Edit in iCloud</button>
+      <div id="readonly-banner" class="trash-banner" hidden>
+        <span>This note is read-only here.</span>
         <button class="link-btn" data-action="localCopy">Make Local Copy</button>
       </div>
       <div id="note-date" class="note-date"></div>
@@ -92,24 +91,8 @@
       <div class="empty-title">No Note Selected</div>
     </div>
   </main>
-  <!-- iCloud view: the window lays iCloud Notes on the web over this area (icloud_view.py). -->
-  <div id="icloud-pane">
-    <!-- Same place as in the sidebar's toolbar, so the iCloud/Local switch never moves. -->
-    <div class="toolbar icloud-toolbar">
-      <div class="toolbar sidebar-toolbar icloud-side">
-      <div class="traffic" data-traffic></div>
-      <div class="tb-spacer"></div>
-      <div class="mode-switch" role="group" aria-label="Places"></div>
-      </div>
-      <div class="tb-spacer"></div>
-      <button class="tb-btn icloud-more" data-action="icloudMenu" title="More" data-icon="more"></button>
-      <div class="wm-buttons" data-wm-right></div>
-    </div>
-    <div id="icloud-area"><span class="icloud-spinner" data-icon="sync"></span><span>Loading iCloud Notes…</span></div>
-  </div>
 </div>
 
-<img id="icloud-freeze" alt="" hidden>
 <div id="overlay-root"></div>
 
 <script src="js/bridge.js"></script>
@@ -122,7 +105,6 @@
 <script src="js/convert.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/sketch.js"></script>
-<script src="js/importer.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/notelist.js"></script>
 <script src="js/plugins.js"></script>

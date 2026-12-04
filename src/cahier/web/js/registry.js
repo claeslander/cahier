@@ -200,8 +200,9 @@
   const places = [];
 
   N.places = {
-    // { id, label, title, order, enabled() } in the switch at the top left, which shows when two or
-    // more are enabled. Switching is N.app.setMode(id).
+    // { id, label, title, order, enabled(), canStart?() -> Promise<bool>, view?: { show(), hide(), beforeOverlay() } }
+    // in the switch at the top left, which shows when two or more are enabled. Switching is N.app.setMode(id).
+    // A place with a view takes the place of the notes (body.place-view); its plugin draws the view.
     register(place) {
       if (places.some((p) => p.id === place.id)) throw new Error(`Place ${place.id} already exists`);
       places.push(Object.assign({ source: 'core', order: 50, enabled: () => true }, place));
@@ -209,11 +210,18 @@
       N.places.render();
     },
     all: () => places.slice(),
+    get: (id) => places.find((p) => p.id === id) || null,
     enabled: () => places.filter((p) => p.enabled()),
+    // Before a dialog or menu opens: the shown place's own view (if any) steps aside (iCloud's lies above the page).
+    async beforeOverlay() {
+      const p = places.find((x) => x.id === (N.state && N.state.mode));
+      if (p && p.view && p.view.beforeOverlay) await p.view.beforeOverlay();
+    },
     render() {
       const html = places.map((p) =>
         `<button class="mode-btn" data-action="place" data-place="${N.esc(p.id)}" title="${N.esc(p.title || p.label)}">${N.esc(p.label)}</button>`).join('');
       N.$$('.mode-switch').forEach((sw) => { sw.innerHTML = html; });
+      document.body.classList.toggle('single-part', places.filter((p) => p.enabled()).length < 2);
     },
     markActive(id) {
       N.$$('.mode-switch .mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.place === id));

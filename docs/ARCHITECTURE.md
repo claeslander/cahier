@@ -12,14 +12,12 @@ graph TD
   subgraph Python ["Python (src/cahier)"]
     APP[app.py<br/>application · start-up · background mode]
     WIN[window.py<br/>window · drag · theme · dialogs · print]
-    ICV[icloud_view.py<br/>iCloud on the web over the window]
     BRIDGE[bridge.py<br/>JSON bridge · token · scopes]
     SCHEME[scheme.py<br/>cahier:// notes-file:// notes-locked://]
-    API[api/<br/>notes · locking · files · export · iCloud · window · plugins]
+    API[api/<br/>notes · locking · files · export · window · plugins]
     STORE[store.py<br/>SQLite · migrations · linked sources · plugin data]
     ATT[attachments.py<br/>stored files and their URIs]
     CRYPTO[crypto.py<br/>locked notes]
-    ICLOUD[icloud.py · applenotes.py<br/>iCloud import and sync]
     PLUG[plugins/<br/>manifest · host · native runtime]
   end
   subgraph Page ["Page (src/cahier/web)"]
@@ -38,10 +36,8 @@ graph TD
 
   APP --> WIN --> BRIDGE --> API
   WIN --> SCHEME
-  WIN --> ICV
   API --> STORE --> DISK
   API --> CRYPTO
-  API --> ICLOUD --> STORE
   API --> PLUG --> STORE
   SCHEME --> ATT
   SCHEME --> PLUG
@@ -73,7 +69,8 @@ token it injects into the top frame alone (a user script for the top frame; `bri
 
 `registry.js` holds every list the app used to hard-code: commands and their shortcuts (the Keyboard
 Shortcuts sheet is generated from them), the contents of each menu (with a slot for contributed items),
-slash commands, settings tabs, places (the iCloud/Local switch) and input rules. The core registers its
+slash commands, settings tabs, places (the switch at the top left: Local, and any a plugin adds, such as
+iCloud, which brings a view of its own) and input rules. The core registers its
 own entries there; plugins use the same calls. The sanitizer's schema (`N.convert.allowClass`,
 `N.convert.blockFrom`) decides what a note may contain, including plugin blocks.
 
@@ -87,7 +84,9 @@ own entries there; plugins use the same calls. The sanitizer's schema (`N.conver
   without running code, starts the frame on first use, and answers its calls after checking its
   permissions; Python checks network access again.
 - **Native plugins** are Python modules with `activate(host)`, loaded in the app. A user-installed one
-  runs only after the user trusts that exact version (a hash of its files).
+  runs only after the user trusts that exact version (a hash of its files). They may add trusted code to
+  the app's page (`page`, `pageStyles`), which the page's security policy names one by one. The iCloud
+  plugin (`plugins/icloud`) is one: it lays iCloud Notes on the web over the window as its place.
 - **Blocks** are stored as `<div class="nt-block" data-plugin data-type data-src>fallback</div>`. The
   plugin's view is drawn into a `.nt-block-view` child that is never saved.
 

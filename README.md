@@ -57,15 +57,15 @@ Debian*; see [docs/PROPOSAL.md](docs/PROPOSAL.md) for where it is going.
 
 ## iCloud and Local
 
-A switch at the top left (or <kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>Ctrl</kbd>+<kbd>→</kbd>, or <kbd>Ctrl</kbd>+<kbd>Tab</kbd>) moves between two places:
+Your notes in Cahier are **Local**: they live on this computer, with folders, tags and the full editor, and
+nothing is sent anywhere.
 
-- **iCloud**: your iCloud notes, in iCloud Notes on the web, shown inside the app
-  window. You sign in once on Apple's own sign-in page; after that the app opens straight into your notes.
-  Everything you change there is saved to iCloud by Apple and shows up on your iPhone, iPad and Mac.
-- **Local**: notes that live only on this computer: folders, tags, the full editor, and nothing sent anywhere.
-
-Cahier opens where you left it. Until you've signed in to iCloud, it opens on Local. Only need one of the two? Turn the other
-off in Settings and the switch disappears.
+Your **iCloud** notes come with the iCloud Notes plugin: turn it on in Settings → Plugins (or choose Apple Notes
+when Cahier asks where you're coming from). It adds a place next to Local with iCloud Notes on the web, shown
+inside the app window. You sign in once on Apple's own sign-in page; after that the app opens straight into your
+notes. Everything you change there is saved to iCloud by Apple and shows up on your iPhone, iPad and Mac. A switch
+at the top left (or <kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>Ctrl</kbd>+<kbd>→</kbd>, or <kbd>Ctrl</kbd>+<kbd>Tab</kbd>)
+moves between iCloud and Local; Cahier opens where you left it. Sign out in Settings → iCloud.
 
 **Background mode** (Settings): closing the window only hides it, and Cahier starts hidden when you log in, so
 iCloud opens instantly. Quit for real with <kbd>Ctrl</kbd>+<kbd>Q</kbd> or ⋯ → *Quit Cahier*.

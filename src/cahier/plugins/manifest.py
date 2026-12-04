@@ -9,6 +9,8 @@ up as a clear message in Settings → Plugins instead of a plugin that half work
       "runtime": "web" | "native",         sandboxed JavaScript, or Python with full access
       "main": "main.js" | "plugin.py",     optional for a web plugin that only declares things
       "script": "web.js",                  native plugins: an optional web part, sandboxed like a web plugin
+      "page": ["page.js"],                 native plugins: scripts that run in the app's own page (trusted)
+      "pageStyles": ["page.css"],          native plugins: styles for the app's own page
       "styles": ["style.css"],             web plugins: CSS for its blocks
       "description", "author", "license", "homepage",
       "permissions": ["notes:read", "network:api.example.com", ...],
@@ -121,11 +123,18 @@ def validate(data, folder=None):
         if not script.endswith(".js"):
             raise ManifestError('"script" must be a .js file')
     out["script"] = script
+    for key, ext in (("page", ".js"), ("pageStyles", ".css")):
+        paths = [_rel(p, f'"{key}"') for p in _list(data.get(key), key, 10)]
+        if paths and runtime != "native":
+            raise ManifestError(f'"{key}" is for native plugins: a web plugin never runs in the app\'s page')
+        if any(not p.endswith(ext) for p in paths):
+            raise ManifestError(f'"{key}" must be {ext} files')
+        out[key] = paths
     out["styles"] = [_rel(p, '"styles"') for p in _list(data.get("styles"), "styles", 10)]
     if any(not p.endswith(".css") for p in out["styles"]):
         raise ManifestError('"styles" must be .css files')
     if folder is not None:
-        for path in [p for p in [main, script] + out["styles"] if p]:
+        for path in [p for p in [main, script] + out["styles"] + out["page"] + out["pageStyles"] if p]:
             if not os.path.isfile(os.path.join(folder, path)):
                 raise ManifestError(f"{path} is missing")
 

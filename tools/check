@@ -20,7 +20,7 @@ import time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 VENV_BIN = os.path.join(ROOT, ".venv", "bin")
 NODE_BIN = os.path.join(ROOT, "tools", "dev", "node_modules", ".bin")
-PY_PATHS = ["src", "tools", "tests", "bin/cahier", "examples"]
+PY_PATHS = ["src", "tools", "tests", "bin/cahier", "examples", "plugins"]
 JS_PATHS = ["src/cahier/web/js", "plugins", "examples/plugins", "tests/plugins", "tests/page"]
 
 

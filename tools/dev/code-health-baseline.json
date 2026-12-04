@@ -1,8 +1,6 @@
 {
-  "broad exception handlers": 8,
   "duplicated blocks": 0,
-  "getattr on self with a default": 8,
-  "handlers that do nothing": 10,
-  "long files": 4,
-  "long functions": 3
+  "handlers that do nothing": 1,
+  "long files": 3,
+  "long functions": 1
 }

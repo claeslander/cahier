@@ -4,6 +4,7 @@ that needs the desktop: window dragging, theme, dialogs, printing, closing."""
 import json
 import os
 import sys
+import urllib.parse
 
 import gi
 
@@ -16,7 +17,6 @@ from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2  # noqa: E402
 from . import APP_NAME  # noqa: E402
 from .api import Api  # noqa: E402
 from .bridge import Bridge  # noqa: E402
-from .icloud_view import ICloudViewMixin  # noqa: E402
 from .look import DesktopLook, icon_file  # noqa: E402
 from .paths import PACKAGE_DIR, env, webkit_dirs  # noqa: E402
 from .plugins import PluginHost  # noqa: E402
@@ -38,7 +38,17 @@ window.notes-window decoration:backdrop { box-shadow: 0 10px 30px rgba(0, 0, 0, 
 window.notes-window.maximized decoration { border-radius: 0; }
 """
 
-class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
+def _keep_icloud_on(store):
+    """iCloud used to be part of the app; now it is a plugin that starts off. An installation that had it set
+    up keeps it, once. (Only the one installation of before the plugin needs this: see ROADMAP.md.)"""
+    icloud = "io.github.claeslander.cahier.icloud"
+    enabled = store.get_setting("plugins.enabled", {}) or {}
+    if icloud not in enabled and store.get_setting("icloud.configured") and store.get_setting("icloudEnabled", True) is not False:
+        enabled[icloud] = True
+        store.set_setting("plugins.enabled", enabled)
+
+
+class NotesWindow(Gtk.ApplicationWindow):
     def __init__(self, app, store):
         super().__init__(application=app, title=APP_NAME)
         self.store = store
@@ -105,13 +115,13 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         ctx.set_spell_checking_enabled(True)
         link_bundled_dictionaries()
         self.schemes = Schemes(ctx, self.api)
+        _keep_icloud_on(store)
         self.plugins = PluginHost(store, self.bridge, self)
         self.api.plugins = self.plugins
         self.schemes.extra["plugin"] = self.plugins.serve  # cahier://plugin/<id>/<file>
         # cahier://app/__icon/<name>-symbolic: an icon of the desktop's theme, for the System style.
         self.schemes.extra["icon"] = lambda path: icon_file(path.lstrip("/").split("/")[0])
         self.look = DesktopLook(lambda look: self.eval_js(f"window.N && N.onDesktopLook && N.onDesktopLook({json.dumps(look)})"))
-        self.plugins.activate_all()
         if env("TEST"):  # page tests set what the plugins' file pickers answer (tests/page/run.py)
             self.bridge.register("testKey", self._test_key)
             fixtures = os.environ["CAHIER_FIXTURES"]
@@ -126,60 +136,79 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         self.webview.connect("button-release-event", self._on_button_release)
         self.webview.connect("motion-notify-event", self._on_motion)
         self.webview.connect("load-changed", self._on_load_changed)
-        # The page fills the window; iCloud Notes on the web can be laid over part of it (the iCloud view).
+        # The page fills the window; a plugin's place can lay a view of its own over part of it (iCloud).
         self.overlay = Gtk.Overlay()
         self.overlay.add(self.webview)
         self.add(self.overlay)
-        self.icloud_view = None
         self.text_focused = False  # the page reports whether a text field (the note, search) has focus
-        self.mode = "icloud"
-        self.icloud_ready = False
-        self.icloud_wanted = False
+        self.place = "local"  # the place shown, and the order of the places at the top left (placeChanged)
+        self.places = ["local"]
         self.theme = "light"
+        self.theme_listeners = []  # plugins: called with "light" or "dark" when the appearance changes
+        self.close_listeners = []  # plugins: called when the window closes for good
 
         self._watch_system_theme()
         self.apply_theme(self._initial_theme())
 
         self.connect("delete-event", self._on_delete)
-        # Window level, before the focused view: also works while typing in iCloud Notes on the web.
+        # Window level, before the focused view: also works while typing in a place's own view.
         self.connect("key-press-event", self._on_key_press)
         self.connect("notify::is-active", self._on_active_changed)
         self.connect("window-state-event", self._on_window_state)
 
+        self.plugins.activate_all()  # now that the window is set up: native plugins hook into it
+        self.schemes.index_hook = self._page_with_plugins  # index.html, with native plugins' page code
         self.webview.load_uri(APP_URI + "index.html")
-        GLib.idle_add(self.preload_icloud_web)
 
     # ---------------------------------------------------------------- bridge
 
     def _on_message(self, _ucm, result):
         self.bridge.handle(result.get_js_value().to_string())
 
-    # ------------------------------------------------- iCloud on the web: icloud_view.py
 
     def _on_key_press(self, _widget, event):
-        """Ctrl+Left / Ctrl+Right: switch between iCloud (left of the switch) and Local (right).
-        Ctrl+Tab (with or without Shift): switch to the other one. Ctrl+Q: quit. Ctrl+,: settings."""
+        """Ctrl+Left / Ctrl+Right: the place to the left or right in the switch at the top left. Ctrl+Tab (with
+        or without Shift): the next or previous place, round. Ctrl+Q: quit. Ctrl+,: settings."""
         mods = event.state & Gtk.accelerator_get_default_mod_mask()
         ctrl = Gdk.ModifierType.CONTROL_MASK
         if mods == ctrl and event.keyval in (Gdk.KEY_q, Gdk.KEY_Q):
             self.quit_app()
             return True
         if mods == ctrl and event.keyval == Gdk.KEY_comma:
-            self.eval_js("window.N && N.app && N.app.openSettings()")  # also while typing in iCloud
+            self.eval_js("window.N && N.app && N.app.openSettings()")  # also while typing in a place's view
             return True
-        if event.keyval in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab, Gdk.KEY_KP_Tab) and mods in (ctrl, ctrl | Gdk.ModifierType.SHIFT_MASK):
-            mode = "local" if self.mode == "icloud" else "icloud"
-            self.eval_js(f"window.N && N.app && N.app.setMode('{mode}')")
-            return True
-        if mods != ctrl or event.keyval not in (Gdk.KEY_Left, Gdk.KEY_Right):
+        if len(self.places) < 2 or self.place not in self.places:
             return False
-        if self.text_focused:
+        at = self.places.index(self.place)
+        if event.keyval in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab, Gdk.KEY_KP_Tab) and mods in (ctrl, ctrl | Gdk.ModifierType.SHIFT_MASK):
+            step = -1 if mods & Gdk.ModifierType.SHIFT_MASK else 1
+            self._show_place(self.places[(at + step) % len(self.places)])
+            return True
+        if mods != ctrl or event.keyval not in (Gdk.KEY_Left, Gdk.KEY_Right) or self.text_focused:
             return False  # typing: Ctrl+Left/Right move the cursor a word, as in any text field
-        mode = "icloud" if event.keyval == Gdk.KEY_Left else "local"
-        if mode == self.mode:
-            return False  # already there: the key does what it normally does (jump a word)
-        self.eval_js(f"window.N && N.app && N.app.setMode('{mode}')")
+        to = at + (-1 if event.keyval == Gdk.KEY_Left else 1)
+        if not 0 <= to < len(self.places):
+            return False  # no place that way: the key does what it normally does (jump a word)
+        self._show_place(self.places[to])
         return True
+
+    def _show_place(self, place):
+        self.eval_js(f"window.N && N.app && N.app.setMode({json.dumps(place)})")
+
+    def _page_with_plugins(self, html):
+        """index.html with the page code of turned-on native plugins, which run in the page with full trust.
+        The page's security policy names exactly these files, so nothing else can be added to the page."""
+        scripts, styles = [], []
+        for plugin_id, page, page_styles in self.plugins.page_assets():
+            base = "cahier://plugin/" + urllib.parse.quote(plugin_id) + "/"
+            scripts += [base + "/".join(urllib.parse.quote(p) for p in path.split("/")) for path in page]
+            styles += [base + "/".join(urllib.parse.quote(p) for p in path.split("/")) for path in page_styles]
+        if not scripts and not styles:
+            return html
+        html = html.replace("script-src 'self';", "script-src 'self' " + " ".join(scripts) + ";", 1)
+        tags = "".join(f'<link rel="stylesheet" href="{s}">\n' for s in styles)
+        tags += "".join(f'<script src="{s}"></script>\n' for s in scripts)
+        return html.replace('<script src="js/app.js"></script>', tags + '<script src="js/app.js"></script>', 1)
 
     def _test_key(self, name, shift=False):
         """Page tests: a key event built like the keyboard's (keyval, hardware keycode, keyboard device) and
@@ -249,8 +278,8 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
         rgba.parse("rgba(0,0,0,0)" if self.rounded else "#1e1e1e" if dark else "#ffffff")
         self.webview.set_background_color(rgba)
         self.theme = theme
-        if self.icloud_view is not None:
-            self._paint_icloud_view(self.icloud_view)
+        for listener in self.theme_listeners:
+            listener(theme)
 
     # ------------------------------------------------------- window dragging
 
@@ -427,13 +456,6 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
                 print("snapshot written to", path)
             except GLib.Error as exc:
                 print("snapshot failed:", exc, file=sys.stderr)
-            if self.icloud_view is not None and self.icloud_view.get_visible():
-                # The iCloud view is a separate widget over the page: write it next to the page snapshot.
-                v = self.icloud_view
-                v.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None,
-                               lambda w, r: (w.get_snapshot_finish(r).write_to_png(path[:-4] + "-icloud.png"),
-                                             self.finish_close()))
-                return
             self.finish_close()
 
         self.webview.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, done)
@@ -544,7 +566,8 @@ class NotesWindow(ICloudViewMixin, Gtk.ApplicationWindow):
             return False
         self._closed = True
         self._close_timer = 0
-        self.forget_frozen_icloud()
+        for listener in self.close_listeners:
+            listener()
         self._save_geometry()
         self.destroy()
         return False

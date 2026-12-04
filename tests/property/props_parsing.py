@@ -1,5 +1,5 @@
-"""Property-based tests (Hypothesis) for the code that reads untrusted input: Apple's note format,
-plugin manifests, attachment links and file names. Run by tools/check with the development tools'
+"""Property-based tests (Hypothesis) for the code that reads untrusted input: plugin manifests,
+attachment links and file names. Run by tools/check with the development tools'
 Python (.venv), which has Hypothesis: python -m unittest discover -s tests/property -p 'props_*.py'."""
 
 import os
@@ -11,7 +11,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 from hypothesis import given, settings, strategies as st  # noqa: E402
 
-from cahier import applenotes as an  # noqa: E402
 from cahier.api.export import safe_name  # noqa: E402
 from cahier.attachments import file_path, file_uri, rewrite_legacy_uris  # noqa: E402
 from cahier.plugins.manifest import ManifestError, validate  # noqa: E402
@@ -22,24 +21,6 @@ json_values = st.recursive(
     max_leaves=20)
 MANIFEST_KEYS = ["id", "name", "version", "api", "runtime", "main", "script", "styles", "permissions", "activation",
                  "contributes", "homepage", "description"]
-
-
-class AppleNotesDecoder(unittest.TestCase):
-    @settings(max_examples=400)
-    @given(st.binary(max_size=300))
-    def test_garbage_is_refused_with_value_error_only(self, data):
-        try:
-            an.parse_note_store(data)
-        except ValueError:
-            pass
-
-    @settings(max_examples=300)
-    @given(st.binary(max_size=300))
-    def test_tables_of_garbage_never_crash(self, data):
-        try:
-            an.table_to_html(data)
-        except ValueError:
-            pass
 
 
 class Manifests(unittest.TestCase):

@@ -14,6 +14,7 @@ it stays compatible, and a new major version is announced with a deprecation per
 | `runtime` | no | `"web"` (default, sandboxed) or `"native"` (Python, full access) |
 | `main` | web: no, native: yes | The `.js` file (web) or the `.py` file (native) |
 | `script` | no | Native only: a `.js` web part, sandboxed like a web plugin |
+| `page`, `pageStyles` | no | Native only: `.js` and `.css` files that run in the app's own page, trusted (the iCloud plugin's place). The page's security policy names exactly these files; turning such a plugin on or off reloads the page |
 | `styles` | no | `.css` files for your blocks |
 | `description`, `author`, `license`, `homepage` | no | Shown in Settings; `homepage` must be `https://` |
 | `permissions` | no | See the guide |
@@ -112,6 +113,7 @@ way into the app:
 | `host.` | |
 | --- | --- |
 | `id`, `folder`, `data_dir`, `api_version` | About the plugin |
+| `window`, `store` | The app's window and notes store, with full access. Their insides can change between versions: first-party plugins move with them, others should prefer the calls below |
 | `register_method(name, fn)` | Callable from your web part with `cahier.native.call(name, ...)` |
 | `storage_get(key=None)`, `storage_set(key, value)` | The same storage as `cahier.storage` in your web part |
 | `register_source(source, folders=None, read_only=True)` | Notes you mirror from elsewhere get this source |

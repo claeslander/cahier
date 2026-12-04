@@ -182,11 +182,16 @@ class SourceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             st = Store(d)
             local = st.create_note(st.default_folder_id(), title="mine")["id"]
-            linked = st.save_imported_note("icloud", "rec-1", st.default_folder_id(), {"title": "theirs"}, 1, 1)
+            linked = st.save_imported_note("mirror", "rec-1", st.default_folder_id(), {"title": "theirs"}, 1, 1)
             st.commit()
+            self.assertEqual(st.note_meta(linked)["source"], None, "an unknown source is just a note")
+            st.register_source("mirror", "mirror-folder")
             metas = {n["id"]: n for n in st.notes()}
             self.assertEqual((metas[local]["source"], metas[local]["readOnly"]), (None, False))
-            self.assertEqual((metas[linked]["source"], metas[linked]["readOnly"]), ("icloud", True))
+            self.assertEqual((metas[linked]["source"], metas[linked]["readOnly"]), ("mirror", True))
+            self.assertTrue(st.is_read_only(linked))
+            st.close()
+            st = Store(d)  # remembered while its plugin is off
             self.assertTrue(st.is_read_only(linked))
             st.register_source("example", read_only=False)
             other = st.save_imported_note("example", "x", st.default_folder_id(), {"title": "x"}, 1, 1)

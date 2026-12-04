@@ -2,7 +2,7 @@
 
     cahier://app/<path>                     the app's own page: index.html, scripts, styles, fonts
     cahier://app/__icon/<name>-symbolic     an icon of the desktop's icon theme (look.py)
-    cahier://runtime/<name>                 a few files the app writes at run time (the iCloud picture)
+    cahier://runtime/<name>                 files written at run time, by name (Schemes.runtime_files)
     notes-file://attachment/<name>          a plain attachment (attachments.py)
     notes-locked://attachment/<name>        an encrypted attachment, decrypted in memory
 
@@ -22,7 +22,6 @@ from .paths import WEB_DIR, runtime_path
 
 APP_SCHEME = "cahier"
 APP_URI = APP_SCHEME + "://app/"
-RUNTIME_FILES = {"icloud-freeze.png"}  # cahier://runtime/<name> -> runtime_path(<name>)
 
 MIME = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html",
         ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff",
@@ -60,6 +59,8 @@ class Schemes:
     def __init__(self, context, api):
         self.api = api
         self.extra = {}
+        self.index_hook = None  # changes index.html as it is served (the window adds plugins' page code)
+        self.runtime_files = set()  # names in runtime_path() the page may load, such as a plugin's picture
         security = context.get_security_manager()
         for scheme, handler in ((APP_SCHEME, self._on_app), (FILE_SCHEME, self._on_file),
                                 (LOCKED_SCHEME, self._on_locked)):
@@ -82,10 +83,13 @@ class Schemes:
                 if found is None:
                     return _fail(request, f"Not found: {path}")
                 with open(found, "rb") as fh:
-                    return _finish_bytes(request, fh.read(), mime_type(found))
+                    data = fh.read()
+                if self.index_hook and os.path.basename(found) == "index.html":
+                    data = self.index_hook(data.decode("utf-8")).encode("utf-8")
+                return _finish_bytes(request, data, mime_type(found))
             if host == "runtime":
                 name = posixpath.basename(path)
-                if name not in RUNTIME_FILES:
+                if name not in self.runtime_files:
                     return _fail(request, f"Not found: {path}")
                 with open(runtime_path(name), "rb") as fh:
                     return _finish_bytes(request, fh.read(), mime_type(name))

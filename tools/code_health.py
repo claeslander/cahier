@@ -19,8 +19,8 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BASELINE = os.path.join(ROOT, "tools", "dev", "code-health-baseline.json")
-PY_DIRS = ["src/cahier", "tools", "bin"]
-JS_DIRS = ["src/cahier/web/js"]
+PY_DIRS = ["src/cahier", "tools", "bin", "plugins"]
+JS_DIRS = ["src/cahier/web/js", "plugins"]
 SKIP = ("vendor", "node_modules", "__pycache__", "dictionaries")
 LONG_FILE = 700          # lines
 LONG_FUNCTION = 80       # lines

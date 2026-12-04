@@ -1,0 +1,18 @@
+/* The iCloud place (page.js): iCloud Notes on the web takes the place of the notes. */
+#icloud-pane { display: none; flex: 1; min-width: 0; flex-direction: column; background: var(--editor-bg); }
+body[data-place="icloud"] #icloud-pane { display: flex; }
+#icloud-area { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; align-items: center;
+  justify-content: center; color: var(--secondary); font-size: 13px; }
+.toolbar.icloud-toolbar { padding: 0; border-bottom: 1px solid var(--divider); }
+.toolbar.icloud-side { width: var(--sidebar-w); flex: none; border: 0; background: none; }
+.icloud-more { margin-right: 10px; }
+.icloud-spinner { display: flex; color: var(--secondary2); }
+.icloud-spinner .icon { width: 22px; height: 22px; animation: icloud-spin 1.2s linear infinite; }
+@keyframes icloud-spin { to { transform: rotate(360deg); } }
+/* A picture of iCloud in the live view's exact place while a dialog or menu of the page is open over it. */
+#icloud-freeze { position: fixed; z-index: 50; pointer-events: none; }
+#icloud-freeze[hidden] { display: none; }
+/* While a dialog or menu of the app is open, no "Loading" text behind it. */
+body.icloud-covered #icloud-area > * { visibility: hidden; }
+.icloud-about { margin: 14px 0 0; max-width: none; }
+@media print { #icloud-pane, #icloud-freeze { display: none !important; } }

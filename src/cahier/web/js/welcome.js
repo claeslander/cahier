@@ -1,6 +1,6 @@
 // "Coming from another app?": shown on the first start, and later from ⋯ → Import from Another App.
-// A choice turns on the matching importer (plugins/import-*) and runs it; Apple Notes opens the iCloud
-// place to sign in.
+// A choice turns on the matching importer (plugins/import-*) and runs it; Apple Notes turns on the iCloud
+// plugin and opens its place, to sign in.
 (function (N) {
   const IMPORTER = 'io.github.claeslander.cahier.import-';
   const SOURCES = [
@@ -13,8 +13,9 @@
 
   async function choose(id) {
     if (id === 'icloud') {
-      N.app.setSetting('icloudEnabled', true);
-      await N.app.setMode('icloud');
+      if (N.places.get('icloud')) { await N.app.setMode('icloud'); return; }
+      N.app.setSetting('lastMode', 'icloud');  // after the reload that adds the plugin to the page
+      await N.plugins.setEnabled('io.github.claeslander.cahier.icloud', true);
       return;
     }
     const plugin = IMPORTER + id;
