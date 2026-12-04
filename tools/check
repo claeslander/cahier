@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every check of the project, in the order of what fails fastest. The same command runs in the git
-hooks, in CI and for anyone (person or agent) who changed something.
+hooks, in CI and for anyone who changed something.
 
     tools/check            everything
     tools/check --fast     what takes seconds: secret guard, text rules, lint, unit and property tests

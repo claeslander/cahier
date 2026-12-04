@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refuses a commit message that holds one of your own secrets, an em dash or an AI attribution line.
+# Refuses a commit message that holds one of your own secrets, an em dash or a line crediting a tool.
 set -e
 ROOT="$(git rev-parse --show-toplevel)"
 python3 "$ROOT/tools/secret_guard.py" message "$1"

@@ -7,6 +7,12 @@
   palette (Ctrl+Shift+P), and documentation for writing your own.
 - A new look that follows the desktop: its window buttons, font, accent colour and icon theme.
 - Every dialog can be moved; Tab and Shift+Tab in lists work reliably.
+- Plugins that come with Cahier, off until turned on: iCloud Notes, Math, Linked Notes (links between
+  notes, backlinks and a graph), Productivity (beta: toggles, callouts, dates, a Tasks view, templates,
+  today's note), and importers for Obsidian, Notion, Evernote and Google Keep.
+- On a first start, Cahier asks which notes app you're coming from and brings your notes along.
+- Install with apt from Cahier's own signed repository, or from the `.deb` on each release.
+- Checklist boxes are rounded squares; a click beside a note's text keeps the cursor in the note.
 
 ## 0.1.0 (2026-10-10)
 

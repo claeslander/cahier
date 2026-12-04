@@ -2,8 +2,8 @@
 
 Cahier is a GTK 3 window hosting one WebKitGTK view. Everything you see is HTML, CSS and JavaScript;
 everything that touches the disk, the window or the system is Python. They talk over a small JSON
-bridge. Plugins add to both sides without touching either's insides. Where this is going:
-[PROPOSAL.md](PROPOSAL.md); where the work stands: [ROADMAP.md](ROADMAP.md).
+bridge. Plugins add to both sides without touching either's insides. What is planned:
+[ROADMAP.md](ROADMAP.md).
 
 ## Component graph
 
@@ -121,4 +121,4 @@ own entries there; plugins use the same calls. The sanitizer's schema (`N.conver
 | Note HTML stored as-is, plus `plain`, `title`, `snippet` | The list renders without loading bodies; search runs in SQL. |
 | Plugins sandboxed by default, native only when trusted | A marketplace makes installing strangers' code easy, in the app that holds people's most private writing. |
 | Plugins declare, then run lazily | What a plugin adds appears without running it, so many plugins don't slow the start. |
-| Locked notes in Python with the stdlib | No crypto dependency so far; moving to a standard AEAD is planned (PROPOSAL 4.5). |
+| Locked notes in Python with the stdlib | No crypto dependency so far; moving to a standard AEAD is planned (ROADMAP). |

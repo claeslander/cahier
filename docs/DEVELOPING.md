@@ -1,12 +1,30 @@
 # Working on Cahier
 
-Instructions for anyone changing this code, people and coding agents alike. Read
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code fits together and
-[docs/ROADMAP.md](docs/ROADMAP.md) for where the work stands.
+The rules and procedures for changing Cahier's code. [ARCHITECTURE.md](ARCHITECTURE.md) explains how
+the code fits together, [ROADMAP.md](ROADMAP.md) what is planned, and [CONTRIBUTING.md](../CONTRIBUTING.md)
+how a change gets in.
+
+## Running from the source tree
+
+```sh
+bin/cahier                        # run it without installing
+packaging/install-local.sh        # add it to your app grid (--uninstall to remove)
+```
+
+| Variable | Effect |
+| --- | --- |
+| `CAHIER_DATA_DIR=/tmp/x` | Use a separate data folder (also allows a second instance) |
+| `CAHIER_DEBUG=1` | Web inspector in the context menu, console output on stdout |
+| `CAHIER_THEME=light\|dark` | Override the system appearance |
+| `CAHIER_SNAPSHOT=out.png` | Render the window to a PNG and quit (with `CAHIER_EVAL` to run JavaScript first) |
 
 ## Checks
 
-- Once per clone: `tools/setup-dev` and `git config core.hooksPath .githooks`.
+- Once per clone: `tools/setup-dev` (pinned Ruff, Hypothesis and ESLint) and
+  `git config core.hooksPath .githooks` (the hooks run the secret guard and the fast checks).
+- The secret guard refuses a commit or push holding app data (a notes database, cookies, a session) or
+  one of your own secrets. Add a secret with `python3 tools/secret_guard.py add`: only a keyed
+  fingerprint of it is kept, in `~/.config/cahier`.
 - Before every commit: `tools/check --fast` (the git hook runs it too). Before a pull request:
   `tools/check` (adds packaging validation and the page tests, which need a display or `xvfb-run -a`).
 - A change is done when `tools/check` passes and, for anything visible, a screenshot has been looked at
@@ -19,11 +37,14 @@ Instructions for anyone changing this code, people and coding agents alike. Read
 | `src/cahier/app.py`, `window.py` | The application and its window |
 | `src/cahier/api/` | Methods the page calls (`N.call`), one file per area |
 | `src/cahier/store.py` | SQLite storage and numbered migrations |
+| `src/cahier/notetext.py` | Reads a stored note's lines, links, checklist items and dates |
 | `src/cahier/plugins/` | Plugin manifests, discovery, services, native runtime |
 | `src/cahier/web/js/` | The page: `app.js` (state, navigation), `editor.js`, `registry.js` (extension points), `plugins.js` (plugin host) |
 | `tests/` | Unit tests (`unittest`), `tests/page/` page tests in the real app, `tests/fixtures/` |
 | `tools/` | `check`, `check_text.py`, `secret_guard.py`, `setup-dev` |
+| `plugins/` | The plugins shipped with Cahier (iCloud Notes, Math, Linked Notes, Productivity, importers) |
 | `examples/plugins/`, `docs/plugins/` | Example plugins and the plugin documentation |
+| `packaging/` | The `.deb`, the APT repository and its installer |
 
 ## Rules that always hold
 
@@ -36,8 +57,8 @@ Instructions for anyone changing this code, people and coding agents alike. Read
 - **Fail loudly.** No `except Exception: pass`, no `.catch(() => {})`, no fallback value that hides a
   bug. Catch only what you can handle, and say why in a comment.
 - **Writing:** no em dashes (commas, colons, parentheses or hyphens instead); British-neutral, plain
-  English in the interface; comments say why, not what. No AI attribution in commits, pull requests or
-  files. `tools/check_text.py` enforces the first and last.
+  English in the interface; comments say why, not what. Commits, pull requests and files credit people
+  only, never a tool. `tools/check_text.py` enforces the first and last.
 - **Secrets:** never commit app data, sessions or anything personal. The secret guard refuses them;
   never bypass it (`--no-verify` or another `core.hooksPath`).
 
@@ -71,7 +92,38 @@ notes and the example plugins (`tests/page/run.py make_data`).
 2. Anything that needs Python: a method in `api/plugins.py` that checks the permission again.
 3. `docs/plugins/api.md`, `docs/plugins/api.d.ts`, and a page test in `tests/page/plugins.test.js`.
 
+### Make a release
+
+1. Add a `## <version> (unreleased)` section to `NEWS.md`.
+2. `tools/release <version>`: checks everything, sets the version everywhere, commits and makes a signed
+   tag. Push the commit and the tag.
+3. The tag starts `.github/workflows/release.yml`: the `.deb` on a GitHub release, then the APT
+   repository on GitHub Pages with every released version.
+
 ### Change the look
 
 Use the CSS variables (`notes.css`, the `:root` blocks); change both styles. Icons follow the look: a new
 icon is drawn in `icons.js` and mapped to the desktop theme's symbolic name in its `SYSTEM` table.
+
+## Code health
+
+Code that was written quickly tends to collect the same problems: errors swallowed by fallbacks, the
+same logic in several places, files and functions that grow too long, HTML built from values without
+escaping, and comments or tests that describe what the code does instead of what it should do.
+`tools/code_health.py` counts these:
+
+- broad and empty exception handlers, `.catch(() => {})`, `getattr(self, name, default)` for state;
+- timers with a guessed delay;
+- HTML built from unescaped values;
+- files over 700 lines and functions over 80;
+- blocks of six identical lines in more than one place;
+- comments that tell history ("used to", "for now", "workaround").
+
+Its counts may only go down: `tools/check` fails when one rises above the baseline in
+`tools/dev/code-health-baseline.json`, and `tools/code_health.py --update` lowers the baseline after a
+cleanup. A deliberate exception says why on its line: `boundary:` (a handler at the edge of the app, such as
+around a plugin's code), `reviewed:` (looked at and kept) or `html-safe:` (the value is escaped or trusted).
+
+When cleaning up: first make sure tests cover what the code does now, then change it in small steps that
+keep its behaviour, separate from changes in behaviour, each with its tests passing before and after.
+

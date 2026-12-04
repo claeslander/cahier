@@ -9,7 +9,7 @@ up as a clear message in Settings → Plugins instead of a plugin that half work
       "runtime": "web" | "native",         sandboxed JavaScript, or Python with full access
       "main": "main.js" | "plugin.py",     optional for a web plugin that only declares things, and for a
                                            native one that only adds page code
-      "enabledByDefault": true,            first-party plugins shipped with Cahier: on until turned off
+      "beta": true,                        still being finished: marked Beta in Settings
       "script": "web.js",                  native plugins: an optional web part, sandboxed like a web plugin
       "page": ["page.js"],                 native plugins: scripts that run in the app's own page (trusted)
       "pageStyles": ["page.css"],          native plugins: styles for the app's own page
@@ -139,7 +139,7 @@ def validate(data, folder=None):
         out[key] = paths
     if runtime == "native" and not main and not out["page"]:
         raise ManifestError('a native plugin needs "main" (its .py file) or "page" (code for the app\'s page)')
-    out["enabledByDefault"] = _flag(data, "enabledByDefault")
+    out["beta"] = _flag(data, "beta")
     out["styles"] = [_rel(p, '"styles"') for p in _list(data.get("styles"), "styles", 10)]
     if any(not p.endswith(".css") for p in out["styles"]):
         raise ManifestError('"styles" must be .css files')

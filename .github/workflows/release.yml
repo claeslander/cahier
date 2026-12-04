@@ -1,0 +1,102 @@
+# A release: pushing a tag v1.2.3 (tools/release makes it) builds the .deb, attaches it to a GitHub release,
+# and publishes the APT repository on GitHub Pages with every released version in it. Run it by hand
+# (workflow_dispatch) to publish the repository again without a new release.
+#
+# Needs, once: the repository secret APT_SIGNING_KEY (tools/apt-signing-key makes it) and GitHub Pages set
+# to deploy from GitHub Actions.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    container: debian:stable
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 meson ninja-build \
+            desktop-file-utils appstream dpkg-dev
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: The tag matches the version in the code
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/cahier/__init__.py)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, but the code says $version" >&2; exit 1; }
+      - run: meson setup build --prefix=/usr && meson test -C build --print-errorlogs
+      - run: packaging/build-deb.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb
+          path: dist
+      - name: Release notes from NEWS.md
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v v="$version" '$0 ~ "^## "v" " {on=1; next} /^## / {on=0} on' NEWS.md > notes.md
+          [ -s notes.md ] || { echo "NEWS.md has no section for $version" >&2; exit 1; }
+      - name: GitHub release with the .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.deb --title "Cahier ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+
+  repository:
+    needs: release
+    if: always() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Every released .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir debs
+          for tag in $(gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName'); do
+            gh release download "$tag" --pattern '*.deb' --dir debs
+          done
+          ls debs/*.deb
+      - name: Signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          [ -n "$APT_SIGNING_KEY" ] || { echo "The secret APT_SIGNING_KEY is missing: run tools/apt-signing-key once" >&2; exit 1; }
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          echo "KEY=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')" >> "$GITHUB_ENV"
+      - run: packaging/apt-repo.sh debs site "$KEY"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

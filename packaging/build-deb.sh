@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build dist/cahier_<version>_all.deb from the source tree, through Meson.
-# A stopgap until the release phase adds a real Debian source package (debian/).
+# Until a Debian source package (debian/) exists: see docs/ROADMAP.md.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

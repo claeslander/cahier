@@ -6,5 +6,5 @@ line-length = 130
 extend-exclude = ["tools/dev/node_modules"]
 
 [tool.ruff.lint]
-# Pyflakes (real errors), syntax errors, and Bugbear (likely bugs). Stricter rules come with phase 4.
+# Pyflakes (real errors), syntax errors, and Bugbear (likely bugs).
 select = ["F", "E9", "B"]

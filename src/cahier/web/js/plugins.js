@@ -541,7 +541,7 @@
       <div class="plugin-icon">${N.icon('puzzle')}</div>
       <div class="plugin-main">
         <div class="plugin-name">${N.esc(name)} ${m ? `<span class="plugin-version">${N.esc(m.version)}</span>` : ''}
-          <span class="plugin-badge">${N.esc(ORIGIN[info.origin] || info.origin)}</span>${full ? '<span class="plugin-badge warn">Full Access</span>' : ''}</div>
+          <span class="plugin-badge">${N.esc(ORIGIN[info.origin] || info.origin)}</span>${full ? '<span class="plugin-badge warn">Full Access</span>' : ''}${m && m.beta ? '<span class="plugin-badge beta" title="Still being finished: it may change, and may have rough edges">Beta</span>' : ''}</div>
         ${m && m.description ? `<div class="plugin-desc">${N.esc(m.description)}</div>` : ''}
         ${m && m.author ? `<div class="plugin-meta">${N.esc(m.author)}${m.license ? ' · ' + N.esc(m.license) : ''}</div>` : ''}
         ${perms ? `<ul class="plugin-perms">${perms}</ul>` : ''}
@@ -605,18 +605,33 @@
   }
 
   // A native plugin's page code (plugin.json "page") is added when the page loads: turning such a plugin on
-  // or off reloads the page. Everything is saved, so nothing is lost.
+  // or off reloads the page. Everything is saved first, so nothing is lost; the window shows a still
+  // picture of itself meanwhile (window.py), and Settings opens again where it was, so it doesn't flicker.
   const changesPage = (info) => !!(info && info.manifest && info.manifest.runtime === 'native' &&
     ((info.manifest.page || []).length || (info.manifest.pageStyles || []).length));
+
+  // A selector for el within root, made of child positions: finds the same element in a sheet drawn the same way.
+  function pathIn(root, el) {
+    const parts = [];
+    for (let e = el; e && e !== root; e = e.parentElement) parts.unshift(`:nth-child(${Array.prototype.indexOf.call(e.parentElement.children, e) + 1})`);
+    return parts.length ? ':scope > ' + parts.join(' > ') : '';
+  }
+
+  async function reloadPage() {
+    await N.editor.flush();
+    const sheet = document.querySelector('.settings-sheet');
+    if (sheet) {
+      const tab = sheet.querySelector('.pref-tab.on');
+      const scrolled = Array.from(sheet.querySelectorAll('*')).filter((el) => el.scrollTop > 0).map((el) => [pathIn(sheet, el), el.scrollTop]);
+      sessionStorage.setItem('cahier.reopenSettings', JSON.stringify({ tab: tab ? tab.dataset.tab : 'plugins', scrolled }));
+    }
+    await N.call('reloadBehindPicture');
+  }
 
   P.setEnabled = async function (id, on) {
     await N.call('pluginSetEnabled', id, on, false);
     const info = (await N.call('pluginList')).find((x) => x.id === id);
-    if (changesPage(info)) {
-      await N.editor.flush();
-      location.reload();
-      return;
-    }
+    if (changesPage(info)) { await reloadPage(); return; }
     await P.reload();
   };
 
@@ -631,11 +646,7 @@
     }
     try {
       await N.call('pluginSetEnabled', id, on, trust);
-      if (changesPage(info)) {
-        await N.editor.flush();
-        location.reload();
-        return;
-      }
+      if (changesPage(info)) { await reloadPage(); return; }
       await P.reload();
     } catch (err) {
       N.ui.alert('That didn\'t work', String(err.message || err));

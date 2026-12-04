@@ -654,7 +654,10 @@ body.resize-ne *, body.resize-sw * { cursor: nesw-resize !important; }
 .pref-section { margin: 14px 0 2px; padding-bottom: 5px; border-bottom: 1px solid var(--divider); font-size: 13px; font-weight: 700; }
 .pref-section:first-child { margin-top: 2px; }
 .pref-section small { margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--secondary); }
-body.single-part .mode-switch { display: none; }  /* iCloud or Local turned off */
+body.single-part .mode-switch { display: none; }  /* only Local: nothing to switch between */
+/* With nothing left in it (one place, and the window buttons on the other side), the sidebar's toolbar row
+   shrinks to a strip that still moves the window, and "On My Computer" moves up to the top. */
+body.single-part .sidebar-toolbar:has(> .traffic.empty) { height: 14px; }
 .pref-row { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 10px; padding: 5px 0; }
 .pref-row > span:first-child { text-align: right; }
 /* Multi-line groups: the label lines up with the first line instead of the middle. */
@@ -753,6 +756,7 @@ body.no-transparency .toast { background: #28282a; }
 .plugin-version { font-weight: 400; color: var(--secondary); }
 .plugin-badge { font-weight: 500; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--secondary); }
 .plugin-badge.warn { background: rgba(255, 149, 0, 0.18); color: #c46a00; }
+.plugin-badge.beta { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .plugin-desc { margin-top: 2px; color: var(--text-soft); }
 .plugin-meta { margin-top: 2px; color: var(--secondary); font-size: 11.5px; }
 .plugin-perms { margin: 4px 0 0; padding-left: 16px; color: var(--secondary); font-size: 11.5px; }

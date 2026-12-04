@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Counts the code-health problems listed in docs/code-health.md, so they can only go down.
+"""Counts the code-health problems described in docs/DEVELOPING.md ("Code health"), so they can only go down.
 
     tools/code_health.py              the counts, with the worst places
     tools/code_health.py --check      fail if a count is above the baseline (tools/check runs this)

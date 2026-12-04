@@ -60,6 +60,7 @@ class NotesWindow(Gtk.ApplicationWindow):
         self._quitting = False
         self._close_timer = 0
         self._iface_settings = None
+        self._picture = None       # a still picture of the window while the page reloads
 
         self.set_icon_name(ICON_NAME)
         if not Gtk.IconTheme.get_default().has_icon(ICON_NAME):
@@ -450,6 +451,56 @@ class NotesWindow(Gtk.ApplicationWindow):
             if script:
                 GLib.timeout_add(1200, lambda: (self.eval_js(script), False)[1])
             GLib.timeout_add(int(env("SNAPSHOT_DELAY", "2500")), self._take_snapshot, snapshot)
+
+    # --------------------------------------------- reloading behind a picture
+
+    def reload_behind_picture(self):
+        """Reload the page behind a still picture of the window, so it doesn't flicker; the page lets go of
+        the picture once it is drawn again (release_picture)."""
+        def done(view, res):
+            try:
+                surface = view.get_snapshot_finish(res)
+            except GLib.Error as exc:  # without a picture the reload still happens, only less smoothly
+                print("window picture failed:", exc, file=sys.stderr)
+                self.webview.reload()
+                return
+            scale = self.get_scale_factor()
+            surface.set_device_scale(scale, scale)
+            self.release_picture(fade=False)
+            picture = Gtk.Image.new_from_surface(surface)
+            picture.set_halign(Gtk.Align.START)
+            picture.set_valign(Gtk.Align.START)
+            self.overlay.add_overlay(picture)
+            picture.show()
+            self._picture = picture
+            # If the page never says it's back (it failed to start), the picture must not hide that.
+            GLib.timeout_add_seconds(10, self._picture_overdue, picture)
+            self.webview.reload()
+
+        self.webview.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, done)
+
+    def _picture_overdue(self, picture):
+        if self._picture is picture:
+            print("the page did not come back after reloading; removing the window picture", file=sys.stderr)
+            self.release_picture()
+        return False
+
+    def release_picture(self, fade=True):
+        picture, self._picture = self._picture, None
+        if picture is None:
+            return
+        if not fade:
+            picture.destroy()
+            return
+        steps = [0.75, 0.5, 0.25, 0.0]  # a short fade, about 70 ms
+
+        def step():
+            if not steps:
+                picture.destroy()
+                return False
+            picture.set_opacity(steps.pop(0))
+            return True
+        GLib.timeout_add(16, step)
 
     def _take_snapshot(self, path):
         def done(view, res):

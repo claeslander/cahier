@@ -1,0 +1,35 @@
+#!/bin/sh
+# Make the key that signs Cahier's APT repository, once:
+#
+#   tools/apt-signing-key
+#
+# 1. Makes an RSA 4096 signing key in a temporary keyring, valid for 5 years, without a passphrase (the
+#    release workflow signs with it unattended).
+# 2. Stores the private key as the repository secret APT_SIGNING_KEY (through gh, from standard input, so it
+#    never appears on screen or in a file in the repository).
+# 3. Writes a backup of the private key to ~/cahier-apt-signing-key.asc (only you can read it): keep it
+#    somewhere safe, such as a password manager, and delete the file. Without it a new key is needed, and
+#    everyone who installed Cahier has to fetch the new public key.
+# 4. Writes the public key to packaging/cahier-archive-keyring.asc and prints its fingerprint.
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+BACKUP="$HOME/cahier-apt-signing-key.asc"
+command -v gpg >/dev/null || { echo "gpg is needed: sudo apt install gnupg" >&2; exit 1; }
+command -v gh >/dev/null || { echo "gh is needed: sudo apt install gh, then gh auth login" >&2; exit 1; }
+[ ! -e "$BACKUP" ] || { echo "$BACKUP exists already: a key was made before. Remove it first if you mean to replace it." >&2; exit 1; }
+
+GNUPGHOME=$(mktemp -d)
+export GNUPGHOME
+trap 'rm -rf "$GNUPGHOME"' EXIT
+gpg --batch --quiet --passphrase '' --quick-gen-key "Cahier archive signing key" rsa4096 sign 5y
+FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+
+gpg --batch --armor --export-secret-keys "$FPR" | gh secret set APT_SIGNING_KEY --repo claeslander/debian-notes
+(umask 077 && gpg --batch --armor --export-secret-keys "$FPR" > "$BACKUP")
+gpg --batch --armor --export "$FPR" > "$ROOT/packaging/cahier-archive-keyring.asc"
+
+echo "Stored as the repository secret APT_SIGNING_KEY."
+echo "Backup of the private key: $BACKUP (put it somewhere safe, then delete it)."
+echo "Public key: packaging/cahier-archive-keyring.asc (commit it)."
+echo "Fingerprint: $FPR"

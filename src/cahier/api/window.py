@@ -30,6 +30,14 @@ class WindowApi:
         elif action == "fullscreen":
             self.win.toggle_fullscreen()
 
+    def reloadBehindPicture(self):
+        """Reload the page (a plugin with page code was turned on or off) behind a still picture of the window."""
+        self.win.reload_behind_picture()
+
+    def releasePicture(self):
+        """The reloaded page is drawn: the picture fades away."""
+        self.win.release_picture()
+
     def setDragRegions(self, regions):
         self.win.drag_regions = regions
 

@@ -1616,6 +1616,24 @@
     if (data.startAction === 'new-note') A.newNote();
     else if (data.firstRun) N.welcome.open({ first: true });
     N.plugins.emit('appReady', {});
+    reopenSettings();
+  }
+
+  // After a plugin with page code was turned on or off (plugins.js reloadPage): Settings again, on the same
+  // tab and scrolled the same way, then the window lets go of the still picture it showed meanwhile.
+  function reopenSettings() {
+    const saved = sessionStorage.getItem('cahier.reopenSettings');
+    if (!saved) return;
+    sessionStorage.removeItem('cahier.reopenSettings');
+    const { tab, scrolled } = JSON.parse(saved);
+    settingsTab = tab;
+    openSettings();
+    const sheet = document.querySelector('.settings-sheet');
+    for (const [path, top] of scrolled) {
+      const el = path ? sheet.querySelector(path) : sheet;
+      if (el) el.scrollTop = top;
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => N.send('releasePicture')));  // once it has been painted
   }
 
   boot().catch((err) => N.send('log', 'boot failed', String(err && err.stack || err)));

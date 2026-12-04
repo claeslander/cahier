@@ -2,8 +2,8 @@
 """The project's writing rules, checked instead of only written down:
 
   * no em dash (U+2014) anywhere: use a comma, colon, parentheses or a hyphen;
-  * no AI attribution trailers ("Co-Authored-By" naming an AI, "Generated with ...") in files or
-    commit messages.
+  * no lines crediting a tool instead of a person ("Co-Authored-By" or "Generated with" naming a code
+    generator) in files or commit messages.
 
     python3 tools/check_text.py              every file in the repository (tracked, and new unignored ones)
     python3 tools/check_text.py --message F  a commit message (the commit-msg hook)
@@ -32,7 +32,7 @@ def problems(text):
         if EM_DASH in line:
             out.append((no, "an em dash: use a comma, colon, parentheses or a hyphen"))
         if ATTRIBUTION.search(line):
-            out.append((no, "an AI attribution line: leave it out"))
+            out.append((no, "a line crediting a tool: leave it out"))
     return out
 
 

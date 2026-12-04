@@ -15,7 +15,7 @@ it stays compatible, and a new major version is announced with a deprecation per
 | `main` | web: no, native: unless it has `page` | The `.js` file (web) or the `.py` file (native) |
 | `script` | no | Native only: a `.js` web part, sandboxed like a web plugin |
 | `page`, `pageStyles` | no | Native only: `.js` and `.css` files that run in the app's own page, trusted (the iCloud plugin's place, the Math plugin's formulas). The page's security policy names exactly these files; other files of the plugin, such as fonts its styles name, are served too. Turning such a plugin on or off reloads the page. Page code can extend the editor with `N.editor.extend({...})` (see `editor.js`) |
-| `enabledByDefault` | no | `true`: on until turned off. Only for plugins shipped with Cahier; an installed plugin always starts off |
+| `beta` | no | `true`: marked Beta in Settings → Plugins, for a plugin that is still being finished |
 | `styles` | no | `.css` files for your blocks |
 | `description`, `author`, `license`, `homepage` | no | Shown in Settings; `homepage` must be `https://` |
 | `permissions` | no | See the guide |

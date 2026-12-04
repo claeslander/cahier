@@ -1,13 +1,14 @@
 {
   "id": "io.github.claeslander.cahier.productivity",
   "name": "Productivity",
+  "beta": true,
   "version": "1.0.0",
   "api": 1,
   "runtime": "native",
   "main": "plugin.py",
   "page": ["page.js", "tasks.js"],
   "pageStyles": ["page.css"],
-  "description": "Build a workspace out of your notes: toggles, callouts and dividers; type @ for a date or a link to a note; every open to-do in one Tasks view, by when it's due (Ctrl+Alt+A); templates, and today's note (Ctrl+Alt+D).",
+  "description": "Beta: still being finished, so it may change. Build a workspace out of your notes: toggles, callouts and dividers; type @ for a date or a link to a note; every open to-do in one Tasks view, by when it's due (Ctrl+Alt+A); templates, and today's note (Ctrl+Alt+D).",
   "author": "Cahier",
   "license": "MIT",
   "homepage": "https://github.com/claeslander/debian-notes"

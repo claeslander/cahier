@@ -30,3 +30,17 @@ test('the core page has no iCloud of its own: it all comes from the plugin', asy
   for (const id of ['icloud-pane', 'icloud-banner', 'icloud-freeze', 'importer.js']) assert(!html.includes(id), `${id} is still in the page`);
   assert(document.getElementById('icloud-pane'), 'the plugin did not add its pane');
 });
+
+test('with only Local, an empty sidebar toolbar row shrinks so the folders start at the top', () => {
+  const bar = document.querySelector('#sidebar .sidebar-toolbar');
+  const tall = bar.getBoundingClientRect().height;
+  document.body.classList.add('single-part');
+  try {
+    const empty = bar.querySelector('.traffic').classList.contains('empty');
+    const h = bar.getBoundingClientRect().height;
+    if (empty) assert(h < 20, `still ${h}px high`);
+    else eq(h, tall, 'the row with the window buttons keeps its height');
+  } finally {
+    document.body.classList.remove('single-part');
+  }
+});

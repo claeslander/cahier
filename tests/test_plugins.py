@@ -40,7 +40,7 @@ class ManifestTest(unittest.TestCase):
             (manifest(main="main.py"), ".js"),
             (manifest(runtime="native"), '"main"'),
             (manifest(runtime="native", page=["p.css"]), ".js"),
-            (manifest(enabledByDefault="yes"), "true or false"),
+            (manifest(beta="yes"), "true or false"),
             (manifest(permissions=["root"]), "Unknown permission"),
             (manifest(permissions=["network:*"]), "name a host"),
             (manifest(homepage="http://x.org"), "https"),
@@ -120,14 +120,12 @@ class HostTest(unittest.TestCase):
         h.set_enabled("org.example.test", True)
         self.assertTrue(PluginHost(self.store).is_enabled(PluginHost(self.store).plugins["org.example.test"]))
 
-    def test_only_shipped_plugins_may_start_on(self):
-        self.make(self.system, "a", enabledByDefault=True)
+    def test_every_plugin_starts_off(self):
+        self.make(self.system, "a", enabledByDefault=True)  # an unknown key: ignored, it can't turn a plugin on
+        self.make(os.path.join(self.store.data_dir, "plugins"), "u", id="org.example.user")
         h = PluginHost(self.store)
-        self.assertTrue(h.is_enabled(h.plugins["org.example.test"]))
-        h.set_enabled("org.example.test", False)
-        self.assertFalse(PluginHost(self.store).is_enabled(PluginHost(self.store).plugins["org.example.test"]))
-        self.make(os.path.join(self.store.data_dir, "plugins"), "u", id="org.example.user", enabledByDefault=True)
-        self.assertFalse(PluginHost(self.store).is_enabled(PluginHost(self.store).plugins["org.example.user"]))
+        self.assertFalse(h.is_enabled(h.plugins["org.example.test"]))
+        self.assertFalse(h.is_enabled(h.plugins["org.example.user"]))
 
     def test_native_plugin_with_only_page_code(self):
         self.make(self.system, "p", runtime="native", page=["page.js"])

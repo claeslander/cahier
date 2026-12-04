@@ -151,9 +151,9 @@ class PluginHost:
             return False
         choice = self._enabled_map().get(plugin.id)
         if choice is None:
-            # A folder you load yourself starts on, and so do first-party plugins that say so; others off.
-            # Only plugins shipped with Cahier may start on: an installed one is the user's choice.
-            return plugin.origin == "developer" or (plugin.origin in ("system", "builtin") and plugin.manifest["enabledByDefault"])
+            # Every plugin is off until the user turns it on, those shipped with Cahier included; only a
+            # folder you load yourself (Load Plugin from Folder) starts on, since loading it is that choice.
+            return plugin.origin == "developer"
         return bool(choice)
 
     def needs_trust(self, plugin):
