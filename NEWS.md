@@ -11,7 +11,7 @@
   notes, backlinks and a graph), Productivity (beta: toggles, callouts, dates, a Tasks view, templates,
   today's note), and importers for Obsidian, Notion, Evernote and Google Keep.
 - On a first start, Cahier asks which notes app you're coming from and brings your notes along.
-- Install with apt from Cahier's own signed repository, or from the `.deb` on each release.
+- Install or update in one line, from the `.deb` on each release, with apt bringing the dependencies.
 - Checklist boxes are rounded squares; a click beside a note's text keeps the cursor in the note.
 
 ## 0.1.0 (2026-10-10)

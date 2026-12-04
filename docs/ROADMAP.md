@@ -12,7 +12,7 @@ What is planned for Cahier, and what has to happen before its first release. Wha
   (beta) and importers for Obsidian, Notion, Evernote and Google Keep.
 - A look that follows the desktop (the System style), with the original look as the Classic style.
 - `tools/check`, page tests in the real app, CI on Debian stable, Debian testing and Ubuntu, and a
-  release workflow that publishes the `.deb` and Cahier's APT repository.
+  release workflow that publishes the `.deb` with a one-line installer.
 
 ## Before the first release
 
@@ -35,7 +35,8 @@ What is planned for Cahier, and what has to happen before its first release. Wha
   first-party plugin, so software centres list them.
 - A GSettings policy for distributions and administrators: plugins allowed or not, user-installed and
   full-access plugins allowed or not, the marketplace on or off and its address.
-- Flathub, alongside the Debian route.
+- Flathub, alongside the Debian route. Until then, updates come from running the one-line install again;
+  an update check inside the app (it compares with the latest GitHub release) could say when there is one.
 - User help inside the app (shortcuts and features), next to the README.
 
 **Removed before the first release.** The app had one user before its rename, who has been moved over.
@@ -108,6 +109,3 @@ Repository settings that can't be done from the code:
   required.
 - Turn on private vulnerability reporting (Settings → Code security), which `SECURITY.md` points to.
 - A signing key for release tags (`git config user.signingkey`), used by `tools/release`.
-- The APT repository, once: `tools/apt-signing-key` (stores the repository's signing key as the secret
-  `APT_SIGNING_KEY`, with a backup for you to keep safe), and GitHub Pages set to deploy from GitHub
-  Actions. Every release after that publishes the repository (`.github/workflows/release.yml`).

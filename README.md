@@ -97,24 +97,18 @@ in, so iCloud opens instantly. Quit for real with <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
 Cahier runs on Debian 12 and newer, Ubuntu 22.04 and newer, and other distributions with GTK 3 and
 WebKitGTK 4.1.
 
-**With apt** (Debian, Ubuntu, Linux Mint, Pop!_OS and others):
+**In one line** (Debian, Ubuntu, Linux Mint, Pop!_OS and others):
 
 ```sh
-wget -qO- https://claeslander.github.io/debian-notes/install.sh | sh
+wget -qO- https://github.com/claeslander/debian-notes/releases/latest/download/install.sh | sh
 ```
 
-This adds Cahier's signed repository and installs the app; updates then come with your system's own.
-The same by hand:
+This downloads the newest release and installs it with apt, dependencies included. Run the same line
+again to update. To remove Cahier: `sudo apt remove cahier`.
 
-```sh
-sudo wget -qO /usr/share/keyrings/cahier-archive-keyring.gpg https://claeslander.github.io/debian-notes/cahier-archive-keyring.gpg
-printf 'Types: deb\nURIs: https://claeslander.github.io/debian-notes\nSuites: stable\nComponents: main\nSigned-By: /usr/share/keyrings/cahier-archive-keyring.gpg\n' | sudo tee /etc/apt/sources.list.d/cahier.sources
-sudo apt update && sudo apt install cahier
-```
-
-**One package file:** download the `.deb` from the
+**Or by hand:** download the `.deb` from the
 [latest release](https://github.com/claeslander/debian-notes/releases/latest) and open it, or run
-`sudo apt install ./cahier_*_all.deb`. It doesn't update itself.
+`sudo apt install ./cahier_*_all.deb`.
 
 Then open **Cahier** from your app grid, or run `cahier`.
 

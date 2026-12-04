@@ -1,16 +1,14 @@
 #!/bin/sh
-# Installs Cahier from its APT repository, on Debian, Ubuntu and the distributions built on them:
+# Installs the newest Cahier, or updates to it, on Debian, Ubuntu and the distributions built on them:
 #
-#   wget -qO- https://claeslander.github.io/debian-notes/install.sh | sh
+#   wget -qO- https://github.com/claeslander/debian-notes/releases/latest/download/install.sh | sh
 #
-# It adds the repository's signing key and the repository itself (so updates come with the system's
-# own), then installs the app. It asks for your password through sudo. To remove everything again:
-#   sudo apt remove cahier && sudo rm /etc/apt/sources.list.d/cahier.sources /usr/share/keyrings/cahier-archive-keyring.gpg
+# It downloads the .deb of the latest GitHub release and installs it with apt, which brings the
+# dependencies along. Run it again to update. It asks for your password through sudo.
+# To remove Cahier: sudo apt remove cahier
 set -eu
 
-REPO=${CAHIER_REPO:-https://claeslander.github.io/debian-notes}  # another address only for testing
-KEYRING=/usr/share/keyrings/cahier-archive-keyring.gpg
-SOURCES=/etc/apt/sources.list.d/cahier.sources
+RELEASES=https://api.github.com/repos/claeslander/debian-notes/releases/latest
 
 command -v apt-get >/dev/null || { echo "This installer is for Debian, Ubuntu and their relatives (it needs apt)." >&2; exit 1; }
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; else
@@ -24,16 +22,24 @@ fetch() {
   else echo "Needs wget or curl: sudo apt install wget" >&2; exit 1; fi
 }
 
-TMP=$(mktemp)
-trap 'rm -f "$TMP"' EXIT
-echo "Adding Cahier's signing key..."
-fetch "$REPO/cahier-archive-keyring.gpg" "$TMP"
-$SUDO install -m 644 "$TMP" "$KEYRING"
+DIR=$(mktemp -d)
+trap 'rm -rf "$DIR"' EXIT
+chmod 755 "$DIR"  # apt reads the file as its own unprivileged user
 
-echo "Adding Cahier's repository..."
-printf 'Types: deb\nURIs: %s\nSuites: stable\nComponents: main\nSigned-By: %s\n' "$REPO" "$KEYRING" | $SUDO tee "$SOURCES" >/dev/null
+# CAHIER_DEB_URL: another package address, only for testing this script.
+URL=${CAHIER_DEB_URL:-}
+if [ -z "$URL" ]; then
+  echo "Looking up the newest Cahier..."
+  fetch "$RELEASES" "$DIR/release.json"
+  URL=$(sed -n 's/.*"browser_download_url": *"\([^"]*_all\.deb\)".*/\1/p' "$DIR/release.json" | head -n 1)
+  [ -n "$URL" ] || { echo "The latest release has no .deb: see https://github.com/claeslander/debian-notes/releases" >&2; exit 1; }
+fi
 
-echo "Installing Cahier..."
+echo "Downloading ${URL##*/}..."
+fetch "$URL" "$DIR/cahier.deb"
+chmod 644 "$DIR/cahier.deb"
+
+echo "Installing..."
 $SUDO apt-get update >/dev/null
-$SUDO apt-get install -y cahier
+$SUDO apt-get install -y "$DIR/cahier.deb"
 echo "Done. Open Cahier from your app grid, or run: cahier"

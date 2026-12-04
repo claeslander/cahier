@@ -97,8 +97,8 @@ notes and the example plugins (`tests/page/run.py make_data`).
 1. Add a `## <version> (unreleased)` section to `NEWS.md`.
 2. `tools/release <version>`: checks everything, sets the version everywhere, commits and makes a signed
    tag. Push the commit and the tag.
-3. The tag starts `.github/workflows/release.yml`: the `.deb` on a GitHub release, then the APT
-   repository on GitHub Pages with every released version.
+3. The tag starts `.github/workflows/release.yml`: the `.deb` and `packaging/install.sh` on a GitHub
+   release. The one-line install in the README always takes the newest release.
 
 ### Change the look
 
