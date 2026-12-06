@@ -93,8 +93,6 @@ None of this ships:
 
 ## Known issues
 
-- The old app-grid launcher `org.debiannotes.Notes.desktop` of a development installation points at
-  `bin/debian-notes`, which exists only on `main`.
 - iCloud can break whenever Apple changes iCloud.com; the plugin keeps that away from the core.
 
 ## For the maintainer
