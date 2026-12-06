@@ -1,6 +1,6 @@
 # News
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-06)
 
 - The app is now called Cahier.
 - Plugins: web plugins in a sandbox, native plugins with full access, Settings → Plugins, a command

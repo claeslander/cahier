@@ -41,9 +41,18 @@
     <binary>cahier</binary>
   </provides>
   <releases>
-    <release version="0.2.0" date="2026-12-03">
+    <release version="0.2.0" date="2026-12-06">
       <description>
-        <p>The app is now called Cahier, with plugins, a command palette and a safer page.</p>
+        <ul>
+          <li>The app is now called Cahier.</li>
+          <li>Plugins: web plugins in a sandbox, native plugins with full access, Settings → Plugins, a command palette (Ctrl+Shift+P), and documentation for writing your own.</li>
+          <li>A new look that follows the desktop: its window buttons, font, accent colour and icon theme.</li>
+          <li>Every dialog can be moved; Tab and Shift+Tab in lists work reliably.</li>
+          <li>Plugins that come with Cahier, off until turned on: iCloud Notes, Math, Linked Notes (links between notes that follow a renamed note, backlinks and a graph), Productivity (beta: toggles, callouts, dates, a Tasks view, templates, today&#x27;s note), and importers for Obsidian, Notion, Evernote and Google Keep.</li>
+          <li>On a first start, Cahier asks which notes app you&#x27;re coming from and brings your notes along.</li>
+          <li>Install or update in one line, from the `.deb` on each release, with apt bringing the dependencies.</li>
+          <li>Checklist boxes are rounded squares; a click beside a note&#x27;s text keeps the cursor in the note.</li>
+        </ul>
       </description>
     </release>
     <release version="0.1.0" date="2026-10-10"/>
