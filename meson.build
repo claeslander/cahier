@@ -12,7 +12,7 @@ python = import('python').find_installation('python3')
 # The Python package and the page, in /usr/share/cahier (architecture-independent).
 install_subdir('src/cahier',
   install_dir: pkgdatadir,
-  exclude_directories: get_option('bundled_dictionaries') ? ['__pycache__', 'api/__pycache__'] : ['__pycache__', 'api/__pycache__', 'dictionaries'],
+  exclude_directories: get_option('bundled_dictionaries') ? ['__pycache__', 'api/__pycache__', 'plugins/__pycache__', 'store/__pycache__'] : ['__pycache__', 'api/__pycache__', 'plugins/__pycache__', 'store/__pycache__', 'dictionaries'],
 )
 
 # The first-party plugins (importers), in /usr/share/cahier/plugins: off until turned on in Settings.

@@ -36,7 +36,7 @@ packaging/install-local.sh        # add it to your app grid (--uninstall to remo
 | --- | --- |
 | `src/cahier/app.py`, `window.py` | The application and its window |
 | `src/cahier/api/` | Methods the page calls (`N.call`), one file per area |
-| `src/cahier/store.py` | SQLite storage and numbered migrations |
+| `src/cahier/store/` | SQLite storage: `Store` in `__init__.py`, an area per module (folders, notes, imports, versions, settings), the schema and numbered migrations in `schema.py` |
 | `src/cahier/notetext.py` | Reads a stored note's lines, links, checklist items and dates |
 | `src/cahier/plugins/` | Plugin manifests, discovery, services, native runtime |
 | `src/cahier/web/js/` | The page: `app.js` (state, navigation), with `noteactions.js`, `menus.js`, `settings.js`, `locking.js`, `export.js` and `palette.js`; `editor.js` (the note), with `editor-lists.js`, `editor-tables.js`, `editor-attachments.js` and `editor-slash.js`; `registry.js` (extension points); `plugins.js` (plugin host) |
@@ -48,8 +48,8 @@ packaging/install-local.sh        # add it to your app grid (--uninstall to remo
 
 ## Rules that always hold
 
-- **Never lose a note.** Store changes come with a migration in `store.MIGRATIONS` (never edit one
-  that has shipped) and a test that old data survives (`tests/test_migrations.py`).
+- **Never lose a note.** Store changes come with a migration in `MIGRATIONS` (`store/schema.py`; never
+  edit one that has shipped) and a test that old data survives (`tests/test_migrations.py`).
 - **Don't change the locked-note format markers** in `crypto.py` (`DNLOCK1`,
   `debian-notes-password-check`): they are part of stored data.
 - **Plugins never touch internals.** They use the API in `docs/plugins/api.md`; a new capability is a new
@@ -81,7 +81,7 @@ notes and the example plugins (`tests/page/run.py make_data`).
 
 ### Change the database
 
-1. Add a function and a new number to `store.MIGRATIONS`.
+1. Add a function and a new number to `store/schema.py` (`MIGRATIONS`).
 2. Add a test that opens older data (the 0.1 fixture and a database at the previous version) and checks
    that everything is still there.
 

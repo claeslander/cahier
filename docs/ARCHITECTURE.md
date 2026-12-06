@@ -15,7 +15,7 @@ graph TD
     BRIDGE[bridge.py<br/>JSON bridge · token · scopes]
     SCHEME[scheme.py<br/>cahier:// notes-file:// notes-locked://]
     API[api/<br/>notes · locking · files · export · window · plugins]
-    STORE[store.py<br/>SQLite · migrations · linked sources · plugin data]
+    STORE[store/<br/>SQLite · migrations · linked sources · plugin data]
     ATT[attachments.py<br/>stored files and their URIs]
     CRYPTO[crypto.py<br/>locked notes]
     PLUG[plugins/<br/>manifest · host · native runtime]
@@ -109,7 +109,7 @@ own entries there; plugins use the same calls. The sanitizer's schema (`N.conver
   source registered as linked (`Store.register_source`; iCloud today) gives its notes `source` and
   `readOnly`.
 - `plugin_data(plugin_id, key, value)`: each plugin's storage.
-- `PRAGMA user_version` with the numbered steps in `store.MIGRATIONS`; never edit a step that shipped.
+- `PRAGMA user_version` with the numbered steps in `store/schema.py` (`MIGRATIONS`); never edit a step that shipped.
 
 ## Key decisions
 

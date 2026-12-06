@@ -84,8 +84,7 @@ None of this ships:
 
 ## Code
 
-- `store.py` (about 710 lines) into modules by area, as `app.js` and `editor.js` were.
-- Mutation testing (`mutmut`) on `store.py`, `crypto.py`, `attachments.py` and the plugin manifest, to
+- Mutation testing (`mutmut`) on `store/`, `crypto.py`, `attachments.py` and the plugin manifest, to
   find tests that can't fail.
 - Pixel comparison of screenshots, once the look is final, with approved images per distribution (fonts
   and rendering differ between them).
