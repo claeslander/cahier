@@ -1,4 +1,5 @@
-// Application controller: state, navigation, toolbar actions, menus, locking, settings.
+// Application controller: state, navigation, places, folders, search, the layout, shortcuts and boot. Actions
+// on notes, the toolbar menus, locking, settings and export are modules of their own, loaded after this file.
 (function (N) {
   const S = (N.state = {
     folders: [],
@@ -97,7 +98,7 @@
 
   N.onDesktopLook = (look) => { S.look = look; applyStyle(true); };
   N.onWindowActive = (active) => {
-    if (active) checkAutoLock();
+    if (active) A.checkAutoLock();
     body.classList.toggle('window-inactive', !active);
     if (!active) veiled = true;
     applyPrivacy();
@@ -300,7 +301,7 @@
     document.getElementById('note-date').textContent = N.date.long(n.updatedAt);
     if (n.locked && !S.lock.unlocked) {
       N.editor.unmount();
-      showLockedView();
+      A.showLockedView();
       updateToolbar();
       return;
     }
@@ -311,7 +312,7 @@
       if (err.message === 'locked') {
         S.lock.unlocked = false;
         N.editor.unmount();
-        showLockedView();
+        A.showLockedView();
         updateToolbar();
         return;
       }
@@ -331,9 +332,11 @@
   }
 
   A.noteSaved = function (meta) {
-    N.plugins.emit('noteSaved', { id: meta.id });
     const old = S.notes.get(meta.id);
     S.notes.set(meta.id, meta);
+    N.plugins.emit('noteSaved', { id: meta.id });
+    // Page code also learns whether the title changed (Linked Notes keeps link text current).
+    N.events.emit('noteSaved', { id: meta.id, title: meta.title, previousTitle: old ? old.title : null });
     if (meta.id === S.currentNoteId) document.getElementById('note-date').textContent = N.date.long(meta.updatedAt);
     N.notelist.render();
     N.notelist.updateSelection();
@@ -391,266 +394,6 @@
     if (i === -1) return order[0] ?? null;
     return order[i + 1] ?? order[i - 1] ?? null;
   }
-
-  // ------------------------------------------- undo for actions on notes
-  // Ctrl+Z outside the editor undoes moving, pinning, deleting, recovering and duplicating notes.
-
-  const undoStack = [];
-  const redoStack = [];
-
-  function record(label, undo, redo) {
-    undoStack.push({ label, undo, redo });
-    if (undoStack.length > 100) undoStack.shift();
-    redoStack.length = 0;
-  }
-
-  A.undo = async function () {
-    const step = undoStack.pop();
-    if (!step) { N.ui.toast('Nothing to undo'); return; }
-    await step.undo();
-    redoStack.push(step);
-    N.ui.toast(`Undo ${step.label}`);
-  };
-
-  A.redo = async function () {
-    const step = redoStack.pop();
-    if (!step) { N.ui.toast('Nothing to redo'); return; }
-    await step.redo();
-    undoStack.push(step);
-    N.ui.toast(`Redo ${step.label}`);
-  };
-
-  // Where notes are: folder, pin and Recently Deleted. Moves, pins, deletes and recovers only change these.
-  const placeOf = (ids) => ids.map((id) => S.notes.get(id)).filter(Boolean)
-    .map((n) => ({ id: n.id, folderId: n.folderId, pinned: n.pinned, deletedAt: n.deletedAt }));
-
-  async function putBack(places) {
-    if (N.editor.noteId() != null) await N.editor.flush();
-    const ids = [];
-    for (const p of places) {
-      if (!S.notes.has(p.id)) continue;  // deleted permanently since
-      S.notes.set(p.id, await N.call('restoreNoteState', p.id, p.folderId, p.pinned, p.deletedAt));
-      ids.push(p.id);
-    }
-    S.selection = new Set();
-    A.refresh();
-    const visible = N.notelist.order.filter((id) => ids.includes(id));
-    if (visible.length > 1) await showSelection(visible, visible[0]);
-    else await A.selectNote(visible[0] ?? (N.notelist.order.includes(S.currentNoteId) ? S.currentNoteId : N.notelist.order[0] ?? null), { force: true });
-  }
-
-  function recordPlaces(label, before) {
-    const after = placeOf(before.map((p) => p.id));
-    record(label, () => putBack(before), () => putBack(after));
-  }
-
-  A.deleteNote = async function (id = S.currentNoteId) {
-    const n = S.notes.get(id);
-    if (!n) return;
-    const before = placeOf([id]);
-    if (n.deletedAt) {
-      const ok = await N.ui.confirm('Are you sure you want to delete this note?',
-        "This note will be deleted immediately. You can't undo this action.", 'Delete', true);
-      if (!ok) return;
-    }
-    const next = neighbourOf(id);
-    if (N.editor.noteId() === id) {
-      await N.editor.flush();
-      N.editor.unmount();
-    }
-    if (n.deletedAt) {
-      await N.call('deleteNote', id, true);
-      S.notes.delete(id);
-    } else {
-      S.notes.set(id, await N.call('deleteNote', id, false));
-      recordPlaces('Delete', before);
-    }
-    const step = !n.deletedAt && undoStack[undoStack.length - 1];
-    if (S.currentNoteId === id) S.currentNoteId = null;
-    A.refresh();
-    if (S.view === 'gallery' && S.galleryOpen) { S.galleryOpen = false; applyLayout(); }
-    await A.selectNote(N.notelist.order.includes(next) ? next : N.notelist.order[0] ?? null, { force: true });
-    if (step) N.ui.toast(`“${n.title || 'New Note'}” moved to Recently Deleted`, { label: 'Undo', run: () => undoStep(step) });
-  };
-
-  // Undo one recorded step from a toast's Undo button, also when other steps came after it.
-  async function undoStep(step) {
-    const i = undoStack.lastIndexOf(step);
-    if (i === -1) return;
-    undoStack.splice(i, 1);
-    await step.undo();
-    redoStack.push(step);
-  }
-
-  A.recoverNote = async function (id = S.currentNoteId) {
-    const n = S.notes.get(id);
-    if (!n || !n.deletedAt) return;
-    const next = neighbourOf(id);
-    const before = placeOf([id]);
-    S.notes.set(id, await N.call('recoverNote', id));
-    recordPlaces('Recover', before);
-    A.refresh();
-    if (S.scope.type === 'trash') await A.selectNote(N.notelist.order.includes(next) ? next : N.notelist.order[0] ?? null, { force: true });
-    else await openNote(id);
-    N.ui.toast('Note recovered');
-  };
-
-  A.moveNote = async function (id, folderId) {
-    const n = S.notes.get(id);
-    if (!n || (n.folderId === folderId && !n.deletedAt)) return;
-    if (n.readOnly) { readOnlyToast(); return; }
-    if (N.editor.noteId() === id) await N.editor.flush();
-    const next = neighbourOf(id);
-    const before = placeOf([id]);
-    S.notes.set(id, await N.call('moveNote', id, folderId));
-    recordPlaces('Move', before);
-    A.refresh();
-    if (id === S.currentNoteId && !N.notelist.order.includes(id)) {
-      await A.selectNote(N.notelist.order.includes(next) ? next : N.notelist.order[0] ?? null);
-    } else if (id === S.currentNoteId) {
-      await openNote(id);
-    }
-    const f = S.folders.find((x) => x.id === folderId);
-    N.ui.toast(`Moved to “${f ? f.name : 'Notes'}”`);
-  };
-
-  A.togglePin = async function (id = S.currentNoteId) {
-    const n = S.notes.get(id);
-    if (!n || n.deletedAt) return;
-    if (n.readOnly) { readOnlyToast(); return; }
-    const before = placeOf([id]);
-    S.notes.set(id, await N.call('setPinned', id, !n.pinned));
-    recordPlaces(n.pinned ? 'Unpin' : 'Pin', before);
-    N.notelist.render();
-  };
-
-  A.duplicateNote = async function (id = S.currentNoteId) {
-    if (N.editor.noteId() === id) await N.editor.flush();
-    const meta = await N.call('duplicateNote', id);
-    S.notes.set(meta.id, meta);
-    let copy = meta;
-    record('Duplicate', async () => {
-      const cur = S.notes.get(copy.id);
-      if (!cur) return;
-      if (N.editor.noteId() === copy.id) { await N.editor.flush(); N.editor.unmount(); }
-      const edited = (S.notes.get(copy.id) || cur).updatedAt !== copy.updatedAt;
-      // An untouched copy simply disappears; one edited since goes to Recently Deleted, so nothing is lost.
-      if (edited) S.notes.set(copy.id, await N.call('deleteNote', copy.id, false));
-      else { await N.call('deleteNote', copy.id, true); S.notes.delete(copy.id); }
-      if (S.currentNoteId === copy.id) S.currentNoteId = null;
-      A.refresh();
-      await A.selectNote(N.notelist.order.includes(id) ? id : N.notelist.order[0] ?? null, { force: true });
-    }, async () => {
-      if (!S.notes.has(id)) return;
-      copy = await N.call('duplicateNote', id);
-      S.notes.set(copy.id, copy);
-      A.refresh();
-      await A.selectNote(copy.id);
-    });
-    A.refresh();
-    await A.selectNote(meta.id);
-  };
-
-  // ------------------------------------------------------ multi-selection
-
-  async function showSelection(ids, anchor = S.currentNoteId) {
-    await leaveCurrent();  // may discard an empty new note
-    ids = ids.filter((id) => S.notes.has(id));
-    if (ids.length < 2) { await A.selectNote(ids[0] ?? null, { force: true }); return; }
-    N.editor.unmount();
-    S.selection = new Set(ids);
-    S.currentNoteId = anchor;
-    document.getElementById('multi-title').textContent = `${ids.length} Notes Selected`;
-    showView('multi');
-    N.notelist.updateSelection();
-    updateToolbar();
-  }
-
-  A.selectAll = () => showSelection(N.notelist.order.slice());
-
-  A.toggleSelect = function (id) {
-    const ids = new Set(S.selection.size > 1 ? S.selection : S.currentNoteId != null ? [S.currentNoteId] : []);
-    if (ids.has(id)) ids.delete(id); else ids.add(id);
-    const list = N.notelist.order.filter((x) => ids.has(x));
-    return list.length > 1 ? showSelection(list, id) : A.selectNote(list[0] ?? id, { force: true });
-  };
-
-  A.selectRange = function (id) {
-    const order = N.notelist.order;
-    const a = order.indexOf(S.currentNoteId);
-    const b = order.indexOf(id);
-    if (a === -1 || b === -1 || a === b) return A.selectNote(id);
-    return showSelection(order.slice(Math.min(a, b), Math.max(a, b) + 1), S.currentNoteId);
-  };
-
-  A.deleteNotes = async function (ids) {
-    if (ids.length === 1 && S.selection.size < 2) return A.deleteNote(ids[0]);
-    const notes = ids.map((id) => S.notes.get(id)).filter(Boolean);
-    if (!notes.length) return;
-    if (notes.some((n) => n.deletedAt)) {
-      const ok = await N.ui.confirm(`Are you sure you want to delete ${notes.length} notes?`,
-        "Notes in Recently Deleted are deleted immediately. You can't undo this action.", 'Delete', true);
-      if (!ok) return;
-    }
-    if (ids.includes(N.editor.noteId())) { await N.editor.flush(); N.editor.unmount(); }
-    const before = placeOf(notes.filter((n) => !n.deletedAt).map((n) => n.id));
-    for (const n of notes) {
-      if (n.deletedAt) { await N.call('deleteNote', n.id, true); S.notes.delete(n.id); }
-      else S.notes.set(n.id, await N.call('deleteNote', n.id, false));
-    }
-    if (before.length) recordPlaces('Delete', before);
-    S.selection = new Set();
-    S.currentNoteId = null;
-    A.refresh();
-    await A.selectNote(N.notelist.order[0] ?? null, { force: true });
-  };
-  A.deleteSelected = () => A.deleteNotes(N.notelist.order.filter((id) => S.selection.has(id)));
-
-  A.moveNotes = async function (ids, folderId) {
-    if (ids.length === 1 && S.selection.size < 2) return A.moveNote(ids[0], folderId);
-    const movable = ids.map((id) => S.notes.get(id)).filter((n) => n && !n.readOnly);
-    if (!movable.length) { readOnlyToast(); return; }
-    if (ids.includes(N.editor.noteId())) await N.editor.flush();
-    const before = placeOf(movable.map((n) => n.id));
-    for (const n of movable) S.notes.set(n.id, await N.call('moveNote', n.id, folderId));
-    recordPlaces('Move', before);
-    S.selection = new Set();
-    A.refresh();
-    await A.selectNote(N.notelist.order.includes(S.currentNoteId) ? S.currentNoteId : N.notelist.order[0] ?? null, { force: true });
-    const f = S.folders.find((x) => x.id === folderId);
-    const skipped = ids.length - movable.length;
-    N.ui.toast(`Moved ${movable.length} ${movable.length === 1 ? 'note' : 'notes'} to “${f ? f.name : 'Notes'}”` +
-      (skipped ? `. ${skipped} read-only ${skipped === 1 ? 'note stays' : 'notes stay'} where ${skipped === 1 ? 'it is' : 'they are'}` : ''));
-  };
-
-  async function recoverSelected() {
-    const ids = [...S.selection];
-    const before = placeOf(ids);
-    for (const id of ids) S.notes.set(id, await N.call('recoverNote', id));
-    recordPlaces('Recover', before);
-    S.selection = new Set();
-    A.refresh();
-    await A.selectNote(N.notelist.order[0] ?? null, { force: true });
-    N.ui.toast(`${ids.length} notes recovered`);
-  }
-
-  A.selectionMenuItems = function () {
-    const ids = N.notelist.order.filter((id) => S.selection.has(id));
-    const notes = ids.map((id) => S.notes.get(id)).filter(Boolean);
-    const count = `${notes.length} Notes`;
-    if (notes.every((n) => n.deletedAt)) {
-      return [
-        { label: `Recover ${count}`, action: () => recoverSelected() },
-        '-',
-        { label: `Delete ${count} Permanently…`, danger: true, action: () => A.deleteSelected() },
-      ];
-    }
-    return N.menus.build('selection', [
-      ...(notes.some((n) => !n.readOnly) ? [{ label: 'Move to', icon: 'folder', submenu: folderMenu((f) => A.moveNotes(ids, f.id)) }, '-'] : []),
-      N.menus.SLOT,
-      { label: `Delete ${count}`, icon: 'trash', shortcut: 'Ctrl+⌫', action: () => A.deleteSelected() },
-    ], { noteIds: ids });
-  };
 
   // ------------------------------------------------------------- places
   // The places at the top left (registry.js): Local, and any a plugin adds. A place with a view of its own
@@ -712,7 +455,7 @@
     }
     return [
       { label: n.pinned ? 'Unpin Note' : 'Pin Note', icon: 'pinOutline', action: () => A.togglePin(id) },
-      { label: n.locked ? 'Remove Lock' : 'Lock Note', icon: 'lock', shortcut: 'Ctrl+L', action: () => (n.locked ? removeLock(id) : lockNote(id)) },
+      { label: n.locked ? 'Remove Lock' : 'Lock Note', icon: 'lock', shortcut: 'Ctrl+L', action: () => (n.locked ? A.removeLock(id) : A.lockNote(id)) },
       '-',
       { label: 'Move to', icon: 'folder', submenu: folderMenu((f) => A.moveNote(id, f.id), n.folderId) },
       { label: 'Duplicate Note', action: () => A.duplicateNote(id) },
@@ -816,503 +559,8 @@
     if (reselect && had) A.setScope(S.scope, { keepNote: true });
   }
 
-  // ------------------------------------------------------------- locking
 
-  function showLockedView() {
-    showView('locked');
-    document.getElementById('unlock-hint').hidden = true;
-    const input = document.getElementById('unlock-input');
-    input.value = '';
-    requestAnimationFrame(() => input.focus());  // once it is shown
-  }
-
-  async function createPassword() {
-    const r = await N.ui.sheet({
-      icon: 'lockLarge',
-      title: 'Create a password for locked notes',
-      message: "Locked notes are encrypted with this password. If you forget it, you can't view your locked notes.",
-      fields: [
-        { name: 'pw', type: 'password', placeholder: 'Password' },
-        { name: 'verify', type: 'password', placeholder: 'Verify' },
-        { name: 'hint', placeholder: 'Hint (recommended)' },
-      ],
-      buttons: [{ label: 'Cancel', value: null }, { label: 'Set Password', value: 'ok', primary: true }],
-      validate: (_b, v) => (!v.pw ? 'Enter a password.' : v.pw !== v.verify ? "The passwords don't match." : null),
-    });
-    if (r.button !== 'ok') return false;
-    await N.call('setLockPassword', r.values.pw, r.values.hint);
-    S.lock = { configured: true, unlocked: true, hint: r.values.hint };
-    return true;
-  }
-
-  async function askPassword() {
-    const r = await N.ui.sheet({
-      icon: 'lockLarge',
-      title: 'Enter the notes password',
-      message: S.lock.hint ? `Hint: ${S.lock.hint}` : '',
-      fields: [{ name: 'pw', type: 'password', placeholder: 'Password' }],
-      buttons: [{ label: 'Cancel', value: null }, { label: 'OK', value: 'ok', primary: true }],
-      validate: async (_b, v) => ((await N.call('unlock', v.pw)) ? null : 'Wrong password. Try again.'),
-    });
-    if (r.button !== 'ok') return false;
-    S.lock.unlocked = true;
-    return true;
-  }
-
-  async function ensureUnlocked() {
-    if (!S.lock.configured) return createPassword();
-    if (S.lock.unlocked) return true;
-    return askPassword();
-  }
-
-  async function lockNote(id = S.currentNoteId) {
-    const n = S.notes.get(id);
-    if (!n || n.locked || n.deletedAt) return;
-    if (n.readOnly) { readOnlyToast(); return; }
-    if (!(await ensureUnlocked())) return;
-    if (N.editor.noteId() !== id) await A.selectNote(id);
-    if (!(await N.editor.flush())) return;  // not over edits that are still waiting to be saved
-    const meta = await N.call('lockNote', id, N.editor.serialize());
-    S.notes.set(id, meta);
-    await openNote(id);  // its photos and files now point at their encrypted copies
-    A.refresh();
-    N.notelist.updateSelection();
-    N.ui.toast('Note locked');
-  }
-
-  async function removeLock(id = S.currentNoteId) {
-    const n = S.notes.get(id);
-    if (!n || !n.locked) return;
-    if (!(await ensureUnlocked())) return;
-    if (!(await N.editor.flush())) return;
-    const res = await N.call('removeLock', id);
-    S.notes.set(id, res.meta);
-    if (N.editor.noteId() !== id) await A.selectNote(id, { force: true });
-    else await openNote(id);
-    const meta = await N.call('saveNote', id, N.editor.serialize());
-    A.noteSaved(meta);
-    updateToolbar();
-    N.ui.toast('Lock removed');
-  }
-
-  async function closeLockedNotes() {
-    await N.editor.flush();
-    await N.call('closeLockedNotes');
-    S.lock.unlocked = false;
-    const n = currentNote();
-    if (n && n.locked) await openNote(n.id);
-    updateToolbar();
-  }
-
-  // Unlocked notes lock again after 5 minutes without typing or clicking in the app.
-  // A timestamp rather than one long timeout: WebKit throttles timers in a hidden window, so the
-  // check also runs when the window comes back.
-  let lastActivity = Date.now();
-  const AUTO_LOCK_MS = 5 * 60000;
-
-  function noteActivity() { lastActivity = Date.now(); }
-
-  function checkAutoLock() {
-    if (!S.lock.unlocked || Date.now() - lastActivity < AUTO_LOCK_MS) return;
-    closeLockedNotes();
-  }
-
-  async function changePassword() {
-    const r = await N.ui.sheet({
-      icon: 'lockLarge',
-      title: 'Change Password',
-      fields: [
-        { name: 'old', type: 'password', placeholder: 'Old password' },
-        { name: 'pw', type: 'password', placeholder: 'New password' },
-        { name: 'verify', type: 'password', placeholder: 'Verify' },
-        { name: 'hint', placeholder: 'Hint (recommended)' },
-      ],
-      buttons: [{ label: 'Cancel', value: null }, { label: 'Change Password', value: 'ok', primary: true }],
-      validate: async (_b, v) => {
-        if (!v.pw) return 'Enter a new password.';
-        if (v.pw !== v.verify) return "The passwords don't match.";
-        return (await N.call('changeLockPassword', v.old, v.pw, v.hint)) ? null : 'The old password is incorrect.';
-      },
-    });
-    if (r.button === 'ok') {
-      S.lock.hint = r.values.hint;
-      S.lock.unlocked = true;
-      N.ui.toast('Password changed');
-    }
-  }
-
-  // -------------------------------------------------------- toolbar menus
-
-  function formatPopover(anchor) {
-    const st = N.editor.state();
-    const content = N.el(`
-      <div class="fmt">
-        <div class="fmt-title">Format</div>
-        <div class="fmt-styles">
-          <button data-style="title" class="fs-title">Title</button>
-          <button data-style="heading" class="fs-heading">Heading</button>
-          <button data-style="subheading" class="fs-subheading">Subheading</button>
-          <button data-style="body" class="fs-body">Body</button>
-          <button data-style="mono" class="fs-mono">Monostyled</button>
-        </div>
-        <div class="fmt-group fmt-inline">
-          <button data-inline="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-          <button data-inline="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-          <button data-inline="underline" title="Underline (Ctrl+U)"><u>U</u></button>
-          <button data-inline="strike" title="Strikethrough"><s>S</s></button>
-          <button data-inline="superscript" title="Superscript (Ctrl+Alt+=)"><span>x<sup>2</sup></span></button>
-          <button data-inline="subscript" title="Subscript (Ctrl+Alt+-)"><span>x<sub>2</sub></span></button>
-        </div>
-        <div class="fmt-row">
-          <div class="fmt-group">
-            <button data-list="bullet" title="Bulleted List (Ctrl+Shift+7)">${N.icon('bulleted')}</button>
-            <button data-list="dashed" title="Dashed List (Ctrl+Shift+8)">${N.icon('dashed')}</button>
-            <button data-list="numbered" title="Numbered List (Ctrl+Shift+9)">${N.icon('numbered')}</button>
-          </div>
-          <div class="fmt-group">
-            <button data-cmd="outdent" title="Decrease Indent (Ctrl+[)">${N.icon('outdent')}</button>
-            <button data-cmd="indent" title="Increase Indent (Ctrl+])">${N.icon('indent')}</button>
-          </div>
-          <div class="fmt-group">
-            <button data-cmd="quote" title="Block Quote (Ctrl+')">${N.icon('quote')}</button>
-          </div>
-        </div>
-        <div class="fmt-colors">
-          <button data-color="" class="fc-none" title="Default colour"></button>
-          <button data-color="#af52de" style="--c:#af52de" title="Purple"></button>
-          <button data-color="#ff2d55" style="--c:#ff2d55" title="Pink"></button>
-          <button data-color="#ff9500" style="--c:#ff9500" title="Orange"></button>
-          <button data-color="#00c7be" style="--c:#00c7be" title="Mint"></button>
-          <button data-color="#0a84ff" style="--c:#0a84ff" title="Blue"></button>
-        </div>
-      </div>`);
-    const sync = () => {
-      const s = N.editor.state();
-      N.$$('[data-style]', content).forEach((b) => b.classList.toggle('active', b.dataset.style === s.style));
-      N.$$('[data-inline]', content).forEach((b) => b.classList.toggle('active', !!s[b.dataset.inline]));
-      N.$$('[data-list]', content).forEach((b) => b.classList.toggle('active', b.dataset.list === s.list));
-      N.$('[data-cmd="quote"]', content).classList.toggle('active', s.quote);
-    };
-    content.addEventListener('mousedown', (e) => e.preventDefault());
-    content.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.style) N.editor.setStyle(b.dataset.style);
-      else if (b.dataset.inline) N.editor.toggleInline(b.dataset.inline);
-      else if (b.dataset.list) N.editor.toggleList(b.dataset.list);
-      else if (b.dataset.cmd === 'indent') N.editor.indent();
-      else if (b.dataset.cmd === 'outdent') N.editor.outdent();
-      else if (b.dataset.cmd === 'quote') N.editor.toggleQuote();
-      else if (b.dataset.color !== undefined) N.editor.setColor(b.dataset.color);
-      sync();
-    });
-    N.ui.popover(anchor, content, { className: 'format-popover' });
-    void st;
-    sync();
-  }
-
-  // The GTK file chooser, run from Python: it copies the chosen files into the attachments folder.
-  async function pickFiles(imagesOnly, range) {
-    range = range || N.editor.saveRange();
-    N.editor.insertAttachments(await N.call('chooseAttachments', imagesOnly, N.editor.noteId()), range);
-  }
-
-  A.insertPhotos = () => pickFiles(true);
-  A.attachFile = () => pickFiles(false);
-
-  function mediaMenu(anchor) {
-    const range = N.editor.saveRange();
-    N.ui.menuFor(anchor, N.menus.build('media', [
-      { label: 'Photos…', icon: 'photo', action: () => pickFiles(true, range) },
-      { label: 'Attach File…', icon: 'paperclip', action: () => pickFiles(false, range) },
-      '-',
-      { label: 'Sketch', icon: 'pen', action: () => N.sketch() },
-    ], { noteId: S.currentNoteId, range }));
-  }
-
-  function lockMenu(anchor) {
-    const n = currentNote();
-    if (!n) return;
-    const items = [];
-    if (!n.locked) items.push({ label: 'Lock Note', shortcut: 'Ctrl+L', action: () => lockNote() });
-    else items.push({ label: 'Remove Lock', action: () => removeLock() });
-    if (S.lock.unlocked) items.push({ label: 'Close All Locked Notes', action: () => closeLockedNotes() });
-    if (S.lock.configured) items.push('-', { label: 'Change Password…', action: () => changePassword() });
-    N.ui.menuFor(anchor, items);
-  }
-
-  function shareMenu(anchor) {
-    N.ui.menuFor(anchor, N.menus.build('share', [
-      { label: 'Export as PDF…', icon: 'file', action: () => exportNote('pdf') },
-      { label: 'Export as HTML…', action: () => exportNote('html') },
-      { label: 'Export as Markdown…', action: () => exportNote('markdown') },
-      { label: 'Export as Plain Text…', action: () => exportNote('text') },
-      '-',
-      { label: 'Copy Note Text', action: () => copyText(N.editor.contentText()) },
-      { label: 'Copy as Markdown', action: () => copyText(N.convert.toMarkdown(N.editor.root())) },
-      '-',
-      { label: 'Print…', shortcut: 'Ctrl+P', action: () => N.send('print') },
-      ...versionMenuItems(),
-    ], { noteId: S.currentNoteId }));
-  }
-
-  function moreMenu(anchor) {
-    const sortBy = S.settings.sortBy || 'updated';
-    const setSort = (v) => { A.setSetting('sortBy', v); N.notelist.render(); };
-    N.ui.menuFor(anchor, N.menus.build('more', [
-      { label: 'New Folder', shortcut: 'Ctrl+Shift+N', action: () => A.newFolder() },
-      { label: 'Import Files…', action: () => importNotes() },
-      { label: 'Import from Another App…', action: () => N.welcome.open() },
-      {
-        label: 'Export All Notes', submenu: [
-          { label: 'As Markdown…', action: () => exportAll('md') },
-          { label: 'As HTML…', action: () => exportAll('html') },
-        ],
-      },
-      '-',
-      { label: 'View as List', checked: S.view === 'list', shortcut: 'Ctrl+1', action: () => setView('list') },
-      { label: 'View as Gallery', checked: S.view === 'gallery', shortcut: 'Ctrl+2', action: () => setView('gallery') },
-      {
-        label: 'Sort By', submenu: [
-          { label: 'Date Edited', checked: sortBy === 'updated', action: () => setSort('updated') },
-          { label: 'Date Created', checked: sortBy === 'created', action: () => setSort('created') },
-          { label: 'Title', checked: sortBy === 'title', action: () => setSort('title') },
-        ],
-      },
-      { label: 'Group by Date', checked: S.settings.groupByDate !== false, action: () => { A.setSetting('groupByDate', S.settings.groupByDate === false); N.notelist.render(); } },
-      N.menus.SLOT,
-      { label: 'Command Palette…', shortcut: 'Ctrl+Shift+P', action: () => A.openPalette && A.openPalette() },
-      { label: 'Settings…', shortcut: 'Ctrl+,', action: () => openSettings() },
-      { label: 'Keyboard Shortcuts', action: () => showShortcuts() },
-      { label: 'About Cahier', action: () => showAbout() },
-      '-',
-      { label: 'Quit Cahier', shortcut: 'Ctrl+Q', action: () => N.send('quitApp') },
-    ], { noteId: S.currentNoteId }));
-  }
-
-  // --------------------------------------------------------- export/import
-
-  async function exportNote(fmt) {
-    const n = currentNote();
-    if (!n || !N.editor.root()) return;
-    await N.editor.flush();
-    const root = N.editor.root();
-    const title = n.title || 'New Note';
-    let content = '';
-    if (fmt === 'html') content = N.convert.toHtmlDocument(title, root.innerHTML);
-    else if (fmt === 'markdown') content = N.convert.toMarkdown(root);
-    else if (fmt === 'text') content = N.editor.plainText();
-    const ok = await N.call('exportNote', fmt, content, title);
-    if (ok && fmt !== 'pdf') N.ui.toast('Note exported');
-  }
-
-  // Every note (not the Recently Deleted ones) as files in a new folder, with its folders as
-  // subfolders and its photos and files next to it: a copy that opens without the app.
-  // Locked notes are left out: their content must not end up on disk unencrypted.
-  async function exportAll(fmt) {
-    await N.editor.flush();
-    const dir = await N.call('chooseExportFolder');
-    if (!dir) return;
-    const folders = new Map(S.folders.map((f) => [f.id, f]));
-    const pathOf = (id) => {
-      const out = [];
-      for (let f = folders.get(id), guard = 0; f && guard < 50; f = folders.get(f.parentId), guard++) out.unshift(f.name);
-      return out;
-    };
-    const notes = Array.from(S.notes.values()).filter((n) => !n.deletedAt);
-    let written = 0;
-    let locked = 0;
-    const failed = [];
-    N.ui.toast(`Exporting ${notes.length} notes…`);
-    for (const n of notes) {
-      if (n.locked) { locked++; continue; }
-      try {
-        const body = N.editor.pendingBody(n.id) ?? (await N.call('getNote', n.id)).body;
-        // An inert document: nothing in the note loads or runs while it is converted.
-        const doc = document.implementation.createHTMLDocument('');
-        doc.body.innerHTML = body;
-        const title = n.title || 'New Note';
-        const content = fmt === 'md' ? N.convert.toMarkdown(doc.body) : N.convert.toHtmlDocument(title, doc.body.innerHTML);
-        await N.call('exportWrite', pathOf(n.folderId), title, fmt, content, n.updatedAt);
-        written++;
-      } catch (err) {
-        failed.push(n.title || 'New Note');
-        N.send('log', 'export failed', n.id, String(err && err.message || err));
-      }
-    }
-    N.send('finishExport', true);
-    const extra = [locked && `${locked} locked ${locked === 1 ? 'note was' : 'notes were'} left out.`,
-      failed.length && `Couldn’t export: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`].filter(Boolean);
-    if (extra.length) N.ui.alert(`Exported ${written} ${written === 1 ? 'note' : 'notes'} to “${dir}”`, extra.join(' '));
-    else N.ui.toast(`Exported ${written} ${written === 1 ? 'note' : 'notes'}`);
-  }
-
-  A.copyText = (text) => copyText(text);
   A.currentNote = () => currentNote();
-
-  function copyText(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-    N.ui.toast('Copied');
-  }
-
-  async function importNotes() {
-    const files = await N.call('importFiles');
-    if (!files.length) return;
-    const folderId = S.scope.type === 'folder' ? S.scope.id : S.defaultFolderId;
-    const scratch = document.createElement('div');
-    scratch.className = 'editor import-scratch';
-    document.body.appendChild(scratch);
-    let last = null;
-    for (const f of files) {
-      let html;
-      if (f.ext === 'md' || f.ext === 'markdown') html = N.convert.markdownToHtml(f.text);
-      else if (f.ext === 'html' || f.ext === 'htm') html = N.convert.sanitize(f.text);
-      else html = N.convert.textToHtml(f.text);
-      scratch.innerHTML = html;
-      const first = scratch.firstElementChild;
-      if (!first || first.tagName !== 'H1') scratch.insertAdjacentHTML('afterbegin', `<h1>${N.esc(f.name)}</h1>`);
-      last = await N.call('importNote', folderId, N.editor.serialize(scratch));
-      S.notes.set(last.id, last);
-    }
-    scratch.remove();
-    A.refresh();
-    if (last) await A.selectNote(last.id);
-    N.ui.toast(`Imported ${files.length} ${files.length === 1 ? 'note' : 'notes'}`);
-  }
-
-  // -------------------------------------------------------------- sheets
-
-  A.openSettings = async () => {
-    if (document.querySelector('#overlay-root .sheet-backdrop')) return;
-    await N.places.beforeOverlay();  // a place's own view steps aside for the dialog
-    openSettings();
-  };
-
-  let settingsTab = 'general';  // the tab Settings opens on: the last one used
-
-  function openSettings() {
-    const sel = (name, options, value) => `<select name="${name}">` +
-      options.map(([v, l]) => `<option value="${v}"${String(v) === String(value) ? ' selected' : ''}>${l}</option>`).join('') + '</select>';
-    const check = (name, label, value) =>
-      `<label class="pref-check"><input type="checkbox" name="${name}"${value ? ' checked' : ''}><span>${label}</span></label>`;
-    const note = (text) => `<div class="pref-note">${text}</div>`;
-    const row = (label, control, top = false) =>
-      `<div class="pref-row${top ? ' pref-top' : ''}"><span>${label}</span><div class="pref-control">${control}</div></div>`;
-    const tabs = [
-      ['general', 'General', 'gear', `
-        ${row('Style:', `${sel('style', [['system', 'System'], ['classic', 'Classic']], styleName())}
-          ${note('System follows your desktop: its window buttons, font, accent colour and icons. Classic is the original look.')}`, true)}
-        ${row('Appearance:', sel('appearance', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.settings.appearance || 'system'))}
-        ${styleName() === 'system' ? '' : row('Sidebar:', `${check('noTransparency', 'Disable transparency', noTransparency())}
-          <div class="pref-inline" data-glass-row ${noTransparency() ? 'hidden' : ''}>Transparency ${sel('sidebarGlass', [[0.04, 'Subtle'], [0.1, 'Light'], [0.2, 'Medium']], sidebarGlass() || 0.04)}</div>`, true)}
-        ${row('Background:', `${check('background', 'Keep Cahier running in the background', !!S.settings.background)}
-          ${note('Opens instantly: closing only hides the window.')}`, true)}`],
-      ['notes', 'Notes', 'allNotes', `
-        ${row('Sort notes by:', sel('sortBy', [['updated', 'Date Edited'], ['created', 'Date Created'], ['title', 'Title']], S.settings.sortBy || 'updated'))}
-        ${row('List:', `${check('groupByDate', 'Group notes by date', S.settings.groupByDate !== false)}
-          ${check('showCounts', 'Show note counts', S.settings.showCounts !== false)}`, true)}
-        ${row('Locked notes:', S.lock.configured ? '<button class="push-btn" data-pref="changePassword">Change Password…</button>' : '<span class="pref-muted">No password set yet</span>')}`],
-      ['editor', 'Editor', 'pen', `
-        ${row('New notes start with:', sel('newNoteStyle', [['title', 'Title'], ['heading', 'Heading'], ['subheading', 'Subheading'], ['body', 'Body']], S.settings.newNoteStyle || 'title'))}
-        ${row('Default text size:', sel('textSize', [12, 13, 14, 15, 16, 17, 18, 20, 22].map((s) => [s, s + ' pt']), S.settings.textSize || 15))}
-        ${row('Checklists:', check('sortChecked', 'Move checked items to the bottom', !!S.settings.sortChecked), true)}
-        ${row('Typing:', `${check('slashCommands', 'Slash commands', !!S.settings.slashCommands)}
-          ${note('Type / to format a line.')}`, true)}`],
-      ...N.settingsTabs.all().map((t) => [t.id, t.label, t.icon || 'gear', t.render()]),
-    ];
-    const extraTab = (el) => {
-      const page = el.closest('.pref-page');
-      return page && N.settingsTabs.all().find((t) => t.id === page.dataset.page);
-    };
-    const current = tabs.some(([id]) => id === settingsTab) ? settingsTab : 'general';
-    const html = `
-      <div class="prefs">
-        <div class="pref-tabs" role="tablist">${tabs.map(([id, label, icon]) =>
-          `<button class="pref-tab${id === current ? ' on' : ''}" data-tab="${id}" role="tab">${N.icon(icon)}<span>${label}</span></button>`).join('')}</div>
-        <div class="pref-pages">${tabs.map(([id, , , body]) =>
-          `<div class="pref-page" data-page="${id}"${id === current ? '' : ' hidden'}>${body}</div>`).join('')}</div>
-      </div>`;
-    N.ui.sheet({
-      title: 'Settings', icon: false, html, wide: true, className: 'settings-sheet',
-      buttons: [{ label: 'Done', value: 'ok', primary: true }],
-      onOpen(sheet) {
-        for (const t of N.settingsTabs.all()) {
-          const page = sheet.querySelector(`.pref-page[data-page="${CSS.escape(t.id)}"]`);
-          if (page && t.onOpen) t.onOpen(page, sheet);
-        }
-        // A screen reader names a field by its row's label ("Sort notes by:"), the app's and the plugins'.
-        for (const row of sheet.querySelectorAll('.pref-row')) {
-          const label = (row.querySelector(':scope > span') || {}).textContent || '';
-          for (const field of row.querySelectorAll('select, input:not([type="checkbox"]), textarea')) {
-            if (!field.hasAttribute('aria-label') && label.trim()) field.setAttribute('aria-label', label.trim().replace(/:$/, ''));
-          }
-        }
-        sheet.addEventListener('change', (e) => {
-          const t = e.target;
-          const extra = extraTab(t);
-          if (extra) { if (extra.onChange) extra.onChange(t, sheet); return; }
-          if (t.name === 'background') {
-            S.settings.background = t.checked;
-            N.call('setBackground', t.checked);
-            return;
-          }
-          const v = t.type === 'checkbox' ? t.checked : (t.name === 'textSize' || t.name === 'sidebarGlass') ? +t.value : t.value;
-          A.setSetting(t.name, v);
-          if (t.name === 'appearance') applyTheme();
-          if (t.name === 'style') applyStyle(true).then(() => { applyLayout(); N.renderIcons(sheet, true); });
-          if (t.name === 'textSize') applyTextSize();
-          if (['sortBy', 'groupByDate'].includes(t.name)) N.notelist.render();
-          if (t.name === 'showCounts') N.sidebar.render();
-          if (t.name === 'sidebarGlass') applyLayout();
-          if (t.name === 'noTransparency') {
-            applyLayout();
-            sheet.querySelector('[data-glass-row]').hidden = t.checked;
-          }
-        });
-        // Every tab gets the height of the tallest one, so the window doesn't jump when switching.
-        const pages = N.$$('.pref-page', sheet);
-        const tallest = Math.max(...pages.map((pg) => { const was = pg.hidden; pg.hidden = false; const h = pg.offsetHeight; pg.hidden = was; return h; }));
-        sheet.querySelector('.pref-pages').style.minHeight = tallest + 'px';
-        sheet.addEventListener('click', (e) => {
-          const tab = e.target.closest('.pref-tab');
-          if (tab) {
-            settingsTab = tab.dataset.tab;
-            N.$$('.pref-tab', sheet).forEach((b) => b.classList.toggle('on', b === tab));
-            pages.forEach((pg) => { pg.hidden = pg.dataset.page !== settingsTab; });
-            return;
-          }
-          if (e.target.closest('[data-pref="changePassword"]')) {
-            sheet.closest('.sheet-backdrop').remove();
-            changePassword();
-          }
-        });
-      },
-    });
-  }
-
-  function showShortcuts() {
-    const rows = N.keymap.rows();
-    N.ui.sheet({
-      title: 'Keyboard Shortcuts', icon: false, wide: true,
-      html: '<table class="shortcuts">' + rows.map(([a, k]) => `<tr><td>${N.esc(a)}</td><td><kbd>${N.esc(k)}</kbd></td></tr>`).join('') + '</table>',
-      buttons: [{ label: 'Done', value: 'ok', primary: true }],
-    });
-  }
-
-  function showAbout() {
-    N.ui.sheet({
-      title: 'Cahier',
-      message: `Version ${S.version}\nA fast, private notes app. Notes in Local are stored on this computer only.`,
-      buttons: [{ label: 'OK', value: 'ok', primary: true }],
-    });
-  }
 
   // ---------------------------------------------------------- view modes
 
@@ -1422,7 +670,7 @@
     cmd('search.focus', 'Search', 'Ctrl+F', () => { searchInput().focus(); searchInput().select(); });
     cmd('search.focusAlt', 'Search', 'Ctrl+Alt+F', () => searchInput().focus(), { palette: false, shortcutTitle: null });
     cmd('note.delete', 'Delete Note', ['Ctrl+Backspace', 'Ctrl+Delete'], () => ACTIONS.deleteNote(), { when: outside });
-    cmd('note.toggleLock', 'Lock Note', 'Ctrl+L', () => { const n = currentNote(); if (n) (n.locked ? removeLock() : lockNote()); });
+    cmd('note.toggleLock', 'Lock Note', 'Ctrl+L', () => { const n = currentNote(); if (n) (n.locked ? A.removeLock() : A.lockNote()); });
     cmd('note.print', 'Print', 'Ctrl+P', () => N.send('print'));
     cmd('style.title', 'Title', 'Ctrl+Shift+T', () => N.editor.setStyle('title'));
     cmd('style.heading', 'Heading', 'Ctrl+Shift+H', () => N.editor.setStyle('heading'));
@@ -1452,9 +700,9 @@
     describe('place.switch', 'Places at the top left (when a plugin adds one)', 'Ctrl+← / Ctrl+→, or Ctrl+Tab');
     cmd('app.palette', 'Command Palette', 'Ctrl+Shift+P', () => A.openPalette(), { palette: false });
     cmd('app.import', 'Import from Another App…', null, () => N.welcome.open());
-    cmd('app.settings', 'Settings', 'Ctrl+,', () => openSettings());
-    cmd('app.shortcuts', 'Keyboard Shortcuts', null, () => showShortcuts());
-    cmd('app.about', 'About Cahier', null, () => showAbout());
+    cmd('app.settings', 'Settings', 'Ctrl+,', () => A.openSettings());
+    cmd('app.shortcuts', 'Keyboard Shortcuts', null, () => A.showShortcuts());
+    cmd('app.about', 'About Cahier', null, () => A.showAbout());
     describe('app.quit', 'Quit', 'Ctrl+Q');
     describe('slash.menu', 'Command menu (enable in Settings)', '/');
   }
@@ -1478,13 +726,8 @@
     viewList: () => setView('list'),
     viewGallery: () => setView('gallery'),
     galleryBack,
-    formatMenu: (b) => formatPopover(b),
     checklist: () => N.editor.toggleList('checklist'),
     table: () => N.editor.insertTable(),
-    mediaMenu: (b) => mediaMenu(b),
-    shareMenu: (b) => shareMenu(b),
-    lockMenu: (b) => lockMenu(b),
-    moreMenu: (b) => moreMenu(b),
     clearSearch: () => { clearSearch(true); searchInput().focus(); },
     showHint: () => {
       const h = document.getElementById('unlock-hint');
@@ -1545,6 +788,14 @@
     });
   }
 
+  // The app's own helpers for its other modules (noteactions.js, menus.js, locking.js, settings.js): not for
+  // plugins.
+  A._ = {
+    actions: ACTIONS, neighbourOf, leaveCurrent, folderMenu, versionMenuItems, setView, showView, readOnlyToast,
+    openNote, updateToolbar, currentNote, applyLayout, applyStyle, applyTextSize, applyTheme, noTransparency,
+    sidebarGlass, styleName,
+  };
+
   // ----------------------------------------------------------------- boot
 
   // Background mode hides the window instead of closing it: save what is being edited.
@@ -1592,8 +843,8 @@
     registerCoreCommands();
     await N.plugins.init();
     document.addEventListener('keydown', onGlobalKey);
-    for (const ev of ['keydown', 'mousedown', 'wheel']) document.addEventListener(ev, noteActivity, true);
-    setInterval(checkAutoLock, 15000);
+    for (const ev of ['keydown', 'mousedown', 'wheel']) document.addEventListener(ev, A.noteActivity, true);
+    setInterval(A.checkAutoLock, 15000);
     window.addEventListener('resize', updateDragRegionsSoon);
     new MutationObserver(updateDragRegionsSoon).observe(document.getElementById('overlay-root'), { childList: true });
 
@@ -1616,25 +867,12 @@
     if (data.startAction === 'new-note') A.newNote();
     else if (data.firstRun) N.welcome.open({ first: true });
     N.plugins.emit('appReady', {});
-    reopenSettings();
+    A.reopenSettings();
   }
 
-  // After a plugin with page code was turned on or off (plugins.js reloadPage): Settings again, on the same
-  // tab and scrolled the same way, then the window lets go of the still picture it showed meanwhile.
-  function reopenSettings() {
-    const saved = sessionStorage.getItem('cahier.reopenSettings');
-    if (!saved) return;
-    sessionStorage.removeItem('cahier.reopenSettings');
-    const { tab, scrolled } = JSON.parse(saved);
-    settingsTab = tab;
-    openSettings();
-    const sheet = document.querySelector('.settings-sheet');
-    for (const [path, top] of scrolled) {
-      const el = path ? sheet.querySelector(path) : sheet;
-      if (el) el.scrollTop = top;
-    }
-    requestAnimationFrame(() => requestAnimationFrame(() => N.send('releasePicture')));  // once it has been painted
-  }
-
-  boot().catch((err) => N.send('log', 'boot failed', String(err && err.stack || err)));
+  // Once every script of the page has run: the app's other modules (noteactions.js, menus.js, export.js,
+  // locking.js, settings.js, palette.js, welcome.js) load after this file, and boot uses them.
+  document.addEventListener('DOMContentLoaded', () => {
+    boot().catch((err) => N.send('log', 'boot failed', String(err && err.stack || err)));
+  });
 })(window.N = window.N || {});

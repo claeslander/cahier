@@ -89,3 +89,18 @@ test('Ctrl+O, the outline and the others are commands', () => {
   eq(N.commands.get('links.open').keys, ['Ctrl+O']);
   for (const id of ['links.graph', 'links.outline', 'links.random', 'links.convert', 'links.link']) assert(N.commands.get(id), id);
 });
+
+test('renaming a note updates the links that show its title, not links with a label of their own', async () => {
+  const target = await N.app.createNote({ title: 'Old name' });
+  const from = await N.app.createNote({ title: 'Linker',
+    body: `<h1>Linker</h1><div>${N.convert.noteLinkHtml(target.id, 'Old name')} and <a class="nt-note-link" href="note:${target.id}">my label</a></div>` });
+  await N.app.openNote(target.id);
+  N.editor.root().querySelector('h1').textContent = 'New name';
+  N.editor.changed();
+  await N.editor.flush();
+  await N.app.openNote(noteNamed('Table note').id);  // leaving the note applies the renaming right away
+  await until(async () => (await N.call('getNote', from.id)).body.includes('>New name<'), 'the link text to follow');
+  const { body } = await N.call('getNote', from.id);
+  assert(body.includes('>my label<'), 'a label of its own changed');
+  assert(!body.includes('>Old name<'), body);
+});

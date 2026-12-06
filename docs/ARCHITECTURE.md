@@ -23,8 +23,8 @@ graph TD
   subgraph Page ["Page (src/cahier/web)"]
     BRJS[bridge.js<br/>N.call / N.send]
     REG[registry.js<br/>commands · keymap · menus · slash · settings tabs · places · input rules]
-    APPJS[app.js<br/>state · navigation · menus · settings · palette]
-    EDITOR[editor.js<br/>contenteditable · lists · tables · history · blocks]
+    APPJS[app.js<br/>state · navigation · with note actions, menus, locking, settings, export, palette]
+    EDITOR[editor.js<br/>contenteditable · history · saving · with lists, tables, attachments, slash menu]
     CONVERT[convert.js<br/>sanitizer · Markdown · export]
     PLJS[plugins.js<br/>plugin host · broker · Plugins tab]
   end

@@ -408,7 +408,7 @@
   // ---------------------------------------------------------------- events
 
   P.emit = function (event, data) {
-    N.events.emit(event, data);
+    if (event !== 'noteSaved') N.events.emit(event, data);  // noteSaved: app.js tells page code more
     for (const [id, entry] of active) {
       if (entry.events.has(event)) P.invoke(id, 'event', event, data).catch((err) => N.send('log', `plugin ${id}: ${event}`, String(err)));
     }

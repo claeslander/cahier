@@ -76,7 +76,7 @@ None of this ships:
 ## Plugins
 
 - Linked Notes and Productivity: reminders for dated to-dos, a board view of a folder, databases (notes
-  with properties in a table), embeds (`![[note]]`), link text kept current when a note is renamed.
+  with properties in a table), embeds (`![[note]]`).
   Productivity leaves beta once these settle.
 - The page interfaces that first-party plugins use (`docs/plugins/api.md`, "Page code") offered to web
   plugins as well, each with a permission.
@@ -84,10 +84,7 @@ None of this ships:
 
 ## Code
 
-- `app.js` (about 1,650 lines) and `editor.js` (about 2,200) into modules by job: the settings sheet,
-  locking, export and import, the core commands; lists, tables, attachments and slash commands behind the
-  editor's existing interface.
-- `window.py __init__` (over 100 lines) into steps.
+- `store.py` (about 710 lines) into modules by area, as `app.js` and `editor.js` were.
 - Mutation testing (`mutmut`) on `store.py`, `crypto.py`, `attachments.py` and the plugin manifest, to
   find tests that can't fail.
 - Pixel comparison of screenshots, once the look is final, with approved images per distribution (fonts

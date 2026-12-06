@@ -39,7 +39,7 @@ packaging/install-local.sh        # add it to your app grid (--uninstall to remo
 | `src/cahier/store.py` | SQLite storage and numbered migrations |
 | `src/cahier/notetext.py` | Reads a stored note's lines, links, checklist items and dates |
 | `src/cahier/plugins/` | Plugin manifests, discovery, services, native runtime |
-| `src/cahier/web/js/` | The page: `app.js` (state, navigation), `editor.js`, `registry.js` (extension points), `plugins.js` (plugin host) |
+| `src/cahier/web/js/` | The page: `app.js` (state, navigation), with `noteactions.js`, `menus.js`, `settings.js`, `locking.js`, `export.js` and `palette.js`; `editor.js` (the note), with `editor-lists.js`, `editor-tables.js`, `editor-attachments.js` and `editor-slash.js`; `registry.js` (extension points); `plugins.js` (plugin host) |
 | `tests/` | Unit tests (`unittest`), `tests/page/` page tests in the real app, `tests/fixtures/` |
 | `tools/` | `check`, `check_text.py`, `secret_guard.py`, `setup-dev` |
 | `plugins/` | The plugins shipped with Cahier (iCloud Notes, Math, Linked Notes, Productivity, importers) |

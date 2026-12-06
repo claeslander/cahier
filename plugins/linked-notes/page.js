@@ -120,6 +120,53 @@
   N.events.on('noteOpened', () => { panel.hidden = true; refreshSoon(); });
   N.events.on('noteSaved', ({ id }) => { if (showing != null && id !== showing) refreshSoon(); });
 
+  // ---------------------------------------------------- renamed notes
+
+  // A link that shows a note's title follows it when the note is renamed; a link with a label of its own
+  // ([[Title|label]]) keeps the label. While a title is being typed it changes with every key, so the
+  // links are updated once typing pauses, or when another note opens.
+  const renamed = new Map();  // note id -> its title before the renaming began
+
+  N.events.on('noteSaved', ({ id, title, previousTitle }) => {
+    if (previousTitle == null || title === previousTitle) return;
+    if (!renamed.has(id)) renamed.set(id, previousTitle);
+    renameSoon();
+  });
+
+  async function updateRenamedLinks() {
+    const jobs = Array.from(renamed);
+    renamed.clear();
+    let changed = 0;
+    for (const [id, before] of jobs) {
+      const after = (N.state.notes.get(id) || {}).title;
+      if (!after || after === before) continue;
+      const fix = (root) => {
+        let n = 0;
+        for (const a of root.querySelectorAll('a.nt-note-link')) {
+          if (N.convert.noteIdOf(a) === id && a.textContent === before) { a.textContent = after; n++; }
+        }
+        return n;
+      };
+      for (const from of await call('backlinks', id)) {
+        const note = N.state.notes.get(from.id);
+        if (!note || note.readOnly || note.locked) continue;
+        if (N.editor.noteId() === from.id && N.editor.isMounted()) {
+          if (fix(N.editor.root())) { N.editor.changed(); changed++; }
+          continue;
+        }
+        const { body } = await N.call('getNote', from.id);
+        let n = 0;
+        const data = N.editor.serializeHtml(body, (el) => { n = fix(el); });
+        if (!n) continue;
+        N.app.noteSaved(await N.call('saveNote', from.id, data));
+        changed++;
+      }
+    }
+    if (changed) N.ui.toast(`Links updated in ${changed} ${changed === 1 ? 'note' : 'notes'}`);
+  }
+  const renameSoon = N.debounce(() => updateRenamedLinks().catch(N.logError('updating links to a renamed note')), 2500);
+  N.events.on('noteOpened', () => { if (renamed.size) updateRenamedLinks().catch(N.logError('updating links to a renamed note')); });
+
   // ------------------------------------------------------------- outline
 
   async function openOutline() {

@@ -9,7 +9,7 @@
 //   N.slash      the slash command menu
 //   N.settingsTabs   extra tabs in Settings
 //   N.places     the places at the top left (iCloud, Local, ...)
-//   N.events     noteOpened {id}, noteSaved {id}, appReady: for trusted page code (web plugins get them
+//   N.events     noteOpened {id}, noteSaved {id, title, previousTitle}, appReady: for trusted page code (web plugins get them
 //                through cahier.on)
 (function (N) {
   // ------------------------------------------------------------- commands

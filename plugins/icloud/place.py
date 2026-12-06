@@ -5,6 +5,7 @@ app's page. Apple's sign-in cookies are session cookies, which WebKit drops when
 an expiry date keeps you signed in. Your password goes to Apple's page only.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -148,10 +149,8 @@ class ICloudPlace:
         view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, done)
 
     def forgetFrozen(self):
-        try:
+        with contextlib.suppress(FileNotFoundError):  # no picture was taken: nothing to remove
             os.remove(runtime_path(FROZEN))
-        except FileNotFoundError:  # no picture was taken
-            pass
 
     def signOut(self):
         """Forget the Apple session; the iCloud place shows Apple's sign-in again."""

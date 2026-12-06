@@ -57,8 +57,8 @@ Plugins come with Cahier and are off until you turn them on in Settings → Plug
 
 - **Linked Notes**: notes that link to each other, as in a personal wiki. Type `[[` to link to a note,
   see under each note the notes that link to it, and the **graph** of all your notes and their links
-  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>). Open any note by its title (<kbd>Ctrl</kbd>+<kbd>O</kbd>)
-  and jump through a note's headings.
+  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>). Links follow a note when you rename it. Open any note by
+  its title (<kbd>Ctrl</kbd>+<kbd>O</kbd>) and jump through a note's headings.
 - **Productivity** (beta: still being finished, so it may change): toggles, callouts and dividers; type
   `@` for a date (`@tomorrow`, `@fri`, `@10 dec`) or a link to a note; every open to-do of every note in
   one **Tasks** view by when it's due (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>); templates; and today's

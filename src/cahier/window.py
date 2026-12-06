@@ -62,6 +62,18 @@ class NotesWindow(Gtk.ApplicationWindow):
         self._iface_settings = None
         self._picture = None       # a still picture of the window while the page reloads
 
+        self._setup_window(store)
+        ucm = self._setup_bridge()
+        self._setup_webview(store, ucm)
+        self._setup_plugins(store)
+        self._connect_signals()
+        self.plugins.activate_all()  # now that the window is set up: native plugins hook into it
+        self.schemes.index_hook = self._page_with_plugins  # index.html, with native plugins' page code
+        self.webview.load_uri(APP_URI + "index.html")
+
+    def _setup_window(self, store):
+        """The toplevel: its icon, a transparent background for rounded corners, size, and no title bar of
+        its own (the page draws one)."""
         self.set_icon_name(ICON_NAME)
         if not Gtk.IconTheme.get_default().has_icon(ICON_NAME):
             # Running from a source checkout: load the icon straight from data/.
@@ -89,6 +101,8 @@ class NotesWindow(Gtk.ApplicationWindow):
         titlebar.set_size_request(-1, 0)
         self.set_titlebar(titlebar)
 
+    def _setup_bridge(self):
+        """The bridge between Python and the page, and the content manager that carries its messages."""
         self.bridge = Bridge(self.eval_js)
         self.bridge.register_object(self.api, "core")
         ucm = WebKit2.UserContentManager()
@@ -98,7 +112,10 @@ class NotesWindow(Gtk.ApplicationWindow):
         ucm.add_script(WebKit2.UserScript.new(
             self.bridge.top_frame_script(), WebKit2.UserContentInjectedFrames.TOP_FRAME,
             WebKit2.UserScriptInjectionTime.START, None, None))
+        return ucm
 
+    def _setup_webview(self, store, ucm):
+        """The web view that shows the page, locked down to the app's own schemes, with spelling."""
         data, cache = webkit_dirs(store.data_dir)
         manager = WebKit2.WebsiteDataManager(base_data_directory=data, base_cache_directory=cache)
         context = WebKit2.WebContext.new_with_website_data_manager(manager)
@@ -116,6 +133,10 @@ class NotesWindow(Gtk.ApplicationWindow):
         ctx.set_spell_checking_enabled(True)
         link_bundled_dictionaries()
         self.schemes = Schemes(ctx, self.api)
+
+    def _setup_plugins(self, store):
+        """The plugin host and the schemes it serves; test-only bridge methods for the page tests."""
+        ctx = self.webview.get_context()
         _keep_icloud_on(store)
         self.plugins = PluginHost(store, self.bridge, self)
         self.api.plugins = self.plugins
@@ -129,6 +150,8 @@ class NotesWindow(Gtk.ApplicationWindow):
             self.bridge.register("testSetPick", lambda name: setattr(self.plugins, "test_pick", os.path.join(fixtures, name)))
         ctx.set_spell_checking_languages(spelling_languages(GLib.get_language_names(), installed_dictionaries()))
 
+    def _connect_signals(self):
+        """The view's and the window's events, and the layout: the page with room for a place's own view."""
         self.webview.connect("decide-policy", self._on_decide_policy)
         self.webview.connect("context-menu", self._on_context_menu)
         self.webview.connect("context-menu-dismissed", self._on_context_menu_dismissed)
@@ -156,10 +179,6 @@ class NotesWindow(Gtk.ApplicationWindow):
         self.connect("key-press-event", self._on_key_press)
         self.connect("notify::is-active", self._on_active_changed)
         self.connect("window-state-event", self._on_window_state)
-
-        self.plugins.activate_all()  # now that the window is set up: native plugins hook into it
-        self.schemes.index_hook = self._page_with_plugins  # index.html, with native plugins' page code
-        self.webview.load_uri(APP_URI + "index.html")
 
     # ---------------------------------------------------------------- bridge
 

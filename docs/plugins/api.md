@@ -133,7 +133,7 @@ show them in use (Math, Linked Notes, Productivity, iCloud).
 | | |
 | --- | --- |
 | `N.commands`, `N.menus`, `N.slash`, `N.settingsTabs`, `N.places`, `N.inputRules` | The registries (`registry.js`); pass `source: <your id>` |
-| `N.events.on(event, fn)` | `noteOpened` `{id}`, `noteSaved` `{id}`, `appReady` |
+| `N.events.on(event, fn)` | `noteOpened` `{id}`, `noteSaved` `{id, title, previousTitle}`, `appReady` |
 | `N.editor.extend({ hydrate, withSource, beforeBreak, input, click })` | Extends the editor (see `editor.js`); `N.editor.internals` gives its own tools |
 | `N.editor.serializeHtml(html, change?)` | A note's stored form from HTML, for a note that isn't open |
 | `N.app.openNote(id)`, `N.app.createNote({ title, body, folderId })`, `N.app.newNote({ body, folderId })` | Open a note anywhere; make one without or with opening it |
