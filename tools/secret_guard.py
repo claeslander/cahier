@@ -86,6 +86,11 @@ def _write(data):
 
 
 def _tag(key, data):
+    # A fast keyed hash on purpose, not a slow password hash (scrypt, Argon2): find_personal() hashes every
+    # window of every file in a commit, which a slow hash would turn into minutes. The key and the tags stay
+    # in your own ~/.config (mode 600), never in a repository; without the key a tag says nothing, and with
+    # it a 32-bit tag only confirms a guess, never yields the secret. (Code scanning reports this line as
+    # weak password hashing for that reason.)
     return hashlib.blake2b(data, key=key, digest_size=TAG_BYTES).hexdigest()
 
 

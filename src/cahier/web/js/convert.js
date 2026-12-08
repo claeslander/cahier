@@ -438,6 +438,18 @@
     return s.replace(/\u0000(\d+)\u0000/g, (m, i) => maths[+i]);
   }
 
+  // A table row's cells: split at the pipes that aren't escaped, with \| and \\ read back as | and \.
+  function splitCells(row) {
+    const cells = [''];
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (ch === '\\' && (row[i + 1] === '|' || row[i + 1] === '\\')) cells[cells.length - 1] += row[++i];
+      else if (ch === '|') cells.push('');
+      else cells[cells.length - 1] += ch;
+    }
+    return cells.map((c) => c.trim());
+  }
+
   C.markdownToHtml = function (md) {
     const lines = md.replace(/\r\n?/g, '\n').split('\n');
     const out = [];
@@ -473,7 +485,7 @@
       if (/^\s*\|.*\|\s*$/.test(line)) {
         const rows = [];
         while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
-          const cells = lines[i].trim().slice(1, -1).split('|').map((c) => c.trim());
+          const cells = splitCells(lines[i].trim().slice(1, -1));
           if (!cells.every((c) => /^:?-{2,}:?$/.test(c))) rows.push(cells);
           i++;
         }
@@ -555,6 +567,9 @@
     }).join('\n');
   }
 
+  // A table cell on one line, its backslashes and pipes escaped so they read back as text (splitCells).
+  const cellMd = (s) => s.replace(/\n/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').trim();
+
   function blockMd(node, depth) {
     if (node.nodeType === 3) return node.nodeValue.trim() ? node.nodeValue : '';
     if (node.nodeType !== 1) return '';
@@ -575,7 +590,7 @@
       case 'UL': case 'OL': return listMd(node, depth) + '\n';
       case 'TABLE': {
         const rows = Array.from(node.querySelectorAll('tr')).map((tr) =>
-          Array.from(tr.children).map((td) => inline(td).replace(/\n/g, ' ').replace(/\|/g, '\\|').trim()));
+          Array.from(tr.children).map((td) => cellMd(inline(td))));
         if (!rows.length) return '';
         const cols = Math.max(...rows.map((r) => r.length));
         const line = (r) => '| ' + Array.from({ length: cols }, (_, k) => r[k] || '').join(' | ') + ' |';

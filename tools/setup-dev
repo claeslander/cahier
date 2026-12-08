@@ -7,6 +7,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 # --system-site-packages: the tests need the system's GTK and WebKit bindings (python3-gi).
 [ -x .venv/bin/python ] || python3 -m venv --system-site-packages .venv
-.venv/bin/pip install --quiet --requirement tools/dev/requirements.txt
-npm ci --prefix tools/dev --silent --no-audit --no-fund 2>/dev/null || npm install --prefix tools/dev --silent --no-audit --no-fund
+.venv/bin/pip install --quiet --require-hashes --requirement tools/dev/requirements.txt
+# npm ci installs exactly what package-lock.json names, checked against its hashes; it never updates the lock.
+npm ci --prefix tools/dev --silent --no-audit --no-fund
 echo "Development tools are ready. Run tools/check."

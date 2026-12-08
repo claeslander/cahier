@@ -4,8 +4,9 @@ Cahier keeps people's private writing, so security problems get priority.
 
 ## Reporting
 
-Report a vulnerability privately through GitHub: the repository's **Security** tab, **Report a
-vulnerability**. Please don't open a public issue. Include what an attacker can do, how to reproduce it,
+Report a vulnerability privately through GitHub:
+<https://github.com/claeslander/debian-notes/security/advisories/new> (the repository's **Security**
+tab, **Report a vulnerability**). Please don't open a public issue. Include what an attacker can do, how to reproduce it,
 and the version you tested.
 
 You get an answer within a week. Once a fix is released, the report is published with credit to you,

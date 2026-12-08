@@ -46,3 +46,13 @@ test('a block exports its fallback to Markdown, on its own line', () => {
   assert(md.includes('Before\nFallback'), JSON.stringify(md));
   assert(!md.includes('VIEW'), 'the view was exported');
 });
+
+test('Markdown tables keep pipes and backslashes in their cells, both ways', () => {
+  const div = document.createElement('div');
+  div.innerHTML = '<table class="nt-table"><tbody><tr><td>a|b</td><td>c\\</td></tr><tr><td>x\\|y</td><td>z</td></tr></tbody></table>';
+  const md = N.convert.toMarkdown(div);
+  eq(md, '| a\\|b | c\\\\ |\n| --- | --- |\n| x\\\\\\|y | z |\n');
+  const back = document.createElement('div');
+  back.innerHTML = N.convert.markdownToHtml(md);
+  eq(Array.from(back.querySelectorAll('td')).map((td) => td.textContent), ['a|b', 'c\\', 'x\\|y', 'z']);
+});
