@@ -1,6 +1,6 @@
 # News
 
-## 0.2.1 (unreleased)
+## 0.2.1 (2026-12-08)
 
 - Three dashes alone on a line become a divider; Backspace or Ctrl+Z right after brings the dashes back.
 - Choosing a spelling suggestion in a locked note works, and no longer blurs the note.

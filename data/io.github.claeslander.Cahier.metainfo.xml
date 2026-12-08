@@ -41,6 +41,14 @@
     <binary>cahier</binary>
   </provides>
   <releases>
+    <release version="0.2.1" date="2026-12-08">
+      <description>
+        <ul>
+          <li>Three dashes alone on a line become a divider; Backspace or Ctrl+Z right after brings the dashes back.</li>
+          <li>Choosing a spelling suggestion in a locked note works, and no longer blurs the note.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-06">
       <description>
         <ul>
