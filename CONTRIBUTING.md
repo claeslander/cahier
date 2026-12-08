@@ -25,6 +25,9 @@ release). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code fit
 3. `tools/check` must pass. Open a pull request; CI runs the same checks on Debian and Ubuntu.
 4. A maintainer reviews every change before it is merged.
 
+`main` is the only long-lived branch: it accepts a commit only once CI has passed on it, and never a force
+push. A branch lives as long as its pull request and is deleted once merged.
+
 Commit messages describe the change in plain sentences: what changed for the user, or for the code if
 nothing visible changed.
 
