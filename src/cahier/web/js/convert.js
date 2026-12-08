@@ -25,7 +25,7 @@
     P: 'div', DIV: 'div', SECTION: 'div', ARTICLE: 'div', HEADER: 'div', FOOTER: 'div', MAIN: 'div',
     UL: 'ul', OL: 'ol', LI: 'li', PRE: 'pre', BLOCKQUOTE: 'blockquote', BR: 'br', A: 'a', IMG: 'img',
     TABLE: 'table', TBODY: 'tbody', THEAD: 'tbody', TFOOT: 'tbody', TR: 'tr', TD: 'td', TH: 'td',
-    CODE: 'code', SUB: 'sub', SUP: 'sup', TIME: 'time',
+    CODE: 'code', SUB: 'sub', SUP: 'sup', TIME: 'time', HR: 'hr',
   };
   // Dropped with their content. <object>/<embed> are *unwrapped* instead: Apple Notes wraps tables in <object>.
   const DROP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'HEAD', 'NOSCRIPT', 'IFRAME', 'SVG',
@@ -453,6 +453,11 @@
         out.push(`<pre>${N.esc(buf.join('\n'))}</pre>`);
         continue;
       }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+        out.push('<hr>');
+        i++;
+        continue;
+      }
       if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
         const tag = m[1].length === 1 ? 'h1' : m[1].length === 2 ? 'h2' : 'h3';
         out.push(`<${tag}>${inlineMd(m[2])}</${tag}>`);
@@ -565,6 +570,7 @@
       case 'H2': return '## ' + text().trim() + '\n';
       case 'H3': return '### ' + text().trim() + '\n';
       case 'PRE': return '```\n' + node.textContent + '\n```\n';
+      case 'HR': return '\n---\n';
       case 'BLOCKQUOTE': return text().split('\n').map((l) => '> ' + l).join('\n') + '\n';
       case 'UL': case 'OL': return listMd(node, depth) + '\n';
       case 'TABLE': {
@@ -611,6 +617,7 @@ body { font: 15px/1.45 -apple-system, "SF Pro Text", Inter, Cantarell, "Noto San
 h1 { font-size: 28px; } h2 { font-size: 21px; } h3 { font-size: 17px; }
 pre { font-family: var(--mono-font); font-size: 13px; white-space: pre-wrap; }
 blockquote { border-left: 3px solid #d0d0d5; margin: 0; padding-left: 12px; }
+hr { border: 0; height: 1px; margin: 14px 0; background: #d0d0d5; }
 ul.dashed { list-style: none; padding-left: 22px; } ul.dashed > li::before { content: "–"; margin-left: -16px; width: 16px; display: inline-block; }
 ul.checklist { list-style: none; padding-left: 4px; } ul.checklist > li::before { content: "○"; margin-right: 8px; color: #999; }
 ul.checklist > li[data-checked="true"]::before { content: "●"; color: #e5a900; }

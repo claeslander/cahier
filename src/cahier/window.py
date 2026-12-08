@@ -156,6 +156,7 @@ class NotesWindow(Gtk.ApplicationWindow):
         self.webview.connect("context-menu", self._on_context_menu)
         self.webview.connect("context-menu-dismissed", self._on_context_menu_dismissed)
         self._context_menu_open = False
+        self._context_menu_serial = 0
         self.webview.connect("button-press-event", self._on_button_press)
         self.webview.connect("button-release-event", self._on_button_release)
         self.webview.connect("motion-notify-event", self._on_motion)
@@ -373,8 +374,17 @@ class NotesWindow(Gtk.ApplicationWindow):
         return False
 
     def _on_context_menu_dismissed(self, *_):
-        self._context_menu_open = False
-        self._on_active_changed()
+        # GTK hides the menu before it runs the chosen item (a spelling suggestion), and the window is
+        # active again only a moment later. Reporting now would tell the page the window was left: a
+        # locked note would blur and lose its caret, and the suggestion would replace nothing.
+        self._context_menu_serial += 1
+        GLib.timeout_add(300, self._after_context_menu, self._context_menu_serial)
+
+    def _after_context_menu(self, closes):
+        if closes == self._context_menu_serial:  # no other menu opened meanwhile
+            self._context_menu_open = False
+            self._on_active_changed()
+        return False
 
     def _on_active_changed(self, *_):
         # The right-click menu is a window of its own: while it is open the window only looks inactive.
@@ -434,6 +444,7 @@ class NotesWindow(Gtk.ApplicationWindow):
         if menu.get_n_items() == 0:
             return True  # nothing to show
         self._context_menu_open = True
+        self._context_menu_serial += 1  # a pending report from the last menu is out of date
         return False
 
     def _photo_copy_item(self, menu, uri):

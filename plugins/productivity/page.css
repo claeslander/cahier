@@ -13,7 +13,7 @@
   border: 0.5px solid var(--card-border); }
 .editor .pr-callout + .pr-callout { margin-top: -6px; border-top: none; border-top-left-radius: 0; border-top-right-radius: 0; }
 
-.editor .pr-divider { height: 1px; margin: 14px 0; overflow: hidden; background: var(--separator); font-size: 0; line-height: 0; }
+.editor .pr-divider { height: 1px; margin: 14px 0; overflow: hidden; background: var(--rule); font-size: 0; line-height: 0; }
 
 .editor time.nt-date.due-today { background: color-mix(in srgb, #f5a524 20%, transparent); color: #b7791f; }
 

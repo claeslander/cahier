@@ -361,6 +361,41 @@
     if (N.plugins) N.plugins.hydrateBlocks(root);
   };
 
+  // "---" alone on a line becomes a divider. The dashes as typed are an undo step of their own, so
+  // Ctrl+Z right after brings them back for a line that should just show them; typing on from there
+  // ("----") leaves them alone. Backspace does the same as Ctrl+Z, but only as the very next thing done:
+  // any other key, a click or another change and it deletes the divider as usual.
+  let justDivided = null;  // { history, index }: the undo state the divider made
+
+  function dividerRule() {
+    const r = rangeInEditor();
+    if (!r || !r.collapsed) return false;
+    const block = blockOf(r.startContainer);
+    if (!block || block.tagName !== 'DIV' || block.parentNode !== root || block.textContent !== '---') return false;
+    if (block.querySelector('img, .nt-block, .nt-file')) return false;
+    history.touch();
+    history.commit();
+    const line = document.createElement('div');
+    line.innerHTML = '<br>';
+    block.replaceWith(document.createElement('hr'), line);
+    placeCaret(line, 0);
+    E.changed();
+    history.commit();
+    justDivided = { history, index: history.index };
+    return true;
+  }
+
+  // Backspace right after "---" became a divider: the dashes come back, as with Ctrl+Z.
+  function undoDivider(e) {
+    const last = justDivided;
+    justDivided = null;
+    if (!last || last.history !== history || history.index !== last.index) return false;
+    if (root.innerHTML !== history.stack[history.index].html) return false;  // changed since, another way
+    e.preventDefault();
+    E.undo();
+    return true;
+  }
+
   // Typed text that turns into other text right away (registry: N.inputRules), such as -> into an arrow.
   function applyInputRules() {
     const r = rangeInEditor();
@@ -744,6 +779,10 @@
     if (_.slashKey(e)) { e.stopPropagation(); return; }
     const mod = N.isMod(e);
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (justDivided && !['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) {
+      if (e.key === 'Backspace' && !mod && !e.shiftKey && !e.altKey) { if (undoDivider(e)) return; }
+      else justDivided = null;
+    }
     if (mod && !e.altKey && key === 'z') { e.preventDefault(); if (e.shiftKey) E.redo(); else E.undo(); return; }
     if (mod && !e.altKey && key === 'y') { e.preventDefault(); E.redo(); return; }
     if (readOnly) return;
@@ -822,7 +861,7 @@
   function onInput(e) {
     if (!root || e.target !== root) return;
     if (e.inputType === 'insertText') joinScripts();
-    if (e.inputType === 'insertText' && !readOnly && applyInputRules()) { E.changed(); return; }
+    if (e.inputType === 'insertText' && !readOnly && (dividerRule() || applyInputRules())) { E.changed(); return; }
     if (e.inputType === 'insertText' && extensions.some((x) => x.input && x.input(e))) { E.changed(); return; }
     if (_.slashOpen()) setTimeout(_.updateSlash, 0);
     else _.maybeOpenSlash(e);
@@ -876,7 +915,7 @@
     history.commit();
   }
 
-  const PASTE_BLOCK = /^(DIV|P|H1|H2|H3|PRE|UL|OL|TABLE|BLOCKQUOTE)$/;
+  const PASTE_BLOCK = /^(DIV|P|H1|H2|H3|PRE|UL|OL|TABLE|BLOCKQUOTE|HR)$/;
   const isBlockNode = (n) => n.nodeType === 1 && PASTE_BLOCK.test(n.tagName);
   const hasContent = (el) => !!(el.textContent.trim() || el.querySelector('img, table, .nt-file'));
 
@@ -1130,6 +1169,7 @@
     scroller.addEventListener('input', onInput);
     scroller.addEventListener('paste', onPaste);
     scroller.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('mousedown', () => { justDivided = null; }, true);  // a click anywhere is another action
     scroller.addEventListener('click', onClick);
     scroller.addEventListener('dblclick', onDblClick);
     scroller.addEventListener('contextmenu', _.onContextMenu);
@@ -1152,6 +1192,6 @@
       updateScriptCaret();
     });
     scroller.addEventListener('focusin', () => updateScriptCaret());
-    scroller.addEventListener('focusout', () => setTimeout(updateScriptCaret, 0));
+    scroller.addEventListener('focusout', () => { justDivided = null; setTimeout(updateScriptCaret, 0); });
   };
 })(window.N = window.N || {});

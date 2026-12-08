@@ -39,6 +39,7 @@
   --check-border: #c4c4c9;
   --check-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.2-8.3'/%3E%3C/svg%3E");
   --quote-bar: #d1d1d6;
+  --rule: rgba(0, 0, 0, 0.22);
   --table-border: #d6d6db;
   --menu-bg: rgba(243, 243, 243, 0.9);
   --menu-border: rgba(0, 0, 0, 0.13);
@@ -89,6 +90,7 @@
   --check-border: #5f5f63;
   --check-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e1e1e' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.2-8.3'/%3E%3C/svg%3E");
   --quote-bar: #4a4a4d;
+  --rule: rgba(255, 255, 255, 0.32);
   --table-border: #47474a;
   --menu-bg: rgba(42, 42, 44, 0.92);
   --menu-border: rgba(255, 255, 255, 0.13);
@@ -422,6 +424,9 @@ body.privacy-blur #editor, body.privacy-blur #table-tools, body.privacy-blur #im
 body.window-inactive #script-caret { display: none; }
 @keyframes script-caret-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
 .editor blockquote { margin: 0.15em 0; padding-left: 12px; border-left: 3px solid var(--quote-bar); }
+/* A line of its own between text, so stronger than --separator, which only parts the window's areas. */
+.editor hr { height: 1px; margin: 14px 0; border: 0; background: var(--rule); }
+:root.high-contrast .editor hr { background: var(--separator); }
 .editor ul, .editor ol { margin: 0; padding-left: 28px; }
 .editor li { position: relative; }
 .editor ul.dashed { list-style: none; }

@@ -1,4 +1,5 @@
-// Lists: Tab indents list items and Shift+Tab brings them back, exactly as they were, with real key presses.
+// Lists, and the other lines typing makes: Tab indents list items and Shift+Tab brings them back, exactly as
+// they were; "---" becomes a divider. With real key presses.
 
 async function openNote(title) {
   const n = Array.from(N.state.notes.values()).find((x) => x.title === title);
@@ -94,4 +95,81 @@ test('a click in the margin left of the text keeps the note focused, with the ca
   scroller.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: x, clientY: r.top + r.height / 2, button: 0 }));
   eq(document.activeElement, ed, 'focus');
   eq(getSelection().getRangeAt(0).startContainer.parentElement === line || getSelection().getRangeAt(0).startContainer === line, true, 'caret on the line');
+});
+
+// A typed character through GTK: wait until the page has seen its input.
+async function type(keyval) {
+  const typed = new Promise((resolve) => document.addEventListener('input', () => setTimeout(resolve), { capture: true, once: true }));
+  await N.call('testKey', keyval, false);
+  await typed;
+}
+
+test('"---" alone on a line becomes a divider; undo brings the dashes back to type on', async () => {
+  const ed = await startWith('<div><br></div>');
+  caretIn(ed.lastElementChild);
+  for (let i = 0; i < 3; i++) await type('minus');
+  eq(ed.innerHTML, '<h1>First note</h1><hr><div><br></div>');
+  eq(getSelection().anchorNode, ed.lastElementChild, 'the caret is on the line after the divider');
+  N.editor.undo();
+  eq(ed.innerHTML, '<h1>First note</h1><div>---</div>');
+  await type('minus');
+  eq(ed.innerHTML, '<h1>First note</h1><div>----</div>');
+  N.editor.redo();  // nothing to redo after typing on
+  eq(ed.lastElementChild.textContent, '----');
+});
+
+// A real Backspace through GTK: wait until the page has handled it.
+async function backspace() {
+  const handled = new Promise((resolve) => document.addEventListener('keydown', () => setTimeout(resolve), { capture: true, once: true }));
+  await N.call('testKey', 'BackSpace', false);
+  await handled;
+}
+
+test('Backspace right after "---" became a divider brings the dashes back', async () => {
+  const ed = await startWith('<div><br></div>');
+  caretIn(ed.lastElementChild);
+  for (let i = 0; i < 3; i++) await type('minus');
+  eq(ed.querySelectorAll('hr').length, 1);
+  await backspace();
+  eq(ed.innerHTML, '<h1>First note</h1><div>---</div>');
+  const r = getSelection().getRangeAt(0);
+  eq([r.collapsed, r.startOffset, r.startContainer.nodeValue], [true, 3, '---'], 'the caret is after the dashes');
+});
+
+test('after another key, Backspace deletes the divider as usual', async () => {
+  const ed = await startWith('<div><br></div>');
+  caretIn(ed.lastElementChild);
+  for (let i = 0; i < 3; i++) await type('minus');
+  await type('a');
+  await backspace();  // the "a"
+  eq(ed.innerHTML, '<h1>First note</h1><hr><div><br></div>');
+  await backspace();  // the divider, without the dashes coming back
+  assert(!ed.querySelector('hr') && !ed.textContent.includes('-'), ed.innerHTML);
+});
+
+test('after a click, Backspace deletes the divider as usual', async () => {
+  const ed = await startWith('<div><br></div>');
+  caretIn(ed.lastElementChild);
+  for (let i = 0; i < 3; i++) await type('minus');
+  ed.lastElementChild.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await backspace();
+  assert(!ed.querySelector('hr') && !ed.textContent.includes('-'), ed.innerHTML);
+});
+
+test('dashes after text or in a title stay dashes', async () => {
+  const ed = await startWith('<div>a</div>');
+  caretIn(ed.lastElementChild);
+  for (let i = 0; i < 3; i++) await type('minus');
+  eq(ed.lastElementChild.textContent, 'a---');
+  caretIn(ed.firstElementChild);
+  for (let i = 0; i < 3; i++) await type('minus');
+  eq(ed.querySelectorAll('hr').length, 0);
+});
+
+test('a divider survives the sanitizer and exports to Markdown', () => {
+  eq(N.convert.sanitize('<div>a</div><hr class="x" onclick="y"><div>b</div>'), '<div>a</div><hr><div>b</div>');
+  const div = document.createElement('div');
+  div.innerHTML = '<div>a</div><hr><div>b</div>';
+  eq(N.convert.toMarkdown(div), 'a\n\n---\n\nb\n');
+  eq(N.convert.markdownToHtml('a\n---\nb'), '<div>a</div><hr><div>b</div>');
 });
