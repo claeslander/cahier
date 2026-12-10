@@ -1,0 +1,48 @@
+// The slash menu: "/" at the start of a line, or before a word, offers commands that change the whole line.
+
+async function startWith(html) {
+  const n = Array.from(N.state.notes.values()).find((x) => x.title === 'First note');
+  await N.app.selectNote(n.id, { force: true });
+  await until(() => N.editor.noteId() === n.id, 'the note to open');
+  N.state.settings.slashCommands = true;
+  N.editor.mount(N.app.currentNote(), '<h1>First note</h1>' + html);
+  const ed = N.editor.root();
+  ed.focus();
+  return ed;
+}
+
+// Typed text, one character at a time, as WebKit reports typing (an input event per character).
+const type = (text) => { for (const ch of text) document.execCommand('insertText', false, ch); };
+
+async function pressEnter() {
+  const handled = new Promise((resolve) => document.addEventListener('keydown', () => setTimeout(resolve), { capture: true, once: true }));
+  await N.call('testKey', 'Return', false);
+  await handled;
+}
+
+test('"/title" typed before a word makes its line a title', async () => {
+  const ed = await startWith('<div>Groceries for the week</div>');
+  const r = document.createRange();
+  r.setStart(ed.querySelector('div').firstChild, 0);
+  getSelection().removeAllRanges();
+  getSelection().addRange(r);
+  type('/');
+  const menu = await until(() => document.querySelector('.slash-menu:not([hidden])'), 'the slash menu');
+  type('title');
+  await until(() => menu.querySelector('.menu-item.active .menu-label').textContent === 'Title', 'Title to be first');
+  await pressEnter();
+  eq(ed.innerHTML, '<h1>First note</h1><h1>Groceries for the week</h1>');
+  assert(!document.querySelector('.slash-menu'), 'the menu stayed open');
+});
+
+test('"/heading" in the middle of a line, after a space, makes the line a heading', async () => {
+  const ed = await startWith('<div>Shopping list</div>');
+  const r = document.createRange();
+  r.setStart(ed.querySelector('div').firstChild, 'Shopping '.length);
+  getSelection().removeAllRanges();
+  getSelection().addRange(r);
+  type('/heading');
+  await until(() => document.querySelector('.slash-menu:not([hidden])'), 'the slash menu');
+  await pressEnter();
+  eq(ed.innerHTML, '<h1>First note</h1><h2>Shopping list</h2>');
+});

@@ -115,7 +115,7 @@
         const row = e.target.closest('[data-i]');
         if (row && +row.dataset.i !== slash.index) { slash.index = +row.dataset.i; renderSlash(); }
       });
-      document.getElementById('overlay-E.root()').appendChild(slash.el);
+      document.getElementById('overlay-root').appendChild(slash.el);
     }
     // A typo hides the menu without ending it, so Backspace brings the options back.
     slash.el.hidden = !slash.items.length;
