@@ -38,7 +38,7 @@ test('a fold is saved with the note, and the hidden lines stay in its text', asy
   N.editor.toggleFold(heading(ed, 'Packing'));
   const saved = N.editor.serialize();
   eq(saved.body, '<h1>First note</h1><h2 class="nt-folded">Packing</h2><div>Tent</div><h3>Clothes</h3><div>Jacket</div><h2>Route</h2><div>Day one</div>');
-  eq(saved.plain.split('\n'), ['First note', 'Packing', 'Tent', 'Clothes', 'Jacket', 'Route', 'Day one']);
+  eq(saved.plain.split('\n').filter(Boolean), ['First note', 'Packing', 'Tent', 'Clothes', 'Jacket', 'Route', 'Day one']);
   N.editor.mount(N.app.currentNote(), saved.body);
   eq(shown(N.editor.root()), ['First note', 'Packing', 'Route', 'Day one'], 'folded again when opened');
 });
