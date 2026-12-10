@@ -44,7 +44,7 @@ Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libr
 Recommends: hunspell-en-us | hunspell-dictionary, fonts-inter, gstreamer1.0-plugins-good
 Installed-Size: $SIZE
 Maintainer: Lander Claes <183724844+claeslander@users.noreply.github.com>
-Homepage: https://github.com/claeslander/debian-notes
+Homepage: https://github.com/claeslander/cahier
 Description: fast, private notes app with plugins
  Cahier keeps your notes on your computer, in a calm three-pane layout:
  folders, a list of notes and a rich editor with titles, headings, lists,

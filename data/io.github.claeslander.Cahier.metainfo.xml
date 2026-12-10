@@ -9,9 +9,9 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <launchable type="desktop-id">io.github.claeslander.Cahier.desktop</launchable>
-  <url type="homepage">https://github.com/claeslander/debian-notes</url>
-  <url type="bugtracker">https://github.com/claeslander/debian-notes/issues</url>
-  <url type="vcs-browser">https://github.com/claeslander/debian-notes</url>
+  <url type="homepage">https://github.com/claeslander/cahier</url>
+  <url type="bugtracker">https://github.com/claeslander/cahier/issues</url>
+  <url type="vcs-browser">https://github.com/claeslander/cahier</url>
   <description>
     <p>A fast, private notes app with a calm three-pane layout: folders, a list of notes and the editor.
       Your notes stay on your computer. Plugins add what you need, and nothing you don't.</p>

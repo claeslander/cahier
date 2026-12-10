@@ -1,14 +1,14 @@
 #!/bin/sh
 # Installs the newest Cahier, or updates to it, on Debian, Ubuntu and the distributions built on them:
 #
-#   wget -qO- https://github.com/claeslander/debian-notes/releases/latest/download/install.sh | sh
+#   wget -qO- https://github.com/claeslander/cahier/releases/latest/download/install.sh | sh
 #
 # It downloads the .deb of the latest GitHub release and installs it with apt, which brings the
 # dependencies along. Run it again to update. It asks for your password through sudo.
 # To remove Cahier: sudo apt remove cahier
 set -eu
 
-RELEASES=https://api.github.com/repos/claeslander/debian-notes/releases/latest
+RELEASES=https://api.github.com/repos/claeslander/cahier/releases/latest
 
 command -v apt-get >/dev/null || { echo "This installer is for Debian, Ubuntu and their relatives (it needs apt)." >&2; exit 1; }
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; else
@@ -32,7 +32,7 @@ if [ -z "$URL" ]; then
   echo "Looking up the newest Cahier..."
   fetch "$RELEASES" "$DIR/release.json"
   URL=$(sed -n 's/.*"browser_download_url": *"\([^"]*_all\.deb\)".*/\1/p' "$DIR/release.json" | head -n 1)
-  [ -n "$URL" ] || { echo "The latest release has no .deb: see https://github.com/claeslander/debian-notes/releases" >&2; exit 1; }
+  [ -n "$URL" ] || { echo "The latest release has no .deb: see https://github.com/claeslander/cahier/releases" >&2; exit 1; }
 fi
 
 echo "Downloading ${URL##*/}..."

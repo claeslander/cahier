@@ -10,5 +10,5 @@
   "description": "Notes that link to each other, as in a personal wiki: type [[ to link to a note, see the notes that link to the one you're reading, and the graph of all your notes and their links. Also: open any note by title (Ctrl+O), an outline of headings, a random note, and [[links]] brought along from Obsidian or Markdown turned into links.",
   "author": "Cahier",
   "license": "MIT",
-  "homepage": "https://github.com/claeslander/debian-notes"
+  "homepage": "https://github.com/claeslander/cahier"
 }

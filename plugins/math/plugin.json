@@ -9,5 +9,5 @@
   "description": "Formulas in your notes, drawn with KaTeX: type $x^2$, or press Ctrl+M. \\pi followed by a space becomes π. Without this plugin a formula shows as its TeX.",
   "author": "Cahier",
   "license": "MIT",
-  "homepage": "https://github.com/claeslander/debian-notes"
+  "homepage": "https://github.com/claeslander/cahier"
 }

@@ -10,5 +10,5 @@
   "description": "Your iCloud notes in Cahier: iCloud Notes on the web, in a place of its own next to Local. You sign in on Apple's own page; your password never reaches Cahier.",
   "author": "Cahier",
   "license": "MIT",
-  "homepage": "https://github.com/claeslander/debian-notes"
+  "homepage": "https://github.com/claeslander/cahier"
 }

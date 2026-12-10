@@ -100,14 +100,14 @@ WebKitGTK 4.1.
 **In one line** (Debian, Ubuntu, Linux Mint, Pop!_OS and others):
 
 ```sh
-wget -qO- https://github.com/claeslander/debian-notes/releases/latest/download/install.sh | sh
+wget -qO- https://github.com/claeslander/cahier/releases/latest/download/install.sh | sh
 ```
 
 This downloads the newest release and installs it with apt, dependencies included. Run the same line
 again to update. To remove Cahier: `sudo apt remove cahier`.
 
 **Or by hand:** download the `.deb` from the
-[latest release](https://github.com/claeslander/debian-notes/releases/latest) and open it, or run
+[latest release](https://github.com/claeslander/cahier/releases/latest) and open it, or run
 `sudo apt install ./cahier_*_all.deb`.
 
 Then open **Cahier** from your app grid, or run `cahier`.
