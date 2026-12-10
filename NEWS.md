@@ -1,6 +1,6 @@
 # News
 
-## 0.3.1 (unreleased)
+## 0.3.1 (2026-12-10)
 
 - Cahier's home on GitHub is now github.com/claeslander/cahier: the installer, the package and the
   app's links point there (the old address keeps redirecting).

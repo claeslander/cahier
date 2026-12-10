@@ -41,6 +41,13 @@
     <binary>cahier</binary>
   </provides>
   <releases>
+    <release version="0.3.1" date="2026-12-10">
+      <description>
+        <ul>
+          <li>Cahier&#x27;s home on GitHub is now github.com/claeslander/cahier: the installer, the package and the app&#x27;s links point there (the old address keeps redirecting).</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-10">
       <description>
         <ul>

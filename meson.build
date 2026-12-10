@@ -1,5 +1,5 @@
 project('cahier',
-  version: '0.3.0',
+  version: '0.3.1',
   license: 'MIT',
   meson_version: '>= 1.0.0',
 )
