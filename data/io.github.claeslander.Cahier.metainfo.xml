@@ -41,6 +41,15 @@
     <binary>cahier</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-10">
+      <description>
+        <ul>
+          <li>An arrow beside a heading folds the lines under it, up to the next heading of the same or a higher level, as in Notion. A folded heading stays folded the next time the note opens.</li>
+          <li>The slash menu opens again: &quot;/&quot; at the start of a line or before a word, such as &quot;/title&quot;, changes that line.</li>
+          <li>No more question about another notes app on the first start: importing is in the ⋯ menu (Import from Another App).</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-08">
       <description>
         <ul>

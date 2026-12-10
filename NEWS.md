@@ -1,6 +1,6 @@
 # News
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-10)
 
 - An arrow beside a heading folds the lines under it, up to the next heading of the same or a higher
   level, as in Notion. A folded heading stays folded the next time the note opens.
