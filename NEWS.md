@@ -1,5 +1,10 @@
 # News
 
+## 0.3.1 (unreleased)
+
+- Cahier's home on GitHub is now github.com/claeslander/cahier: the installer, the package and the
+  app's links point there (the old address keeps redirecting).
+
 ## 0.3.0 (2026-12-10)
 
 - An arrow beside a heading folds the lines under it, up to the next heading of the same or a higher
