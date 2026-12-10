@@ -6,6 +6,8 @@
   level, as in Notion. A folded heading stays folded the next time the note opens.
 - The slash menu opens again: "/" at the start of a line or before a word, such as "/title", changes
   that line.
+- No more question about another notes app on the first start: importing is in the ⋯ menu
+  (Import from Another App).
 
 ## 0.2.1 (2026-12-08)
 

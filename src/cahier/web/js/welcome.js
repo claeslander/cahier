@@ -1,4 +1,4 @@
-// "Coming from another app?": shown on the first start, and later from ⋯ → Import from Another App.
+// "Coming from another app?": ⋯ → Import from Another App.
 // A choice turns on the matching importer (plugins/import-*) and runs it; Apple Notes turns on the iCloud
 // plugin and opens its place, to sign in.
 (function (N) {
@@ -32,17 +32,16 @@
   }
 
   N.welcome = {
-    async open({ first = false } = {}) {
+    async open() {
       let picked = null;
       const html = '<div class="welcome-sources">' + SOURCES.map((s) =>
         `<button class="welcome-source" data-source="${s.id}">${N.icon(s.icon)}<span><b>${N.esc(s.label)}</b>` +
         `<span>${N.esc(s.detail)}</span></span></button>`).join('') + '</div>';
       await N.ui.sheet({
-        title: first ? 'Welcome to Cahier' : 'Import from Another App',
-        message: first ? 'Coming from another notes app? Bring your notes along: folders, tags, checklists, pictures and dates.'
-          : 'Folders, tags, checklists, pictures and dates come along.',
-        html, icon: first ? 'notesApp' : false, className: 'welcome-sheet',
-        buttons: [{ label: first ? 'Start Fresh' : 'Cancel', value: null, primary: first }],
+        title: 'Import from Another App',
+        message: 'Folders, tags, checklists, pictures and dates come along.',
+        html, icon: false, className: 'welcome-sheet',
+        buttons: [{ label: 'Cancel', value: null }],
         onOpen(sheet) {
           sheet.addEventListener('click', (e) => {
             const b = e.target.closest('[data-source]');

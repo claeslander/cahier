@@ -865,7 +865,6 @@
     body.classList.add('ready');
     updateDragRegions();
     if (data.startAction === 'new-note') A.newNote();
-    else if (data.firstRun) N.welcome.open({ first: true });
     N.plugins.emit('appReady', {});
     A.reopenSettings();
   }

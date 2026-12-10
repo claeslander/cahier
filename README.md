@@ -66,8 +66,8 @@ Plugins come with Cahier and are off until you turn them on in Settings → Plug
 - **Math**: formulas. Type `$x^2$`, or press <kbd>Ctrl</kbd>+<kbd>M</kbd>; `\pi` and a space become π.
 - **iCloud Notes**: your iCloud notes in a place of their own next to your local ones (see below).
 - **Importers** for **Obsidian** (and any folder of Markdown files), **Notion**, **Evernote** and
-  **Google Keep**: folders, tags, checklists, pictures and dates come along. Cahier offers them on its
-  first start; later they are in the ⋯ menu.
+  **Google Keep**: folders, tags, checklists, pictures and dates come along. They are in the ⋯ menu
+  (Import from Another App).
 
 What a plugin adds is ordinary note content: without the plugin a link is still a link, a date its
 text, a formula its TeX. Every command, the plugins' included, is in the command palette
