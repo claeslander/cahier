@@ -1,5 +1,12 @@
 # News
 
+## Unreleased
+
+- An arrow beside a heading folds the lines under it, up to the next heading of the same or a higher
+  level, as in Notion. A folded heading stays folded the next time the note opens.
+- The slash menu opens again: "/" at the start of a line or before a word, such as "/title", changes
+  that line.
+
 ## 0.2.1 (2026-12-08)
 
 - Three dashes alone on a line become a divider; Backspace or Ctrl+Z right after brings the dashes back.

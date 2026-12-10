@@ -30,7 +30,7 @@
   // Dropped with their content. <object>/<embed> are *unwrapped* instead: Apple Notes wraps tables in <object>.
   const DROP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'HEAD', 'NOSCRIPT', 'IFRAME', 'SVG',
     'CANVAS', 'VIDEO', 'AUDIO', 'FORM', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'TEMPLATE', 'COLGROUP', 'COL']);
-  const KEEP_CLASSES = new Set(['nt-missing', 'nt-note-link', 'nt-date', 'checklist', 'dashed', 'bullet', 'nt-table', 'nt-img', 'nt-sketch', 'nt-file', 'nt-audio',
+  const KEEP_CLASSES = new Set(['nt-missing', 'nt-folded', 'nt-note-link', 'nt-date', 'checklist', 'dashed', 'bullet', 'nt-table', 'nt-img', 'nt-sketch', 'nt-file', 'nt-audio',
     'nt-file-icon', 'nt-file-meta', 'nt-file-name', 'nt-file-size']);
   // U+FFFC marks an attachment (table, image, drawing) in Apple's text; it renders as an "OBJ" box.
   const JUNK_CHARS = /[\uFFFC\uFFFD\u200B\u2028\u2029]/g;
