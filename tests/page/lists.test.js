@@ -193,6 +193,15 @@ test('"->" in monostyled text stays as typed', async () => {
   eq(ed.lastElementChild.textContent, 'a->');
 });
 
+test('a note that is not laid out, as when the app starts hidden, does not count as empty', async () => {
+  const ed = await startWith('<div>text</div>');
+  ed.style.visibility = 'hidden';  // innerText is empty now, as in a window that was never shown
+  eq(ed.innerText.trim(), '');
+  eq(N.editor.isEmpty(), false);
+  ed.innerHTML = '<h1><br></h1>';
+  eq(N.editor.isEmpty(), true, 'a note without text');
+});
+
 test('dashes after text or in a title stay dashes', async () => {
   const ed = await startWith('<div>a</div>');
   caretIn(ed.lastElementChild);

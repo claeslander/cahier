@@ -522,7 +522,9 @@
 
   E.isEmpty = function () {
     if (!root) return true;
-    return !root.innerText.trim() && !root.querySelector('img, table, .nt-file');
+    // Not innerText: that is empty while nothing is laid out (a window that starts hidden), and a note
+    // that looks empty when it is left goes to Recently Deleted.
+    return !root.textContent.trim() && !root.querySelector('img, table, .nt-file');
   };
 
   E.contentText = () => (root ? root.innerText : '');
