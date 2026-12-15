@@ -364,8 +364,9 @@
   // "---" alone on a line becomes a divider. The dashes as typed are an undo step of their own, so
   // Ctrl+Z right after brings them back for a line that should just show them; typing on from there
   // ("----") leaves them alone. Backspace does the same as Ctrl+Z, but only as the very next thing done:
-  // any other key, a click or another change and it deletes the divider as usual.
-  let justDivided = null;  // { history, index }: the undo state the divider made
+  // any other key, a click or another change and it deletes the divider as usual. The input rules below
+  // (an arrow for "->") work the same way.
+  let justReplaced = null;  // { history, index }: the undo state the divider or input rule made
 
   function dividerRule() {
     const r = rangeInEditor();
@@ -381,20 +382,23 @@
     placeCaret(line, 0);
     E.changed();
     history.commit();
-    justDivided = { history, index: history.index };
+    justReplaced = { history, index: history.index };
     return true;
   }
 
-  // Backspace right after "---" became a divider: the dashes come back, as with Ctrl+Z.
-  function undoDivider(e) {
-    const last = justDivided;
-    justDivided = null;
+  // Backspace right after typed text became something else: the text comes back, as with Ctrl+Z.
+  function undoReplacement(e) {
+    const last = justReplaced;
+    justReplaced = null;
     if (!last || last.history !== history || history.index !== last.index) return false;
     if (root.innerHTML !== history.stack[history.index].html) return false;  // changed since, another way
     e.preventDefault();
     E.undo();
     return true;
   }
+
+  N.inputRules.register({ match: '->', replace: '→' });
+  N.inputRules.register({ match: '<-', replace: '←' });
 
   // Typed text that turns into other text right away (registry: N.inputRules), such as -> into an arrow.
   function applyInputRules() {
@@ -404,12 +408,14 @@
     const before = node.nodeValue.slice(0, r.startOffset);
     const rule = N.inputRules.all().find((x) => before.endsWith(x.match));
     if (!rule) return false;
-    const del = document.createRange();
-    del.setStart(node, r.startOffset - rule.match.length);
-    del.setEnd(node, r.startOffset);
-    sel().removeAllRanges();
-    sel().addRange(del);
-    exec('insertText', rule.replace);
+    history.touch();
+    history.commit();
+    const start = r.startOffset - rule.match.length;
+    node.replaceData(start, rule.match.length, rule.replace);
+    placeCaret(node, start + rule.replace.length);
+    E.changed();
+    history.commit();
+    justReplaced = { history, index: history.index };
     return true;
   }
 
@@ -779,9 +785,9 @@
     if (_.slashKey(e)) { e.stopPropagation(); return; }
     const mod = N.isMod(e);
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (justDivided && !['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) {
-      if (e.key === 'Backspace' && !mod && !e.shiftKey && !e.altKey) { if (undoDivider(e)) return; }
-      else justDivided = null;
+    if (justReplaced && !['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) {
+      if (e.key === 'Backspace' && !mod && !e.shiftKey && !e.altKey) { if (undoReplacement(e)) return; }
+      else justReplaced = null;
     }
     if (mod && !e.altKey && key === 'z') { e.preventDefault(); if (e.shiftKey) E.redo(); else E.undo(); return; }
     if (mod && !e.altKey && key === 'y') { e.preventDefault(); E.redo(); return; }
@@ -1169,7 +1175,7 @@
     scroller.addEventListener('input', onInput);
     scroller.addEventListener('paste', onPaste);
     scroller.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('mousedown', () => { justDivided = null; }, true);  // a click anywhere is another action
+    document.addEventListener('mousedown', () => { justReplaced = null; }, true);  // a click anywhere is another action
     scroller.addEventListener('click', onClick);
     scroller.addEventListener('dblclick', onDblClick);
     scroller.addEventListener('contextmenu', _.onContextMenu);
@@ -1192,6 +1198,6 @@
       updateScriptCaret();
     });
     scroller.addEventListener('focusin', () => updateScriptCaret());
-    scroller.addEventListener('focusout', () => { justDivided = null; setTimeout(updateScriptCaret, 0); });
+    scroller.addEventListener('focusout', () => { justReplaced = null; setTimeout(updateScriptCaret, 0); });
   };
 })(window.N = window.N || {});

@@ -188,7 +188,8 @@
     register(rule) {
       const entry = Object.assign({ source: 'core' }, rule);
       rules.push(entry);
-      rules.sort((a, b) => b.match.length - a.match.length);  // the longest match wins
+      // The longest match wins; for the same text, a plugin's rule goes before Cahier's own.
+      rules.sort((a, b) => b.match.length - a.match.length || (a.source === 'core') - (b.source === 'core'));
       return () => { const i = rules.indexOf(entry); if (i >= 0) rules.splice(i, 1); };
     },
     unregisterSource(source) {

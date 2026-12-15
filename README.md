@@ -21,6 +21,7 @@ personal wiki, and bring your notes along from Obsidian, Notion, Evernote and Go
 - Title, Heading, Subheading, Body and Monostyled text; bold, italic, underline, strikethrough and colours
 - Bulleted, dashed and numbered lists, checklists, block quotes and indentation:
   `* `, `- `, `1. ` and `[] ` start a list as you type
+- `---` on a line of its own becomes a divider, `->` and `<-` become arrows; Backspace right after undoes it
 - Tables with rows and columns you add, remove and Tab through
 - Images, file attachments and sketches; drag and drop or paste them in
 - Optional slash commands: type `/` to turn a line into a title, list, checklist, table and more

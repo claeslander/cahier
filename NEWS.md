@@ -1,5 +1,10 @@
 # News
 
+## 0.3.2 (unreleased)
+
+- `->` and `<-` become an arrow (→ and ←) as you type; Backspace or Ctrl+Z right after brings back what
+  you typed. Monostyled text is left alone.
+
 ## 0.3.1 (2026-12-10)
 
 - Cahier's home on GitHub is now github.com/claeslander/cahier: the installer, the package and the

@@ -39,7 +39,7 @@ test('declared commands, slash commands, menu items and input rules appear witho
   assert(N.commands.get('org.cahier.example.wordcount:count'), 'command');
   assert(N.slash.all().some((c) => c.id === 'org.cahier.example.callouts:insert'), 'slash command');
   assert(N.menus.build('more', [N.menus.SLOT]).some((i) => i.label === 'Count Words'), 'menu item');
-  assert(N.inputRules.all().some((r) => r.match === '->'), 'input rule');
+  assert(N.inputRules.all().some((r) => r.match === '=>'), 'input rule');
 });
 
 test('Word Count reads the open note', async () => {

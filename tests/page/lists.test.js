@@ -1,5 +1,5 @@
 // Lists, and the other lines typing makes: Tab indents list items and Shift+Tab brings them back, exactly as
-// they were; "---" becomes a divider. With real key presses.
+// they were; "---" becomes a divider, "->" and "<-" an arrow. With real key presses.
 
 async function openNote(title) {
   const n = Array.from(N.state.notes.values()).find((x) => x.title === title);
@@ -154,6 +154,43 @@ test('after a click, Backspace deletes the divider as usual', async () => {
   ed.lastElementChild.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await backspace();
   assert(!ed.querySelector('hr') && !ed.textContent.includes('-'), ed.innerHTML);
+});
+
+for (const [typed, keys, arrow] of [['->', ['minus', 'greater'], '→'], ['<-', ['less', 'minus'], '←']]) {
+  test(`"${typed}" becomes an arrow; undo or Backspace right after brings the text back to type on`, async () => {
+    const ed = await startWith('<div>one two</div>');
+    for (const back of [() => N.editor.undo(), backspace]) {
+      ed.lastElementChild.textContent = 'one two';
+      const text = ed.lastElementChild.firstChild;
+      getSelection().collapse(text, 4);  // in the middle of the line
+      for (const key of keys) await type(key);
+      eq(ed.lastElementChild.textContent, `one ${arrow}two`);
+      eq(getSelection().anchorOffset, 5, 'the caret is after the arrow');
+      await back();
+      eq(ed.lastElementChild.textContent, `one ${typed}two`);
+      const r = getSelection().getRangeAt(0);
+      eq([r.collapsed, r.startOffset], [true, 6], 'the caret is after the typed text');
+      await type('a');
+      eq(ed.lastElementChild.textContent, `one ${typed}atwo`);
+    }
+  });
+}
+
+test('after another key, Backspace deletes an arrow as usual', async () => {
+  const ed = await startWith('<div><br></div>');
+  caretIn(ed.lastElementChild);
+  for (const key of ['minus', 'greater', 'a']) await type(key);
+  eq(ed.lastElementChild.textContent, '→a');
+  await backspace();
+  await backspace();
+  eq(ed.lastElementChild.textContent, '');
+});
+
+test('"->" in monostyled text stays as typed', async () => {
+  const ed = await startWith('<pre>a</pre>');
+  caretIn(ed.lastElementChild);
+  for (const key of ['minus', 'greater']) await type(key);
+  eq(ed.lastElementChild.textContent, 'a->');
 });
 
 test('dashes after text or in a title stay dashes', async () => {
