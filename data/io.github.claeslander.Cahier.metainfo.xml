@@ -41,6 +41,13 @@
     <binary>cahier</binary>
   </provides>
   <releases>
+    <release version="0.3.3" date="2026-12-15">
+      <description>
+        <ul>
+          <li>Starting hidden in the background (as at login) no longer moves the last opened note to Recently Deleted. A note that disappeared this way is still there: open Recently Deleted and recover it within 30 days.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.2" date="2026-12-15">
       <description>
         <ul>

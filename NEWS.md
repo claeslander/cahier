@@ -1,6 +1,6 @@
 # News
 
-## 0.3.3 (unreleased)
+## 0.3.3 (2026-12-15)
 
 - Starting hidden in the background (as at login) no longer moves the last opened note to Recently Deleted.
   A note that disappeared this way is still there: open Recently Deleted and recover it within 30 days.
