@@ -41,6 +41,13 @@
     <binary>cahier</binary>
   </provides>
   <releases>
+    <release version="0.3.2" date="2026-12-15">
+      <description>
+        <ul>
+          <li>`-&gt;` and `&lt;-` become an arrow (→ and ←) as you type; Backspace or Ctrl+Z right after brings back what you typed. Monostyled text is left alone.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-12-10">
       <description>
         <ul>

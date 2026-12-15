@@ -1,6 +1,6 @@
 # News
 
-## 0.3.2 (unreleased)
+## 0.3.2 (2026-12-15)
 
 - `->` and `<-` become an arrow (→ and ←) as you type; Backspace or Ctrl+Z right after brings back what
   you typed. Monostyled text is left alone.
