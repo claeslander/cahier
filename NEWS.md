@@ -1,6 +1,6 @@
 # News
 
-## 0.3.4 (unreleased)
+## 0.3.4 (2026-12-16)
 
 - Tab in the last cell of a table adds a row and goes to its first cell, instead of its last.
 

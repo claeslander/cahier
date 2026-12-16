@@ -41,6 +41,13 @@
     <binary>cahier</binary>
   </provides>
   <releases>
+    <release version="0.3.4" date="2026-12-16">
+      <description>
+        <ul>
+          <li>Tab in the last cell of a table adds a row and goes to its first cell, instead of its last.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.3" date="2026-12-15">
       <description>
         <ul>
