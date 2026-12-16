@@ -219,3 +219,12 @@ test('a divider survives the sanitizer and exports to Markdown', () => {
   eq(N.convert.toMarkdown(div), 'a\n\n---\n\nb\n');
   eq(N.convert.markdownToHtml('a\n---\nb'), '<div>a</div><hr><div>b</div>');
 });
+
+test('Tab in the last cell of a table adds a row and goes to its first cell', async () => {
+  const ed = await startWith('<table class="nt-table"><tbody><tr><td>a</td><td>b</td><td>c</td></tr></tbody></table><div><br></div>');
+  caretIn(ed.querySelectorAll('td')[2]);
+  await press();
+  const rows = ed.querySelectorAll('tr');
+  eq(rows.length, 2);
+  eq(Array.from(rows[1].cells, (c) => c.contains(getSelection().anchorNode)), [true, false, false], 'the cell with the caret');
+});

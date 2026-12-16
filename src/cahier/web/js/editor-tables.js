@@ -84,7 +84,7 @@
     const i = cells.indexOf(td);
     const target = cells[i + (backwards ? -1 : 1)];
     if (!target && !backwards) {
-      tableOp('rowBelow', td);
+      tableOp('rowBelow', td.parentElement.firstElementChild);  // the caret goes to the new row's first cell
       return;
     }
     if (target) {

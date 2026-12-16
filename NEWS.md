@@ -1,5 +1,9 @@
 # News
 
+## 0.3.4 (unreleased)
+
+- Tab in the last cell of a table adds a row and goes to its first cell, instead of its last.
+
 ## 0.3.3 (2026-12-15)
 
 - Starting hidden in the background (as at login) no longer moves the last opened note to Recently Deleted.
