@@ -222,6 +222,9 @@
     if (onClose) onClose();
   };
 
+  // Anything that lies on top of the notes (menu, popover, dialog, picker); messages (toasts) don't count.
+  UI.overlayOpen = () => !!root().querySelector(':scope > :not(.toast)');
+
   UI.popoverOpen = () => !!currentPopover;
 
   UI.closeTransient = function () {

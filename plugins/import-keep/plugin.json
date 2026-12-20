@@ -5,7 +5,7 @@
   "api": 1,
   "runtime": "web",
   "main": "main.js",
-  "description": "Imports notes from a Google Takeout export of Keep: text, checklists, labels, pictures and dates.",
+  "description": "Brings in notes, checklists, labels and pictures from a Google Takeout export.",
   "author": "Cahier",
   "license": "MIT",
   "permissions": ["files:pick", "notes:create", "notes:read"],

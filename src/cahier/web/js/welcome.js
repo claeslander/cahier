@@ -2,7 +2,6 @@
 // A choice turns on the matching importer (plugins/import-*) and runs it; Apple Notes turns on the iCloud
 // plugin and opens its place, to sign in.
 (function (N) {
-  const IMPORTER = 'io.github.claeslander.cahier.import-';
   const SOURCES = [
     { id: 'icloud', label: 'Apple Notes', detail: 'Your iCloud notes, right next to your own', icon: 'cloud' },
     { id: 'obsidian', label: 'Obsidian', detail: 'A vault, or any folder of Markdown files', icon: 'folder' },
@@ -18,7 +17,7 @@
       await N.plugins.setEnabled('io.github.claeslander.cahier.icloud', true);
       return;
     }
-    const plugin = IMPORTER + id;
+    const plugin = N.plugins.IMPORTER + id;
     const info = (await N.call('pluginList')).find((p) => p.id === plugin);
     if (!info || !info.manifest) {
       N.ui.alert('This importer isn\'t installed', `The plugin ${plugin} is missing from this installation.`);

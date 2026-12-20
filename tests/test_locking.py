@@ -81,6 +81,31 @@ class LockingTest(unittest.TestCase):
         self.assertFalse(self.disk_contains(b"SECRET-PDF"))
         self.assertEqual(self.api.read_locked(uri), b"SECRET-PDF")
 
+    def test_attachment_pasted_from_an_open_note_is_encrypted_on_save(self):
+        uri = self.attachment()
+        note_id = self.note("<div>x</div>")
+        self.api.lockNote(note_id, {"title": "Bank", "body": "<div>x</div>"})
+        pasted = {"title": "Bank", "body": f'<div><img src="{uri}"></div>'}
+        meta = self.api.saveNote(note_id, pasted)
+        locked_uri = meta["sealed"][uri]
+        self.assertFalse(self.disk_contains(b"SECRET-PHOTO"))
+        self.assertIn(locked_uri, self.api.getNote(note_id)["body"])
+        self.assertEqual(self.api.read_locked(locked_uri), SECRET)
+        # Typing went on before the page heard of it: the next save still names the plain file, now gone.
+        self.assertEqual(self.api.saveNote(note_id, pasted)["sealed"], {uri: locked_uri})
+        self.assertIn(locked_uri, self.api.getNote(note_id)["body"])
+        self.assertEqual(len(self.files()), 1)
+        self.assertNotIn("sealed", self.api.saveNote(note_id, {"title": "Bank", "body": f'<img src="{locked_uri}">'}))
+
+    def test_attachment_pasted_from_a_note_that_keeps_it(self):
+        uri = self.attachment()
+        self.note(f'<img src="{uri}">', "Other")
+        note_id = self.note("<div>x</div>")
+        self.api.lockNote(note_id, {"title": "Bank", "body": "<div>x</div>"})
+        self.api.saveNote(note_id, {"title": "Bank", "body": f'<img src="{uri}">'})
+        self.assertEqual(len(self.files()), 2)  # the other note's own, and the encrypted copy
+        self.assertNotIn(uri, self.api.getNote(note_id)["body"])
+
     def test_remove_lock_restores_body_and_files(self):
         uri = self.attachment()
         body = f'<div>Hello</div><div><a class="nt-file" href="{uri}">photo</a></div>'

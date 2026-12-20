@@ -555,9 +555,28 @@
     </div>`;
   }
 
+  // The importers shipped with Cahier share one folded group: each is used once, if ever.
+  P.IMPORTER = 'io.github.claeslander.cahier.import-';
+  const isImporter = (info) => info.origin === 'builtin' && info.id.startsWith(P.IMPORTER);
+
+  function importersHtml(importers, open) {
+    if (!importers.length) return '';
+    const on = importers.filter((info) => info.enabled).length;
+    return `<details class="plugin-group"${open ? ' open' : ''}>
+      <summary>${N.icon('disclosure')}<span class="plugin-main"><span class="plugin-name">Importers</span>
+        <span class="plugin-desc">Bring in notes from another app</span></span>
+        <span class="plugin-version">${on ? `${on} of ${importers.length} on` : importers.length}</span></summary>
+      <div class="plugin-group-rows">${importers.map(rowHtml).join('')}</div>
+    </details>`;
+  }
+
   function drawList(page) {
     const box = page.querySelector('.plugins-list');
-    box.innerHTML = list.length ? list.map(rowHtml).join('')
+    const importers = list.filter(isImporter);
+    const group = box.querySelector('.plugin-group');
+    // Stays as it was when the list is drawn again; a problem is never hidden in a folded group.
+    const open = group ? group.open : importers.some((info) => info.error || info.nativeError);
+    box.innerHTML = list.length ? list.filter((info) => !isImporter(info)).map(rowHtml).join('') + importersHtml(importers, open)
       : '<div class="plugins-empty">No plugins yet. Install one from a file, or load the folder of a plugin you are writing.</div>';
   }
 

@@ -84,7 +84,7 @@ class NotesApi:
         if row["locked"]:
             if self.keys is None:
                 raise PermissionError("locked")
-            return self.store.save_note(note_id, data, crypto.encrypt(self.keys, data.get("body", "")))
+            return self._save_locked(note_id, data)
         return self.store.save_note(note_id, data)
 
     def noteVersions(self, note_id):

@@ -1,5 +1,5 @@
 // Productivity, in Cahier's own page (a native plugin's page code: trusted, see plugin.json): the
-// building blocks of a workspace. Toggles, callouts and dividers; "@" for a date or a link to a note;
+// building blocks of a workspace. Toggles, callouts and dividers; /due for a date;
 // templates; today's note. The Tasks view is in tasks.js.
 //
 // Everything is ordinary note content, so a note reads well without this plugin: a toggle is a line
@@ -76,42 +76,16 @@
     try { return fn(); } finally { for (const [t, cls] of marked) t.className = cls; }
   }
 
-  // ------------------------------------------------------------- "@"
-
-  // The "@" menu: dates for what was typed, and notes with a title like it.
-  async function mention(range) {
-    const notes = () => Array.from(N.state.notes.values()).filter((n) => !n.deletedAt && !n.source && !n.locked);
-    const value = await N.ui.pick({
-      label: 'Mention', placeholder: 'A date (tomorrow, fri, 10 dec) or a note', icon: 'calendar', empty: 'No date or note like that',
-      items(q) {
-        const dates = P.parseDates(q).map((x) => ({ title: x.name ? `${x.name} · ${P.dateLabel(x.date)}` : P.dateLabel(x.date), icon: 'calendar', value: { date: x.date } }));
-        const found = q ? notes().map((n) => [n, N.ui.matchScore(n.title || '', q)]).filter(([, s]) => s > 0)
-          .sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n]) => ({ title: n.title || 'New Note', icon: 'note', detail: 'Note', value: { note: n } })) : [];
-        return dates.concat(found);
-      },
+  // A date picked by typing it ("tomorrow", "fri", "10 dec"). In a to-do it is when that is due.
+  async function insertDate(range) {
+    const date = await N.ui.pick({
+      label: 'Due Date', placeholder: 'A date: tomorrow, fri, in 3 days, 10 dec', icon: 'calendar', empty: 'No date like that',
+      items: (q) => P.parseDates(q).map((x) => ({ title: x.name ? `${x.name} · ${P.dateLabel(x.date)}` : P.dateLabel(x.date), icon: 'calendar', value: x.date })),
     });
-    if (!value) { N.editor.insertText('@', range); return; }  // closed: the "@" was meant as text
-    const html = value.date ? P.dateHtml(value.date) : N.convert.noteLinkHtml(value.note.id, value.note.title);
-    N.editor.insertHtml(html + ' ', range);
+    if (!date) { N.editor.internals.useRange(range); return; }  // closed without a choice: back to writing
+    N.editor.insertHtml(P.dateHtml(date) + ' ', range);
     markDates(N.editor.root());
     N.editor.changed();
-  }
-
-  // "@" at the start of a word opens the menu; in an e-mail address ("a@b") it stays text.
-  function onInput(e) {
-    if (e.data !== '@' || !editable()) return false;
-    const r = getSelection().rangeCount ? getSelection().getRangeAt(0) : null;
-    if (!r || !r.collapsed || r.startContainer.nodeType !== 3) return false;
-    const node = r.startContainer;
-    const before = node.nodeValue.slice(0, r.startOffset - 1);
-    if (before && !/[\s\u00a0(]$/.test(before)) return false;
-    if (node.parentElement.closest('pre, a, .nt-math')) return false;
-    const at = document.createRange();
-    at.setStart(node, r.startOffset - 1);
-    at.setEnd(node, r.startOffset);
-    at.deleteContents();
-    mention(N.editor.saveRange()).catch(N.logError('mentioning a date or note'));
-    return true;
   }
 
   // -------------------------------------------------------------- blocks
@@ -146,7 +120,7 @@
     return true;
   }
 
-  N.editor.extend({ input: onInput, click: onClick, hydrate: markDates, withSource: withoutMarks });
+  N.editor.extend({ click: onClick, hydrate: markDates, withSource: withoutMarks });
 
   // ----------------------------------------------------------- templates
 
@@ -231,7 +205,7 @@
   command({ id: 'productivity.today', title: 'Open Today\'s Note', icon: 'today', key: 'Ctrl+Alt+D', run: P.openToday });
   command({ id: 'productivity.template', title: 'New Note from Template…', icon: 'template', key: 'Ctrl+Alt+N', run: P.newFromTemplate });
   command({ id: 'productivity.saveTemplate', title: 'Save as Template', icon: 'template', when: () => N.editor.isMounted() && !!N.app.currentNote(), run: () => P.saveAsTemplate() });
-  command({ id: 'productivity.mention', title: 'Insert Date or Note…', icon: 'calendar', when: editable, run: () => mention(N.editor.saveRange()) });
+  command({ id: 'productivity.due', title: 'Insert Due Date…', icon: 'calendar', when: editable, run: () => insertDate(N.editor.saveRange()) });
   command({ id: 'productivity.toggle', title: 'Insert Toggle', icon: 'toggle', when: editable, run: P.insertToggle });
   command({ id: 'productivity.callout', title: 'Insert Callout', icon: 'callout', when: editable, run: P.insertCallout });
   command({ id: 'productivity.divider', title: 'Insert Divider', icon: 'divider', when: editable, run: P.insertDivider });
@@ -239,7 +213,7 @@
   slash({ id: 'toggle', label: 'Toggle', icon: 'toggle', keys: 'toggle fold collapse uitklap details', run: P.insertToggle });
   slash({ id: 'callout', label: 'Callout', icon: 'callout', keys: 'callout note tip info highlight', run: P.insertCallout });
   slash({ id: 'divider', label: 'Divider', icon: 'divider', keys: 'divider line rule separator hr scheiding', run: P.insertDivider });
-  slash({ id: 'date', label: 'Date', icon: 'calendar', keys: 'date due today tomorrow deadline datum', run: () => mention(N.editor.saveRange()) });
+  slash({ id: 'due', label: 'Due Date', icon: 'calendar', keys: 'date deadline datum today tomorrow vandaag morgen', run: () => insertDate(N.editor.saveRange()) });
   N.menus.contribute('more', () => [
     { label: 'Today\'s Note', icon: 'today', shortcut: 'Ctrl+Alt+D', action: P.openToday },
     { label: 'New Note from Template…', icon: 'template', action: P.newFromTemplate },

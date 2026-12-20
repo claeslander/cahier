@@ -70,3 +70,24 @@ test('"Import from Another App" turns the importer on and runs it', async () => 
   assert((await N.call('pluginList')).find((p) => p.id === keep).enabled, 'the importer was not turned on');
   eq(N.state.notes.size - before, 2, 'notes imported');
 });
+
+test('Settings → Plugins shows the importers in one folded group, which stays open when one is switched', async () => {
+  N.app.openSettings();
+  (await until(() => document.querySelector('.pref-tab[data-tab="plugins"]'), 'the Plugins tab')).click();
+  const group = await until(() => document.querySelector('.plugins-list .plugin-group'), 'the group');
+  assert(!group.open, 'the group starts open');
+  const importers = '[data-plugin-id*=".cahier.import-"]';
+  eq(group.querySelectorAll(importers).length, 4);
+  eq(document.querySelectorAll(`.plugins-list > ${importers}`).length, 0, 'importers outside the group');
+  group.querySelector('summary').click();
+  assert(group.open, 'a click opens the group');
+  const input = group.querySelector('[data-plugin-id$=".import-keep"] input');
+  const was = input.checked;
+  input.click();
+  const redrawn = await until(() => {
+    const g = document.querySelector('.plugins-list .plugin-group');
+    return g && g !== group && g;
+  }, 'the list drawn again');
+  assert(redrawn.open, 'the group folded');
+  eq(redrawn.querySelector('[data-plugin-id$=".import-keep"] input').checked, !was);
+});

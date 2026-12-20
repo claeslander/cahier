@@ -60,3 +60,36 @@ test('exported HTML has MathML for formulas', () => {
   const html = N.convert.formulaToExport('x^2', false);
   assert(html.includes('<math'), html);
 });
+
+test('the formula editor leaves an open locked note readable, and leaving the note still blurs it', async () => {
+  const blurred = () => document.body.classList.contains('privacy-blur');
+  const n = Array.from(N.state.notes.values()).find((x) => x.title === 'First note');
+  await N.app.selectNote(n.id, { force: true });
+  const locking = N.app.lockNote(n.id);
+  const sheet = await until(() => document.querySelector('#overlay-root .sheet'), 'the password dialog');
+  for (const name of ['pw', 'verify']) sheet.querySelector(`input[name="${name}"]`).value = 'secret words';
+  sheet.querySelector('.push-btn.primary').click();
+  await locking;
+  try {
+    const search = document.getElementById('search-input');
+    search.focus();
+    N.editor.focus();
+    await until(() => !blurred(), 'the note to be readable');
+    N.math.insertFormula(false);
+    const src = document.querySelector('.math-source');
+    eq(document.activeElement, src, 'the formula editor has the focus');
+    assert(!blurred(), 'blurred when the formula editor opened');
+    src.blur();  // as a click on the preview does
+    assert(!blurred(), 'blurred by a click inside the formula editor');
+    src.focus();
+    src.value = 'x^2';
+    document.querySelector('.math-edit [data-done]').click();
+    assert(N.editor.root().contains(document.activeElement), 'the caret is not back in the note');
+    assert(!blurred(), 'blurred when the formula editor closed');
+    N.editor.root().blur();
+    assert(blurred(), 'still readable after leaving the note');
+  } finally {
+    N.ui.closePopover();
+    await N.app.removeLock(n.id);
+  }
+});

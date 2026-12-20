@@ -1,4 +1,4 @@
-// Linked Notes (plugins/linked-notes, on in the test data): [[ links, the notes that link to a note,
+// Linked Notes (plugins/linked-notes, on in the test data): the core's /link, the notes that link to a note,
 // the graph, and [[Title]] text turned into links. The links themselves are the core's (note:<id>).
 
 const noteNamed = (title) => Array.from(N.state.notes.values()).find((x) => x.title === title);
@@ -29,13 +29,18 @@ async function pickInPalette(text) {
   await until(() => !document.querySelector('.palette-backdrop'), 'the picker to close');
 }
 
-test('typing [[ links to a note picked by title, and the link opens it', async () => {
+test('/link links to a note picked by title, and the link opens it; [[ is only text', async () => {
   const ed = await openWith('First note', '<div>See <br></div>');
-  type('[[');
+  type('[[ ');
+  assert(!document.querySelector('.palette-backdrop'), '[[ opened the picker');
+  type('/link');
+  const item = await until(() => Array.from(document.querySelectorAll('.slash-menu .menu-item.active'))
+    .find((x) => x.textContent === 'Link to Note'), 'Link to Note to be first');
+  item.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   await pickInPalette('table');
   const a = await until(() => ed.querySelector('a.nt-note-link'), 'a link');
   eq([a.getAttribute('href'), a.textContent], [`note:${noteNamed('Table note').id}`, 'Table note']);
-  assert(!ed.textContent.includes('[['), 'the brackets stayed');
+  eq(ed.lastElementChild.textContent.replace(/\u00a0/g, ' ').trim(), 'See [[ Table note');
   a.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await until(() => N.editor.noteId() === noteNamed('Table note').id, 'the linked note to open');
 });
@@ -87,7 +92,7 @@ test('note links survive pasting and export to Markdown as [[Title]]', () => {
 
 test('Ctrl+O, the outline and the others are commands', () => {
   eq(N.commands.get('links.open').keys, ['Ctrl+O']);
-  for (const id of ['links.graph', 'links.outline', 'links.random', 'links.convert', 'links.link']) assert(N.commands.get(id), id);
+  for (const id of ['links.graph', 'links.outline', 'links.random', 'links.convert']) assert(N.commands.get(id), id);
 });
 
 test('renaming a note updates the links that show its title, not links with a label of their own', async () => {

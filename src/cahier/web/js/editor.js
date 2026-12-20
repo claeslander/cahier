@@ -448,12 +448,24 @@
   // Failures that a retry can't fix: the note is gone or can't be edited here.
   const PERMANENT = /^'?(No note|readonly)/;  // a KeyError arrives quoted
 
+  // Attachments pasted into a locked note were encrypted as it was saved ({ plain URI: encrypted URI }): the
+  // note and its undo steps show the encrypted copies from now on, as the plain files may be gone.
+  function showSealed(sealed) {
+    for (const [plain, locked] of Object.entries(sealed)) {
+      for (const name of ['src', 'href']) {
+        for (const el of root.querySelectorAll(`[${name}="${CSS.escape(plain)}"]`)) el.setAttribute(name, locked);
+      }
+      for (const step of history.stack) step.html = step.html.replaceAll(`"${plain}"`, `"${locked}"`);
+    }
+  }
+
   async function saveNow(id) {
     const entry = unsaved.get(id);
     if (!entry) return true;
     try {
-      const meta = await N.call('saveNote', id, entry.data);
+      const { sealed, ...meta } = await N.call('saveNote', id, entry.data);
       if (unsaved.get(id) === entry) unsaved.delete(id);
+      if (sealed && note && note.id === id) showSealed(sealed);
       N.app.noteSaved(meta);
       return true;
     } catch (err) {
@@ -547,6 +559,20 @@
     };
   };
 
+  // An empty heading becomes a new line of the style: WebKit would type on in the heading's bold and size,
+  // as formatting of the text itself, and leave a stray line behind.
+  function restyleEmptyHeading(style) {
+    const r = rangeInEditor();
+    const heading = r && r.collapsed && closestIn(r.startContainer, 'h1, h2, h3');
+    if (!heading || heading.textContent.trim() || heading.querySelector('img, .nt-file')) return false;
+    const line = document.createElement(STYLE_TAGS[style]);
+    line.innerHTML = '<br>';
+    heading.replaceWith(line);
+    placeCaret(line, 0);
+    E.changed();
+    return true;
+  }
+
   E.setStyle = function (style) {
     if (readOnly || !STYLE_TAGS[style]) return;
     ensureSelection();
@@ -554,7 +580,7 @@
     const r = rangeInEditor();
     const list = r && closestIn(r.startContainer, 'ul, ol');
     if (list) exec(list.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
-    exec('formatBlock', `<${STYLE_TAGS[style]}>`);
+    if (!restyleEmptyHeading(style)) exec('formatBlock', `<${STYLE_TAGS[style]}>`);
     history.commit();
   };
 
@@ -1022,7 +1048,10 @@
   function onMouseDown(e) {
     if (!root || readOnly) return;
     const img = e.target.closest && e.target.closest('img.nt-img');
-    if (img && root.contains(img) && e.button === 0) _.selectImage(img);
+    if (img && root.contains(img) && e.button === 0) {
+      _.selectImage(img);
+      if (!e.shiftKey) _.startImageMove(e, img);
+    }
     else if (!(e.target.closest && e.target.closest('#img-frame'))) _.hideImageFrame();
     const li = e.target.closest && e.target.closest('ul.checklist > li');
     if (li && root.contains(li)) {
@@ -1166,6 +1195,7 @@
   E.internals = {
     root: () => root, isReadOnly: () => readOnly, history: () => history, BLOCK_RE,
     rangeInEditor, closestIn, blockOf, placeCaret, placeCaretAtStart, sel, ensureSelection,
+    useRange,
   };
 
   // ------------------------------------------------------------------ init

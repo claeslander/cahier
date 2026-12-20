@@ -7,7 +7,7 @@
   "main": "plugin.py",
   "page": ["page.js"],
   "pageStyles": ["page.css"],
-  "description": "Your iCloud notes in Cahier: iCloud Notes on the web, in a place of its own next to Local. You sign in on Apple's own page; your password never reaches Cahier.",
+  "description": "Your iCloud notes next to your local ones. You sign in with Apple: Cahier never sees your password.",
   "author": "Cahier",
   "license": "MIT",
   "homepage": "https://github.com/claeslander/cahier"

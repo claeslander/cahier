@@ -1,4 +1,4 @@
-// Productivity (plugins/productivity, on in the test data): "@" dates and note links, toggles and
+// Productivity (plugins/productivity, on in the test data): /due dates, toggles and
 // callouts, the Tasks view, templates and today's note.
 
 const noteNamed = (title) => Array.from(N.state.notes.values()).find((x) => x.title === title);
@@ -42,14 +42,17 @@ test('dates are understood the way people type them', () => {
   eq(iso('nonsense'), []);
 });
 
-test('@ in a to-do gives it a date; in an e-mail address it stays text', async () => {
+test('/due in a to-do gives it a date; @ is only text', async () => {
   const ed = await openWith('First note', '<ul class="checklist"><li>Pay rent </li></ul>');
-  type('@');
+  type('/due');
+  const item = await until(() => Array.from(document.querySelectorAll('.slash-menu .menu-item.active'))
+    .find((x) => x.textContent === 'Due Date'), 'Due Date to be first');
+  item.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   await pickInPalette('tomorrow');
   const time = await until(() => ed.querySelector('time.nt-date'), 'a date');
   eq(time.getAttribute('datetime'), P().iso(P().addDays(P().today(), 1)));
-  type(' mail me@example.org');
-  assert(!document.querySelector('.palette-backdrop'), 'the menu opened in an e-mail address');
+  type(' @ me@example.org');
+  assert(!document.querySelector('.palette-backdrop'), '@ opened a menu');
   assert(ed.textContent.includes('me@example.org'), ed.textContent);
 });
 
@@ -118,4 +121,9 @@ test('today\'s note is made once, in Daily Notes', async () => {
   eq(N.app.currentNote().id, first.id);
   eq(N.state.folders.find((f) => f.id === first.folderId).name, 'Daily Notes');
   eq(first.title, new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()).replace(',', ''));
+});
+
+test('its items are in the \u22ef menu: all of its page code ran', () => {
+  const labels = N.menus.build('more', []).filter((i) => i.label).map((i) => i.label);
+  for (const label of ['Today\'s Note', 'New Note from Template\u2026', 'Tasks']) assert(labels.includes(label), `${label} is missing: ${labels}`);
 });

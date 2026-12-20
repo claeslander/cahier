@@ -100,13 +100,17 @@
   N.onWindowActive = (active) => {
     if (active) A.checkAutoLock();
     body.classList.toggle('window-inactive', !active);
-    if (!active) veiled = true;
+    if (!active) {
+      veiled = true;
+      if (!overlay) working = false;  // with a picker or dialog open, finishing that is work in the note
+    }
     applyPrivacy();
     // Leaving the window also takes the caret out of an open locked note, so you can't type into
     // it blurred when you come back: a click puts the caret back and reveals it.
     if (!active && body.classList.contains('privacy-blur') && inNote(document.activeElement)) {
       document.activeElement.blur();
       window.getSelection().removeAllRanges();
+      leftNote = N.editor.noteId();
     }
   };
   N.onWindowState = (st) => { body.classList.toggle('maximized', !!st.maximized); updateDragRegionsSoon(); };
@@ -215,12 +219,33 @@
   // focus in the note list or sidebar) veils it, and it stays veiled until you click in
   // it or move focus into it from elsewhere in the window: coming back with Alt+Tab isn't enough.
   // No transition: WebKit pauses those in an inactive window, which would leave the text readable.
+  //
+  // What Cahier opens on top of the note (in #overlay-root: a picker, dialog, popover or menu) takes the focus
+  // but isn't leaving the note: it stays as it was meanwhile, and gets the caret back after. Anything new
+  // put there works the same without doing anything for it (tests/page/privacy.test.js).
   let veiled = true;
+  let working = false;  // in the note, or in something opened on top of it from there
+  let overlay = false;  // something is open on top; until overlayChanged has seen it close
   const inNote = (el) => document.getElementById('editor-scroll').contains(el);
 
   function updatePrivacy(focused = document.activeElement) {
-    if (!inNote(focused) && focused !== searchInput()) veiled = true;  // searching keeps the hits in view
+    if (!overlay && !N.ui.overlayOpen() && !inNote(focused) && focused !== searchInput()) {  // searching keeps the hits in view
+      veiled = true;
+      working = false;
+    }
     applyPrivacy();
+  }
+
+  function overlayChanged() {
+    const was = overlay;
+    overlay = N.ui.overlayOpen();
+    if (!was || overlay) return;
+    const n = currentNote();
+    if (working && n && n.locked && N.editor.noteId() === n.id && !body.classList.contains('window-inactive')) {
+      if (document.activeElement === body && !N.editor.isReadOnly()) N.editor.internals.useRange(N.editor.saveRange());
+      if (inNote(document.activeElement)) { revealNote(); return; }
+    }
+    updatePrivacy();
   }
 
   function applyPrivacy() {
@@ -232,7 +257,18 @@
   // Not updatePrivacy: on mousedown the caret isn't in the note yet, that happens right after.
   function revealNote() {
     veiled = false;
+    working = true;
     applyPrivacy();
+  }
+
+  // The open locked note whose caret was taken out when the window was left, until you click or focus
+  // something. Undo and Redo then still mean its text, not the note list: they bring the note back first.
+  let leftNote = null;
+  function undoOrRedo(what) {
+    if (leftNote == null || leftNote !== N.editor.noteId()) return A[what]();
+    N.editor.focus();
+    revealNote();
+    return N.editor[what]();
   }
 
   function showView(which) {
@@ -324,7 +360,8 @@
     document.getElementById('readonly-banner').hidden = !n.readOnly || !!n.deletedAt;
     showView('editor');
     // A note that opens is only readable when the caret lands in it, also when search opens it.
-    veiled = !inNote(document.activeElement);
+    working = inNote(document.activeElement);
+    veiled = !working;
     document.getElementById('editor-scroll').scrollTop = 0;
     if (S.search) N.editor.refreshHighlights(true);
     updateToolbar();
@@ -682,6 +719,8 @@
     cmd('list.bullet', 'Bulleted List', 'Ctrl+Shift+7', () => N.editor.toggleList('bullet'));
     cmd('list.dashed', 'Dashed List', 'Ctrl+Shift+8', () => N.editor.toggleList('dashed'));
     cmd('list.numbered', 'Numbered List', 'Ctrl+Shift+9', () => N.editor.toggleList('numbered'));
+    cmd('insert.noteLink', 'Link to Note…', 'Ctrl+Alt+K', () => A.linkToNote(),
+      { icon: 'link', when: () => N.editor.isMounted() && !N.editor.isReadOnly(), shortcutTitle: 'Link to a note' });
     cmd('block.quote', 'Block Quote', "Ctrl+'", () => N.editor.toggleQuote());
     cmd('table.insert', 'Table', 'Ctrl+Alt+T', () => N.editor.insertTable());
     cmd('text.indent', 'Indent', 'Ctrl+]', () => N.editor.indent(), { shortcutTitle: 'Indent / outdent', keyLabel: 'Ctrl+] / Ctrl+[' });
@@ -695,8 +734,8 @@
     cmd('text.smaller', 'Smaller Text', 'Ctrl+-', () => setTextSize(-1), { shortcutTitle: null });
     cmd('text.resetSize', 'Default Text Size', 'Ctrl+0', () => { A.setSetting('textSize', 15); applyTextSize(); }, { shortcutTitle: null });
     cmd('notes.selectAll', 'Select All Notes', 'Ctrl+A', () => A.selectAll(), { when: outside, shortcutTitle: null });
-    cmd('notes.undo', 'Undo', 'Ctrl+Z', () => A.undo(), { when: outside, shortcutTitle: null });
-    cmd('notes.redo', 'Redo', ['Ctrl+Shift+Z', 'Ctrl+Y'], () => A.redo(), { when: outside, shortcutTitle: null });
+    cmd('notes.undo', 'Undo', 'Ctrl+Z', () => undoOrRedo('undo'), { when: outside, shortcutTitle: null });
+    cmd('notes.redo', 'Redo', ['Ctrl+Shift+Z', 'Ctrl+Y'], () => undoOrRedo('redo'), { when: outside, shortcutTitle: null });
     describe('place.switch', 'Places at the top left (when a plugin adds one)', 'Ctrl+← / Ctrl+→, or Ctrl+Tab');
     cmd('app.palette', 'Command Palette', 'Ctrl+Shift+P', () => A.openPalette(), { palette: false });
     cmd('app.import', 'Import from Another App…', null, () => N.welcome.open());
@@ -717,6 +756,7 @@
   const ACTIONS = {
     place: (b) => A.setMode(b.dataset.place),
     newFolder: () => A.newFolder(),
+    showUpdate: () => N.updates.open(),
     newNote: () => A.newNote(),
     retrySaves: () => N.editor.retrySaves(),
     deleteNote: () => (S.selection.size > 1 ? A.deleteSelected() : A.deleteNote()),
@@ -757,12 +797,18 @@
       e.preventDefault();
     });
     searchInput().addEventListener('input', runSearch);
+    document.addEventListener('mousedown', () => { leftNote = null; }, true);
     document.addEventListener('focusin', (e) => {
-      if (e.relatedTarget && inNote(e.target)) veiled = false;  // null when the window regains focus
+      leftNote = null;
+      if (e.relatedTarget && inNote(e.target)) revealNote();  // null when the window regains focus
       updatePrivacy();
     });
     document.getElementById('editor-scroll').addEventListener('mousedown', revealNote, true);
-    document.addEventListener('focusout', (e) => updatePrivacy(e.relatedTarget));
+    document.addEventListener('focusout', (e) => {
+      // Still the active element: the window lost the focus, not the note. onWindowActive tells about that,
+      // and knows Cahier's own menus, dialogs and drags from another window.
+      if (document.activeElement !== e.target) updatePrivacy(e.relatedTarget);
+    });
     // Python needs to know whether typing is going on, so Ctrl+Left/Right move the cursor instead of switching modes.
     const reportTextFocus = () => setTimeout(() => {
       const el = document.activeElement;
@@ -846,7 +892,7 @@
     for (const ev of ['keydown', 'mousedown', 'wheel']) document.addEventListener(ev, A.noteActivity, true);
     setInterval(A.checkAutoLock, 15000);
     window.addEventListener('resize', updateDragRegionsSoon);
-    new MutationObserver(updateDragRegionsSoon).observe(document.getElementById('overlay-root'), { childList: true });
+    new MutationObserver(() => { overlayChanged(); updateDragRegionsSoon(); }).observe(document.getElementById('overlay-root'), { childList: true });
 
     N.places.register({ id: 'local', label: 'Local', title: 'Notes on this computer', order: 20 });
 

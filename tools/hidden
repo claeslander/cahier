@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs a command on an invisible screen, so the app's windows don't appear on yours (needs xvfb):
+#     tools/hidden bin/cahier
+exec env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 1600x1000x24" "$@"

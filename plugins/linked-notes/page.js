@@ -1,52 +1,13 @@
 // Linked Notes, in Cahier's own page (a native plugin's page code: trusted, see plugin.json). Links
-// between notes as in a personal wiki: [[ links to a note, the notes that link here are listed under a
-// note, and the graph shows them all. The links are the core's (N.convert.noteLinkHtml); this plugin
-// makes them easy to make and to follow. plugin.py reads them from the notes.
+// between notes as in a personal wiki: the notes that link here are listed under a note, and the graph
+// shows them all. The links are the core's (/link, N.app.linkToNote); this plugin makes them easy to
+// follow. plugin.py reads them from the notes.
 (function (N) {
   const ID = 'io.github.claeslander.cahier.links';
   const call = (method, ...args) => N.call(`plugin.${ID}.${method}`, ...args);
-  const titleOf = (id) => { const n = N.state.notes.get(id); return (n && n.title) || 'New Note'; };
   const editable = () => N.editor.isMounted() && !N.editor.isReadOnly();
 
-  // ------------------------------------------------------------ [[ links
-
-  // The note a [[ link goes to: one picked, or a new one with the title typed.
-  async function chooseNote(query) {
-    const picked = await N.ui.pickNote({ label: 'Link to Note', placeholder: 'Link to a note', create: true, query });
-    if (!picked) return null;
-    if (picked.id) return { id: picked.id, title: titleOf(picked.id) };
-    const current = N.app.currentNote();
-    const meta = await N.app.createNote({ title: picked.create, folderId: current ? current.folderId : undefined });
-    return { id: meta.id, title: picked.create };
-  }
-
-  async function insertLink(range, query = '') {
-    const target = await chooseNote(query);
-    if (!target) {
-      N.editor.insertText('[[', range);  // closed without a choice: the brackets were meant as text
-      return;
-    }
-    N.editor.insertHtml(N.convert.noteLinkHtml(target.id, target.title) + ' ', range);
-    N.editor.changed();
-  }
-
-  // Typing the second "[" of "[[" opens the note picker; the brackets make way for the link.
-  function onInput(e) {
-    if (e.data !== '[' || !editable()) return false;
-    const r = getSelection().rangeCount ? getSelection().getRangeAt(0) : null;
-    if (!r || !r.collapsed || r.startContainer.nodeType !== 3 || r.startOffset < 2) return false;
-    const node = r.startContainer;
-    if (node.nodeValue.slice(r.startOffset - 2, r.startOffset) !== '[[') return false;
-    if (node.parentElement.closest('pre, a, .nt-math')) return false;
-    const brackets = document.createRange();
-    brackets.setStart(node, r.startOffset - 2);
-    brackets.setEnd(node, r.startOffset);
-    brackets.deleteContents();
-    insertLink(N.editor.saveRange()).catch(N.logError('linking a note'));
-    return true;
-  }
-
-  N.editor.extend({ input: onInput });
+  // ------------------------------------------------ [[Title]] text to links
 
   // [[Title]] typed as text, or brought along from another app (Obsidian, Markdown): links to the notes
   // with those titles. Titles that no note has yet can become new notes.
@@ -208,8 +169,6 @@
 
   const command = (c) => N.commands.register(Object.assign({ source: ID }, c));
   command({ id: 'links.open', title: 'Open Note…', icon: 'search', key: 'Ctrl+O', run: quickOpen, shortcutTitle: 'Open a note by title' });
-  command({ id: 'links.link', title: 'Link to Note…', icon: 'link', key: 'Ctrl+Alt+K', when: editable,
-    run: () => insertLink(N.editor.saveRange(), N.editor.selectedText()), shortcutTitle: 'Link to a note ([[)' });
   command({ id: 'links.graph', title: 'Show Graph', icon: 'graph', key: 'Ctrl+Alt+G', run: () => N.linksGraph.open() });
   command({ id: 'links.outline', title: 'Outline', icon: 'outline', key: 'Ctrl+Alt+O', when: () => N.editor.isMounted(), run: openOutline });
   command({ id: 'links.random', title: 'Open a Random Note', icon: 'shuffle', run: randomNote });
@@ -218,6 +177,4 @@
     { label: 'Show Graph', icon: 'graph', action: () => N.linksGraph.open() },
     { label: 'Open Note…', icon: 'search', action: quickOpen },
   ], ID);
-  N.slash.register({ id: 'notelink', label: 'Link to Note', icon: 'link', source: ID, keys: 'link note page wiki koppeling verwijzing',
-    run: () => insertLink(N.editor.saveRange()) });
 })(window.N = window.N || {});

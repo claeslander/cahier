@@ -280,7 +280,7 @@
             <button class="push-btn" data-graph="close">Close</button>
           </div>
           <canvas class="ln-graph-canvas" aria-label="The notes and the links between them"></canvas>
-          <div class="ln-graph-empty" hidden>No notes to show. Link notes by typing [[ in a note.</div>
+          <div class="ln-graph-empty" hidden>No notes to show. Link notes with /link or Ctrl+Alt+K.</div>
           <div class="ln-graph-help">Drag to move · scroll to zoom · click a note to open it</div>
         </div>
       </div>`);

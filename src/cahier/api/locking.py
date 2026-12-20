@@ -103,6 +103,7 @@ class LockingApi:
 
     def closeLockedNotes(self):
         self.keys = None
+        self._sealed = {}
         clear_open_copies()
 
     def lockNote(self, note_id, data):
@@ -113,6 +114,16 @@ class LockingApi:
         meta = self.store.set_locked(note_id, crypto.encrypt(self.keys, body), data.get("title", ""))
         self._discard_plain(originals)
         return meta
+
+    def _save_locked(self, note_id, data):
+        """Save a locked note. Attachments pasted from a note that isn't locked are encrypted first; "sealed" in
+        the answer says which ones, so the page shows the encrypted copies from then on."""
+        text = data.get("body", "")
+        body, originals = self._seal_attachments(text)
+        meta = self.store.save_note(note_id, data, crypto.encrypt(self.keys, body))
+        self._discard_plain(originals)
+        sealed = {m.group(2): self._sealed[m.group(2)] for m in ATTACHMENT_REF.finditer(text) if m.group(2) in self._sealed}
+        return dict(meta, sealed=sealed) if sealed else meta
 
     def removeLock(self, note_id):
         if self.keys is None:
@@ -161,18 +172,22 @@ class LockingApi:
     def _seal_attachments(self, body):
         """Encrypt the plain attachments a note body points at. Returns the body pointing at the
         encrypted copies and the plain files, which the caller removes once nothing else uses them."""
-        done = {}
+        originals = []
 
         def repl(m):
-            path = self._attachment_file(m.group(2))
-            if path is None:
-                return m.group(0)
-            if path not in done:
+            uri = m.group(2)
+            path = self._attachment_file(uri)
+            sealed = self._sealed.get(uri)
+            if sealed is None or not os.path.isfile(self._locked_file(sealed)):
+                if path is None:
+                    return m.group(0)
                 with open(path, "rb") as fh:
-                    done[path] = self._write_locked(self._plain_name(os.path.basename(path)), fh.read())
-            return m.group(1) + done[path] + m.group(3)
+                    sealed = self._sealed[uri] = self._write_locked(self._plain_name(os.path.basename(path)), fh.read())
+            if path is not None and path not in originals:
+                originals.append(path)
+            return m.group(1) + sealed + m.group(3)
 
-        return ATTACHMENT_REF.sub(repl, body), list(done)
+        return ATTACHMENT_REF.sub(repl, body), originals
 
     def _unseal_attachments(self, body):
         """The other way round, when a lock is removed. Encrypted files stay: a duplicate may use them."""

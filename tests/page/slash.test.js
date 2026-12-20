@@ -4,7 +4,6 @@ async function startWith(html) {
   const n = Array.from(N.state.notes.values()).find((x) => x.title === 'First note');
   await N.app.selectNote(n.id, { force: true });
   await until(() => N.editor.noteId() === n.id, 'the note to open');
-  N.state.settings.slashCommands = true;
   N.editor.mount(N.app.currentNote(), '<h1>First note</h1>' + html);
   const ed = N.editor.root();
   ed.focus();
@@ -45,4 +44,36 @@ test('"/heading" in the middle of a line, after a space, makes the line a headin
   await until(() => document.querySelector('.slash-menu:not([hidden])'), 'the slash menu');
   await pressEnter();
   eq(ed.innerHTML, '<h1>First note</h1><h2>Shopping list</h2>');
+});
+
+test('"/body" on an empty heading makes a plain line: what is typed there is not bold or large', async () => {
+  for (const tag of ['h1', 'h2', 'h3']) {
+    const ed = await startWith(`<${tag}><br></${tag}>`);
+    const r = document.createRange();
+    r.setStart(ed.lastChild, 0);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+    type('/body');
+    await until(() => document.querySelector('.slash-menu:not([hidden])'), 'the slash menu');
+    await pressEnter();
+    type('plain');
+    eq(ed.innerHTML, '<h1>First note</h1><div>plain</div>', tag);
+  }
+});
+
+test('a plugin\'s slash commands are only there while the plugin is on', async () => {
+  const id = 'org.cahier.example.callouts';
+  const its = () => N.slash.all().filter((c) => c.source === id).length;
+  assert(its(), 'none while it is on');
+  await N.plugins.setEnabled(id, false);
+  eq(its(), 0, 'left while it is off');
+  await N.plugins.setEnabled(id, true);
+  assert(its(), 'not back');
+});
+
+test('slash commands are on from the start', async () => {
+  eq(N.state.settings.slashCommands, undefined, 'set by the test data');
+  N.app.openSettings();
+  const box = await until(() => document.querySelector('.settings-sheet input[name="slashCommands"]'), 'the setting');
+  assert(box.checked, 'off in Settings');
 });

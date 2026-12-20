@@ -29,7 +29,9 @@
         ${_.styleName() === 'system' ? '' : row('Sidebar:', `${check('noTransparency', 'Disable transparency', _.noTransparency())}
           <div class="pref-inline" data-glass-row ${_.noTransparency() ? 'hidden' : ''}>Transparency ${sel('sidebarGlass', [[0.04, 'Subtle'], [0.1, 'Light'], [0.2, 'Medium']], _.sidebarGlass() || 0.04)}</div>`, true)}
         ${row('Background:', `${check('background', 'Keep Cahier running in the background', !!S.settings.background)}
-          ${note('Opens instantly: closing only hides the window.')}`, true)}`],
+          ${note('Opens instantly: closing only hides the window.')}`, true)}
+        ${row('Updates:', `${check('updateCheck', 'Tell me when there is a new version', S.settings.updateCheck !== false)}
+          ${note('Asks GitHub once a day which version is the newest. Nothing about you or your notes is sent.')}`, true)}`],
       ['notes', 'Notes', 'allNotes', `
         ${row('Sort notes by:', sel('sortBy', [['updated', 'Date Edited'], ['created', 'Date Created'], ['title', 'Title']], S.settings.sortBy || 'updated'))}
         ${row('List:', `${check('groupByDate', 'Group notes by date', S.settings.groupByDate !== false)}
@@ -39,7 +41,7 @@
         ${row('New notes start with:', sel('newNoteStyle', [['title', 'Title'], ['heading', 'Heading'], ['subheading', 'Subheading'], ['body', 'Body']], S.settings.newNoteStyle || 'title'))}
         ${row('Default text size:', sel('textSize', [12, 13, 14, 15, 16, 17, 18, 20, 22].map((s) => [s, s + ' pt']), S.settings.textSize || 15))}
         ${row('Checklists:', check('sortChecked', 'Move checked items to the bottom', !!S.settings.sortChecked), true)}
-        ${row('Typing:', `${check('slashCommands', 'Slash commands', !!S.settings.slashCommands)}
+        ${row('Typing:', `${check('slashCommands', 'Slash commands', S.settings.slashCommands !== false)}
           ${note('Type / to format a line.')}`, true)}`],
       ...N.settingsTabs.all().map((t) => [t.id, t.label, t.icon || 'gear', t.render()]),
     ];
@@ -81,6 +83,7 @@
           }
           const v = t.type === 'checkbox' ? t.checked : (t.name === 'textSize' || t.name === 'sidebarGlass') ? +t.value : t.value;
           A.setSetting(t.name, v);
+          if (t.name === 'updateCheck') N.updates.check().catch(N.logError('looking for a new version'));
           if (t.name === 'appearance') _.applyTheme();
           if (t.name === 'style') _.applyStyle(true).then(() => { _.applyLayout(); N.renderIcons(sheet, true); });
           if (t.name === 'textSize') _.applyTextSize();

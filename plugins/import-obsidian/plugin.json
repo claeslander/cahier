@@ -5,7 +5,7 @@
   "api": 1,
   "runtime": "web",
   "main": "main.js",
-  "description": "Imports an Obsidian vault, or any folder of Markdown files: folders, tags, pictures and dates come along.",
+  "description": "Brings in notes, folders, tags and pictures from a vault, or any folder of Markdown files.",
   "author": "Cahier",
   "license": "MIT",
   "permissions": ["files:pick", "notes:create", "notes:read"],

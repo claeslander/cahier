@@ -72,3 +72,29 @@ test('the toolbar menus open from their buttons', async () => {
     await until(() => !menu.isConnected, `the ${action} to close`);
   }
 });
+
+test('Ctrl+Z and Ctrl+Shift+Z still work on a locked note after the window was left', async () => {
+  const n = noteNamed('First note');
+  await N.app.selectNote(n.id, { force: true });
+  const locking = N.app.lockNote(n.id);
+  if (!N.state.lock.unlocked) await fillSheet({ pw: 'secret words', verify: 'secret words' });
+  await locking;
+  const press = async (key, shift) => {
+    const handled = new Promise((resolve) => document.addEventListener('keydown', () => setTimeout(resolve), { capture: true, once: true }));
+    await N.call('testKey', key, shift, true);
+    await handled;
+  };
+  const has = () => N.editor.root().textContent.includes('More');
+  const leaveAndReturn = () => { N.onWindowActive(false); N.onWindowActive(true); };
+  N.editor.focus();
+  document.execCommand('insertText', false, 'More');
+  leaveAndReturn();
+  assert(document.body.classList.contains('privacy-blur'), 'readable after leaving the window');
+  await press('z', false);
+  assert(!has(), 'not undone');
+  assert(!document.body.classList.contains('privacy-blur'), 'changed while blurred');
+  leaveAndReturn();
+  await press('Z', true);
+  assert(has(), 'not redone');
+  await N.app.removeLock(n.id);
+});

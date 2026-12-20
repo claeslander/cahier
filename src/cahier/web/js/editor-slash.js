@@ -27,6 +27,7 @@
     { id: 'table', label: 'Table', icon: 'table', keys: 'tabel grid', run: () => E.insertTable() },
     { id: 'image', label: 'Photo…', icon: 'photo', keys: 'image afbeelding foto picture', run: () => N.app.insertPhotos() },
     { id: 'file', label: 'Attach File…', icon: 'paperclip', keys: 'bestand bijlage attachment', run: () => N.app.attachFile() },
+    { id: 'link', label: 'Link to Note', icon: 'link', keys: 'note page wiki koppeling verwijzing', run: () => N.app.linkToNote() },
     { id: 'date', label: 'Date', icon: 'calendar', keys: 'datum today vandaag', run: () => _.exec('insertText', todayText()) },
     { id: 'hour', label: 'Time', icon: 'clock', keys: 'hour uur tijd now nu', run: () => _.exec('insertText', nowText()) },
     { id: 'sketch', label: 'Sketch', icon: 'pen', keys: 'schets drawing tekening', run: () => N.sketch() },
@@ -50,7 +51,7 @@
 
   let slash = null; // { node, offset, query, items, index, el }
 
-  const slashEnabled = () => !!(N.state && N.state.settings.slashCommands);
+  const slashEnabled = () => !!N.state && N.state.settings.slashCommands !== false;
 
   // After a word, superscript and subscript (when not on already) only show once the typed name
   // starts like theirs: "x/sup" offers Superscript, while "1/2" and "km/u" stay quiet.
@@ -156,7 +157,14 @@
     del.setEnd(node, Math.min(end, node.length));
     _.sel().removeAllRanges();
     _.sel().addRange(del);
-    document.execCommand('delete', false, null);
+    // A heading holding only the "/query" is emptied by hand: WebKit would remove the heading and keep its
+    // bold and size for the text typed next.
+    const heading = _.closestIn(node, 'h1, h2, h3');
+    if (heading && del.toString() === heading.textContent) {
+      heading.innerHTML = '<br>';
+      _.placeCaret(heading, 0);
+      E.changed();
+    } else document.execCommand('delete', false, null);
     _.history().commit();
     if (cmd.inline) setInline(cmd.inline, !wasOn);
     else cmd.run();

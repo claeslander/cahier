@@ -1,5 +1,29 @@
 # News
 
+## 0.3.5 (unreleased)
+
+- Cahier tells you when there is a new version: a line at the bottom of the sidebar opens what is new and the
+  download page. It asks GitHub once a day, without sending anything about you or your notes; Settings →
+  General turns it off.
+- Settings → Plugins shows the importers as one group that folds open, instead of four separate plugins.
+- A locked note stays readable while something you opened from it is on top (a formula, /link, /due, a sketch,
+  a dialog, choosing a photo), and the caret is back in it afterwards.
+- "/body" (or another style) on an empty heading makes a plain line: what you type there is no longer bold
+  and large.
+- "/link" (or Ctrl+Alt+K) links to another note, with or without the Linked Notes plugin, and "/due" gives a
+  to-do a date with Productivity. They replace "[[" and "@", which are only text now; [[links]] from Obsidian
+  or Markdown can still be turned into links from the command palette.
+- Productivity's items (Today's Note, New Note from Template, Tasks) are in the ⋯ menu again.
+- Dragging a photo moves it to another line, with a bar that shows where it lands; Escape cancels. A locked
+  note no longer blurs while you drag something in it.
+- A photo or file pasted from an ordinary note into a locked one is encrypted as the note is saved. Before,
+  it was only encrypted the next time locked notes were opened.
+- Slash commands are on from the start (Settings → Editor turns them off). A plugin's commands are only there
+  while the plugin is on.
+- Undo and Redo (Ctrl+Z, Ctrl+Shift+Z) work in a locked note after you come back from another window,
+  instead of saying there is nothing to undo or redo.
+- Shorter descriptions of the plugins in Settings.
+
 ## 0.3.4 (2026-12-16)
 
 - Tab in the last cell of a table adds a row and goes to its first cell, instead of its last.

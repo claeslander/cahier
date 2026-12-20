@@ -146,6 +146,8 @@ class NotesWindow(Gtk.ApplicationWindow):
         self.look = DesktopLook(lambda look: self.eval_js(f"window.N && N.onDesktopLook && N.onDesktopLook({json.dumps(look)})"))
         if env("TEST"):  # page tests set what the plugins' file pickers answer (tests/page/run.py)
             self.bridge.register("testKey", self._test_key)
+            self.bridge.register("testFocus", self._test_focus)
+            self.bridge.register("testDrag", lambda on: self._own_window_opens() if on else self._on_own_window_closed())
             fixtures = os.environ["CAHIER_FIXTURES"]
             self.bridge.register("testSetPick", lambda name: setattr(self.plugins, "test_pick", os.path.join(fixtures, name)))
         ctx.set_spell_checking_languages(spelling_languages(GLib.get_language_names(), installed_dictionaries()))
@@ -154,9 +156,12 @@ class NotesWindow(Gtk.ApplicationWindow):
         """The view's and the window's events, and the layout: the page with room for a place's own view."""
         self.webview.connect("decide-policy", self._on_decide_policy)
         self.webview.connect("context-menu", self._on_context_menu)
-        self.webview.connect("context-menu-dismissed", self._on_context_menu_dismissed)
-        self._context_menu_open = False
-        self._context_menu_serial = 0
+        self.webview.connect("context-menu-dismissed", self._on_own_window_closed)
+        self._own_window_open = False
+        self._own_window_serial = 0
+        # Dragging text or a file out of a note takes the focus from the window too, until it is dropped.
+        self.webview.connect("drag-begin", lambda *_: self._own_window_opens())
+        self.webview.connect("drag-end", self._on_own_window_closed)
         self.webview.connect("button-press-event", self._on_button_press)
         self.webview.connect("button-release-event", self._on_button_release)
         self.webview.connect("motion-notify-event", self._on_motion)
@@ -233,7 +238,7 @@ class NotesWindow(Gtk.ApplicationWindow):
         tags += "".join(f'<script src="{s}"></script>\n' for s in scripts)
         return html.replace('<script src="js/app.js"></script>', tags + '<script src="js/app.js"></script>', 1)
 
-    def _test_key(self, name, shift=False):
+    def _test_key(self, name, shift=False, ctrl=False):
         """Page tests: a key event built like the keyboard's (keyval, hardware keycode, keyboard device) and
         handed to GTK's event loop, so it passes everything between the keyboard and the page: the window's
         handlers, WebKit's key mapping, then the page."""
@@ -253,9 +258,16 @@ class NotesWindow(Gtk.ApplicationWindow):
             ev.key.keyval = keyval
             ev.key.hardware_keycode = keys[0].keycode
             ev.key.group = keys[0].group
-            ev.key.state = Gdk.ModifierType.SHIFT_MASK if shift else 0
+            ev.key.state = (Gdk.ModifierType.SHIFT_MASK if shift else 0) | (Gdk.ModifierType.CONTROL_MASK if ctrl else 0)
             ev.set_device(device)
             Gtk.main_do_event(ev)
+
+    def _test_focus(self, focused):
+        """Page tests: the window gets or loses the keyboard focus, as GTK hears it from the desktop."""
+        ev = Gdk.Event.new(Gdk.EventType.FOCUS_CHANGE)
+        ev.focus_change.window = self.get_window()
+        ev.focus_change.in_ = int(focused)
+        Gtk.main_do_event(ev)
 
     def take_start_action(self):
         """What the launcher asked for on start ("new-note"), once."""
@@ -373,23 +385,36 @@ class NotesWindow(Gtk.ApplicationWindow):
         self.eval_js(f"window.N && N.onWindowState && N.onWindowState({{maximized: {'true' if maximized else 'false'}}})")
         return False
 
-    def _on_context_menu_dismissed(self, *_):
-        # GTK hides the menu before it runs the chosen item (a spelling suggestion), and the window is
+    def _own_window_opens(self):
+        self._own_window_open = True
+        self._own_window_serial += 1  # a pending report from the last one is out of date
+
+    def _run_dialog(self, run):
+        """Run a system dialog (files, printing): one of Cahier's own windows, so not leaving the note."""
+        self._own_window_opens()
+        try:
+            return run()
+        finally:
+            self._on_own_window_closed()
+
+    def _on_own_window_closed(self, *_):
+        # GTK hides the right-click menu before it runs the chosen item (a spelling suggestion), and the window is
         # active again only a moment later. Reporting now would tell the page the window was left: a
         # locked note would blur and lose its caret, and the suggestion would replace nothing.
-        self._context_menu_serial += 1
-        GLib.timeout_add(300, self._after_context_menu, self._context_menu_serial)
+        self._own_window_serial += 1
+        GLib.timeout_add(300, self._after_own_window, self._own_window_serial)
 
-    def _after_context_menu(self, closes):
-        if closes == self._context_menu_serial:  # no other menu opened meanwhile
-            self._context_menu_open = False
+    def _after_own_window(self, closes):
+        if closes == self._own_window_serial:  # no other one opened meanwhile
+            self._own_window_open = False
             self._on_active_changed()
         return False
 
     def _on_active_changed(self, *_):
-        # The right-click menu is a window of its own: while it is open the window only looks inactive.
+        # The right-click menu, system dialogs and what is being dragged are windows of their own: meanwhile
+        # the window only looks inactive.
         # Telling the page would blur an open locked note as if the user had left (privacy blur).
-        if self._context_menu_open:
+        if self._own_window_open:
             return
         self.eval_js(f"window.N && N.onWindowActive && N.onWindowActive({'true' if self.is_active() else 'false'})")
 
@@ -443,8 +468,7 @@ class NotesWindow(Gtk.ApplicationWindow):
             self._photo_copy_item(menu, uri)
         if menu.get_n_items() == 0:
             return True  # nothing to show
-        self._context_menu_open = True
-        self._context_menu_serial += 1  # a pending report from the last menu is out of date
+        self._own_window_opens()
         return False
 
     def _photo_copy_item(self, menu, uri):
@@ -556,13 +580,12 @@ class NotesWindow(Gtk.ApplicationWindow):
         dialog = Gtk.FileChooserNative.new(title, self, Gtk.FileChooserAction.SELECT_FOLDER, accept, "_Cancel")
         return self._run_in_documents(dialog)
 
-    @staticmethod
-    def _run_in_documents(dialog):
+    def _run_in_documents(self, dialog):
         """Show a file dialog opened in the Documents folder; the chosen path, or None."""
         docs = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS)
         if docs:
             dialog.set_current_folder(docs)
-        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.ACCEPT else None
+        path = dialog.get_filename() if self._run_dialog(dialog.run) == Gtk.ResponseType.ACCEPT else None
         dialog.destroy()
         return path
 
@@ -582,7 +605,7 @@ class NotesWindow(Gtk.ApplicationWindow):
             flt.add_mime_type("image/*")
         if kind:
             dialog.add_filter(flt)
-        paths = dialog.get_filenames() if dialog.run() == Gtk.ResponseType.ACCEPT else []
+        paths = dialog.get_filenames() if self._run_dialog(dialog.run) == Gtk.ResponseType.ACCEPT else []
         dialog.destroy()
         return paths
 
@@ -596,7 +619,7 @@ class NotesWindow(Gtk.ApplicationWindow):
         op = WebKit2.PrintOperation.new(self.webview)
         op.set_page_setup(setup)
         if not pdf_path:
-            op.run_dialog(self)
+            self._run_dialog(lambda: op.run_dialog(self))
             return
         settings = Gtk.PrintSettings()
         settings.set_printer("Print to File")

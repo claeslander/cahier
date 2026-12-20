@@ -71,6 +71,77 @@
     document.addEventListener('mouseup', up);
   }
 
+  // Dragging a photo moves it to another line; a bar shows where it lands, Escape cancels. Done by hand: the
+  // system's drag and drop takes the focus from the window and puts a copy in the middle of a word.
+  function startImageMove(e, img) {
+    e.preventDefault();  // no system drag; so the caret is put next to the photo here
+    const root = E.root();
+    const scroller = document.getElementById('editor-scroll');
+    root.focus({ preventScroll: true });
+    _.placeCaret(img.parentNode, Array.prototype.indexOf.call(img.parentNode.childNodes, img) + 1);
+    let bar = null;
+    let before;  // the line the photo lands above; null: at the end
+
+    const move = (ev) => {
+      if (!bar) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;  // still a click
+        bar = scroller.appendChild(N.el('<div class="img-drop-bar"></div>'));
+        document.body.classList.add('img-moving');
+        document.getElementById('img-frame').hidden = true;
+      }
+      const view = scroller.getBoundingClientRect();
+      if (ev.clientY < view.top + 40) scroller.scrollTop -= 14;
+      else if (ev.clientY > view.bottom - 40) scroller.scrollTop += 14;
+      const lines = Array.from(root.children).map((el) => ({ el, box: el.getBoundingClientRect() })).filter((l) => l.box.height);
+      const next = lines.find((l) => ev.clientY < l.box.top + l.box.height / 2);
+      before = next ? next.el : null;
+      const at = root.getBoundingClientRect();
+      bar.style.left = (at.left - view.left) + 'px';
+      bar.style.width = at.width + 'px';
+      bar.style.top = ((next ? next.box.top : lines[lines.length - 1].box.bottom) - view.top + scroller.scrollTop) + 'px';
+    };
+    const end = (drop) => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      document.removeEventListener('keydown', onKey, true);
+      if (!bar) return;
+      bar.remove();
+      document.body.classList.remove('img-moving');
+      if (drop && root === E.root() && root.contains(img)) moveImage(img, before);
+      updateImageFrame();
+    };
+    const up = () => end(true);
+    const onKey = (ev) => {
+      if (ev.key !== 'Escape' || !bar) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      end(false);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+    document.addEventListener('keydown', onKey, true);
+  }
+
+  // Put a photo on a line of its own above the line before (null: at the end of the note).
+  function moveImage(img, before) {
+    const root = E.root();
+    const from = img.parentElement;
+    const alone = from.parentNode === root && from.tagName === 'DIV' && !from.textContent.trim() &&
+      from.querySelectorAll('img, table, .nt-file').length === 1;
+    if (alone && (before === from || before === from.nextElementSibling)) return;  // where it was
+    _.history().commit();
+    let line = from;
+    if (!alone) {
+      line = document.createElement('div');
+      line.appendChild(img);
+      if (from !== root && !from.textContent && !from.children.length) from.innerHTML = '<br>';
+    }
+    root.insertBefore(line, before);
+    _.placeCaret(line, line.childNodes.length);
+    E.changed();
+    _.history().commit();
+  }
+
   // Backspace or Delete with a photo selected removes it (and its line, if that held only the photo).
   function deleteSelectedImage() {
     const img = imgSel;
@@ -354,7 +425,7 @@
   }
 
   Object.assign(_, {
-    selectedImage: () => imgSel, hideImageFrame, updateImageFrame, selectImage, deleteSelectedImage,
+    selectedImage: () => imgSel, hideImageFrame, updateImageFrame, selectImage, startImageMove, deleteSelectedImage,
     onContextMenu, hydrateAudio, stopAudio, forgetLockedAudio, onAudioClick, convertDataImages, onDragOver,
     onDrop,
   });

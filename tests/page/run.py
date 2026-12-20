@@ -5,14 +5,15 @@ real plugins), on a fresh data folder made here. Results come back as "TESTRESUL
     python3 tests/page/run.py                     all page tests
     python3 tests/page/run.py tests/page/x.test.js one file
 
-Needs a display: on a desktop it opens and closes the app's window for a moment; on a server, run it
-under xvfb-run. Without a display it fails, unless --skip-without-display is given (for package builds).
+On a desktop the app runs on an invisible screen when xvfb is installed (tools/hidden); without it, or
+with --show, its window opens and closes for a moment. On a server, run this under xvfb-run. Without a display it fails, unless --skip-without-display is given (for package builds).
 """
 
 import argparse
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,7 +43,6 @@ def make_data(folder):
         builtin = os.path.join(ROOT, "plugins")
         st.set_setting("plugins.enabled", {json.load(open(os.path.join(builtin, d, "plugin.json")))["id"]: True
                                            for d in os.listdir(builtin)})
-        st.set_setting("slashCommands", True)
     finally:
         st.close()
 
@@ -88,6 +88,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="*")
     ap.add_argument("--skip-without-display", action="store_true")
+    ap.add_argument("--show", action="store_true", help="show the app's windows on your own screen")
     ap.add_argument("--verbose", action="store_true", help="print the app's whole output")
     args = ap.parse_args()
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
@@ -96,6 +97,11 @@ def main():
             return 0
         print("Page tests need a display. On a server: xvfb-run -a python3 tests/page/run.py", file=sys.stderr)
         return 2
+    if not args.show:
+        if shutil.which("xvfb-run"):
+            hidden = os.path.join(ROOT, "tools", "hidden")
+            os.execv(hidden, [hidden, sys.executable, os.path.abspath(__file__), "--show", *sys.argv[1:]])
+        print("The app's windows will appear on your screen; to hide them: sudo apt install xvfb", file=sys.stderr)
     files = args.files or sorted(glob.glob(os.path.join(ROOT, "tests", "page", "*.test.js")))
     passed = failed = 0
     for f in files:

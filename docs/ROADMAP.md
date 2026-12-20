@@ -35,8 +35,8 @@ What is planned for Cahier, and what has to happen before its first release. Wha
   first-party plugin, so software centres list them.
 - A GSettings policy for distributions and administrators: plugins allowed or not, user-installed and
   full-access plugins allowed or not, the marketplace on or off and its address.
-- Flathub, alongside the Debian route. Until then, updates come from running the one-line install again;
-  an update check inside the app (it compares with the latest GitHub release) could say when there is one.
+- Flathub, alongside the Debian route. Until then, Cahier says when there is a new version, and updates
+  come from the download page or from running the one-line install again.
 - User help inside the app (shortcuts and features), next to the README.
 
 **Removed before the first release.** The app had one user before its rename, who has been moved over.

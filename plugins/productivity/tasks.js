@@ -1,5 +1,5 @@
 // The Tasks view of Productivity: the open to-dos of every note in one list, by when they're due (a date
-// in the to-do, typed with "@"). Ticking one here ticks it in its note; a click on its text opens the note
+// in the to-do, added with /due). Ticking one here ticks it in its note; a click on its text opens the note
 // at it. plugin.py finds them (tasks()).
 (function (N) {
   const ID = 'io.github.claeslander.cahier.productivity';
@@ -69,7 +69,7 @@
     }).join('');
     const open = list.length;
     view.backdrop.querySelector('.pr-tasks-count').textContent = `${open} open`;
-    view.listEl.innerHTML = html || `<div class="pr-tasks-empty">${view.tasks.length ? 'No to-dos with a date. Type @ in a to-do to give it one.' : 'No open to-dos. Make a checklist in any note and its items show here.'}</div>`; // html-safe: html is built from escaped values above
+    view.listEl.innerHTML = html || `<div class="pr-tasks-empty">${view.tasks.length ? 'No to-dos with a date. Type /due in a to-do, or choose Insert Due Date in the command palette.' : 'No open to-dos. Make a checklist in any note and its items show here.'}</div>`; // html-safe: html is built from escaped values above
   }
 
   async function load() {

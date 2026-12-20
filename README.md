@@ -56,14 +56,15 @@ personal wiki, and bring your notes along from Obsidian, Notion, Evernote and Go
 
 Plugins come with Cahier and are off until you turn them on in Settings → Plugins:
 
-- **Linked Notes**: notes that link to each other, as in a personal wiki. Type `[[` to link to a note,
-  see under each note the notes that link to it, and the **graph** of all your notes and their links
-  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>). Links follow a note when you rename it. Open any note by
-  its title (<kbd>Ctrl</kbd>+<kbd>O</kbd>) and jump through a note's headings.
-- **Productivity** (beta: still being finished, so it may change): toggles, callouts and dividers; type
-  `@` for a date (`@tomorrow`, `@fri`, `@10 dec`) or a link to a note; every open to-do of every note in
-  one **Tasks** view by when it's due (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>); templates; and today's
-  note (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>).
+- **Linked Notes**: your notes as a personal wiki. See under each note the notes that link to it, and the
+  **graph** of all your notes and their links (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>). Links follow a
+  note when you rename it. Open any note by its title (<kbd>Ctrl</kbd>+<kbd>O</kbd>) and jump through a
+  note's headings. Linking itself needs no plugin: type `/link`, or press
+  <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd>.
+- **Productivity** (beta: still being finished, so it may change): toggles, callouts and dividers; `/due` for
+  a date (`tomorrow`, `fri`, `10 dec`); every open to-do of every note in one **Tasks** view by when it's due
+  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>); templates; and today's note
+  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>).
 - **Math**: formulas. Type `$x^2$`, or press <kbd>Ctrl</kbd>+<kbd>M</kbd>; `\pi` and a space become π.
 - **iCloud Notes**: your iCloud notes in a place of their own next to your local ones (see below).
 - **Importers** for **Obsidian** (and any folder of Markdown files), **Notion**, **Evernote** and
@@ -105,7 +106,7 @@ wget -qO- https://github.com/claeslander/cahier/releases/latest/download/install
 ```
 
 This downloads the newest release and installs it with apt, dependencies included. Run the same line
-again to update. To remove Cahier: `sudo apt remove cahier`.
+again to update: Cahier says when there is a new version. To remove Cahier: `sudo apt remove cahier`.
 
 **Or by hand:** download the `.deb` from the
 [latest release](https://github.com/claeslander/cahier/releases/latest) and open it, or run
@@ -138,6 +139,8 @@ The full list, the plugins' shortcuts included, is under ⋯ → *Keyboard Short
 
 - Your notes are stored only on your computer, in `~/.local/share/cahier/` (`notes.db` and an
   `attachments/` folder). There is no account, no telemetry and no server of ours.
+- Once a day Cahier asks GitHub which version is the newest, to tell you about an update. Nothing about you
+  or your notes is sent. Turn it off in Settings → General.
 - Locked notes are encrypted with your password, photos and attachments included; the password is never
   stored. Opening an attachment of a locked note in another app gives that app a decrypted copy in
   `$XDG_RUNTIME_DIR` (kept in memory), removed when locked notes close.

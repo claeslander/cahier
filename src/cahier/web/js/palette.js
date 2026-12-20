@@ -1,6 +1,7 @@
 // Pickers: a search field over a list, chosen with the arrow keys and Enter. The command palette
 // (Ctrl+Shift+P) is one: every command, the app's own and the plugins'. N.ui.pickNote is another, for
-// plugins that link to or open notes.
+// Link to Note
+// and for plugins that open notes.
 (function (N) {
   // Words in order, each the start of a word in the text or anywhere in it: "ch li" finds Checklist.
   N.ui.matchScore = (text, q) => {
@@ -86,6 +87,21 @@
         return found;
       },
     });
+  };
+
+  // Link to Note: a link at the caret (or in place of the selection) to a note picked by title, or to a
+  // new one with the title typed.
+  N.app.linkToNote = async function () {
+    const range = N.editor.saveRange();
+    const picked = await N.ui.pickNote({ label: 'Link to Note', placeholder: 'Link to a note', create: true, query: N.editor.selectedText() });
+    if (!picked) { N.editor.internals.useRange(range); return; }  // closed without a choice: back to writing
+    let target = N.state.notes.get(picked.id);
+    if (!picked.id) {
+      const current = N.app.currentNote();
+      target = await N.app.createNote({ title: picked.create, folderId: current ? current.folderId : undefined });
+    }
+    N.editor.insertHtml(N.convert.noteLinkHtml(target.id, target.title || picked.create || 'New Note') + ' ', range);
+    N.editor.changed();
   };
 
   N.app.openPalette = async function () {

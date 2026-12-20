@@ -26,7 +26,11 @@ packaging/install-local.sh        # add it to your app grid (--uninstall to remo
   one of your own secrets. Add a secret with `python3 tools/secret_guard.py add`: only a keyed
   fingerprint of it is kept, in `~/.config/cahier`.
 - Before every commit: `tools/check --fast` (the git hook runs it too). Before a pull request:
-  `tools/check` (adds packaging validation and the page tests, which need a display or `xvfb-run -a`).
+  `tools/check` (adds packaging validation and the page tests, which need a display). With
+  `xvfb` installed the page tests run on an invisible screen; `tools/hidden <command>` does the same for
+  anything else that opens a window, such as a screenshot.
+- Before every push, also look for leftovers of what changed: search the code, interface texts, docs, tests
+  and `NEWS.md` for the old name, shortcut or way of doing it, and for code that nothing uses any more.
 - A change is done when `tools/check` passes and, for anything visible, a screenshot has been looked at
   (see "See a change" below). Never weaken or skip a check to make it pass.
 
@@ -38,6 +42,7 @@ packaging/install-local.sh        # add it to your app grid (--uninstall to remo
 | `src/cahier/api/` | Methods the page calls (`N.call`), one file per area |
 | `src/cahier/store/` | SQLite storage: `Store` in `__init__.py`, an area per module (folders, notes, imports, versions, settings), the schema and numbered migrations in `schema.py` |
 | `src/cahier/notetext.py` | Reads a stored note's lines, links, checklist items and dates |
+| `src/cahier/updates.py` | Asks GitHub once a day for a newer version (`web/js/updates.js` shows it) |
 | `src/cahier/plugins/` | Plugin manifests, discovery, services, native runtime |
 | `src/cahier/web/js/` | The page: `app.js` (state, navigation), with `noteactions.js`, `menus.js`, `settings.js`, `locking.js`, `export.js` and `palette.js`; `editor.js` (the note), with `editor-lists.js`, `editor-tables.js`, `editor-attachments.js`, `editor-slash.js` and `editor-fold.js`; `registry.js` (extension points); `plugins.js` (plugin host) |
 | `tests/` | Unit tests (`unittest`), `tests/page/` page tests in the real app, `tests/fixtures/` |
@@ -54,6 +59,10 @@ packaging/install-local.sh        # add it to your app grid (--uninstall to remo
   `debian-notes-password-check`): they are part of stored data.
 - **Plugins never touch internals.** They use the API in `docs/plugins/api.md`; a new capability is a new
   API call with a permission, documented and tested.
+- **Nothing covers a note by itself.** Whatever opens on top of a note (menu, picker, dialog, popover) goes in
+  `#overlay-root`, and a system dialog runs through `_run_dialog` in `window.py`. Then an open locked note
+  stays readable and gets its caret back. `tests/page/privacy.test.js` runs every slash command in a locked
+  note to check it.
 - **Fail loudly.** No `except Exception: pass`, no `.catch(() => {})`, no fallback value that hides a
   bug. Catch only what you can handle, and say why in a comment.
 - **Writing:** no em dashes (commas, colons, parentheses or hyphens instead); British-neutral, plain

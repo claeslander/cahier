@@ -6,7 +6,7 @@
   "runtime": "native",
   "page": ["vendor/katex/katex.min.js", "math.js", "editor.js"],
   "pageStyles": ["vendor/katex/katex.min.css", "math.css"],
-  "description": "Formulas in your notes, drawn with KaTeX: type $x^2$, or press Ctrl+M. \\pi followed by a space becomes π. Without this plugin a formula shows as its TeX.",
+  "description": "Formulas in your notes, written in LaTeX: type $x^2$, or press Ctrl+M.",
   "author": "Cahier",
   "license": "MIT",
   "homepage": "https://github.com/claeslander/cahier"
