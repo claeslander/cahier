@@ -1,6 +1,6 @@
 # News
 
-## 0.3.5 (unreleased)
+## 0.3.5 (2026-12-20)
 
 - Cahier tells you when there is a new version: a line at the bottom of the sidebar opens what is new and the
   download page. It asks GitHub once a day, without sending anything about you or your notes; Settings →
