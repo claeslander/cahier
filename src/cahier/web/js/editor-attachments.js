@@ -75,40 +75,50 @@
   // system's drag and drop takes the focus from the window and puts a copy in the middle of a word.
   function startImageMove(e, img) {
     e.preventDefault();  // no system drag; so the caret is put next to the photo here
+    E.root().focus({ preventScroll: true });
+    _.placeCaret(img.parentNode, Array.prototype.indexOf.call(img.parentNode.childNodes, img) + 1);
+    startBlockMove(e, img, {
+      start: () => { document.getElementById('img-frame').hidden = true; },
+      drop: (before) => moveImage(img, before),
+      end: updateImageFrame,
+    });
+  }
+
+  // Moving something (a photo, a table) between the lines of the note by dragging: a bar shows above which
+  // line it lands (null: at the end), Escape cancels. drop(before) moves it; start and end are optional.
+  function startBlockMove(e, el, { start, drop, end: done }) {
     const root = E.root();
     const scroller = document.getElementById('editor-scroll');
-    root.focus({ preventScroll: true });
-    _.placeCaret(img.parentNode, Array.prototype.indexOf.call(img.parentNode.childNodes, img) + 1);
     let bar = null;
-    let before;  // the line the photo lands above; null: at the end
+    let before;
 
     const move = (ev) => {
       if (!bar) {
         if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;  // still a click
         bar = scroller.appendChild(N.el('<div class="img-drop-bar"></div>'));
         document.body.classList.add('img-moving');
-        document.getElementById('img-frame').hidden = true;
+        if (start) start();
       }
       const view = scroller.getBoundingClientRect();
       if (ev.clientY < view.top + 40) scroller.scrollTop -= 14;
       else if (ev.clientY > view.bottom - 40) scroller.scrollTop += 14;
-      const lines = Array.from(root.children).map((el) => ({ el, box: el.getBoundingClientRect() })).filter((l) => l.box.height);
+      const lines = Array.from(root.children).map((line) => ({ line, box: line.getBoundingClientRect() })).filter((l) => l.box.height);
       const next = lines.find((l) => ev.clientY < l.box.top + l.box.height / 2);
-      before = next ? next.el : null;
+      before = next ? next.line : null;
       const at = root.getBoundingClientRect();
       bar.style.left = (at.left - view.left) + 'px';
       bar.style.width = at.width + 'px';
       bar.style.top = ((next ? next.box.top : lines[lines.length - 1].box.bottom) - view.top + scroller.scrollTop) + 'px';
     };
-    const end = (drop) => {
+    const end = (dropped) => {
       document.removeEventListener('mousemove', move);
       document.removeEventListener('mouseup', up);
       document.removeEventListener('keydown', onKey, true);
       if (!bar) return;
       bar.remove();
       document.body.classList.remove('img-moving');
-      if (drop && root === E.root() && root.contains(img)) moveImage(img, before);
-      updateImageFrame();
+      if (dropped && root === E.root() && root.contains(el)) drop(before);
+      if (done) done();
     };
     const up = () => end(true);
     const onKey = (ev) => {
@@ -425,7 +435,7 @@
   }
 
   Object.assign(_, {
-    selectedImage: () => imgSel, hideImageFrame, updateImageFrame, selectImage, startImageMove, deleteSelectedImage,
+    selectedImage: () => imgSel, hideImageFrame, updateImageFrame, selectImage, startImageMove, startBlockMove, deleteSelectedImage,
     onContextMenu, hydrateAudio, stopAudio, forgetLockedAudio, onAudioClick, convertDataImages, onDragOver,
     onDrop,
   });

@@ -54,7 +54,8 @@ test('"/body" on an empty heading makes a plain line: what is typed there is not
     getSelection().removeAllRanges();
     getSelection().addRange(r);
     type('/body');
-    await until(() => document.querySelector('.slash-menu:not([hidden])'), 'the slash menu');
+    // The menu as it is for "/body": not still the one of a moment ago, with Title first.
+    await until(() => { const a = document.querySelector('.slash-menu:not([hidden]) .menu-item.active'); return a && /Body/.test(a.textContent); }, 'Body in the slash menu');
     await pressEnter();
     type('plain');
     eq(ed.innerHTML, '<h1>First note</h1><div>plain</div>', tag);

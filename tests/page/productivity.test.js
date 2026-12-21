@@ -102,15 +102,34 @@ test('toggles fold the lines under them; callouts and dividers go between lines'
   for (const cls of ['pr-toggle', 'pr-closed', 'pr-callout', 'pr-divider']) assert(kept.includes(cls), `${cls} lost when pasted`);
 });
 
-test('templates: starters are made once, and a new note fills in the date', async () => {
+test('a template makes only the new note: no Templates folder, no template notes', async () => {
+  const before = N.state.notes.size;
   const done = P().newFromTemplate();
-  await pickInPalette('meeting');
+  await pickInPalette('habit');
   await done;
-  const n = N.app.currentNote();
-  assert(n && N.editor.root().textContent.includes(new Date().getFullYear()), N.editor.root().textContent);
+  eq(N.state.notes.size, before + 1);
+  assert(!N.state.folders.some((f) => f.name === 'Templates'), 'a Templates folder was made');
+  const ed = N.editor.root();
+  const rows = ed.querySelectorAll('table.pr-habits tr');
+  eq(rows.length, 8);
+  eq(Array.from(rows[0].children).map((td) => td.textContent).join(' '), 'Day Exercise Read Water Sleep');
+  eq(rows[1].querySelector('time').getAttribute('datetime'), P().iso(P().today()));
+  eq(rows[1].dataset.hday, 'today');
+  eq(rows[1].cells[1].dataset.hbox, 'empty');
+});
+
+test('a note saved as a template comes first, with its variables filled in, and makes the next note', async () => {
+  const n = await N.app.createNote({ body: '<h1>Standup {{date}}</h1><div>Yesterday, today</div>' });
+  await P().saveAsTemplate(n.id);
+  await until(() => P().templates().length === 2, 'the saved template');
+  const [mine, builtIn] = P().templates();
+  assert(/^Standup \d/.test(mine.name) && mine.detail === 'Yours', JSON.stringify(mine));
+  eq(builtIn.name, 'Habit Tracker');
+  const done = P().newFromTemplate();
+  await pickInPalette('standup');
+  await done;
+  assert(N.editor.root().textContent.includes('Yesterday, today'), N.editor.root().textContent);
   assert(!N.editor.root().textContent.includes('{{'), 'a variable was left');
-  const folder = N.state.folders.find((f) => f.name === 'Templates');
-  eq(Array.from(N.state.notes.values()).filter((x) => x.folderId === folder.id && !x.deletedAt).length, 3);
 });
 
 test('today\'s note is made once, in Daily Notes', async () => {
@@ -126,4 +145,80 @@ test('today\'s note is made once, in Daily Notes', async () => {
 test('its items are in the \u22ef menu: all of its page code ran', () => {
   const labels = N.menus.build('more', []).filter((i) => i.label).map((i) => i.label);
   for (const label of ['Today\'s Note', 'New Note from Template\u2026', 'Tasks']) assert(labels.includes(label), `${label} is missing: ${labels}`);
+});
+
+// --------------------------------------------------------------- habits
+
+const mouse = (target, x, y, shift = false) => target.dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, button: 0, shiftKey: shift, bubbles: true, cancelable: true }));
+const clickCell = (td, shift) => { const b = td.getBoundingClientRect(); mouse(td, b.left + b.width / 2, b.top + b.height / 2, shift); };
+const ago = (n) => P().dateHtml(P().addDays(P().today(), -n));
+
+async function habits(rows) {
+  const ed = await openWith('First note', '<table class="nt-table pr-habits"><tbody><tr><td>Day</td><td>Run</td><td>Read</td></tr>' +
+    rows.map(([n, a, b]) => `<tr><td>${ago(n)}</td><td>${a || '<br>'}</td><td>${b || '<br>'}</td></tr>`).join('') + '</tbody></table><div><br></div>');
+  return ed.querySelector('table.pr-habits');
+}
+
+test('habits: a click ticks a box, Shift+click marks a rest day, undo takes it back, and nothing drawn is saved', async () => {
+  const table = await habits([[1], [0]]);
+  const box = table.rows[2].cells[1];
+  clickCell(box);
+  eq(box.textContent, '\u2713');
+  eq(box.dataset.hbox, 'done');
+  clickCell(box);
+  eq(box.dataset.hbox, 'empty');
+  clickCell(box, true);
+  eq(box.textContent, '\u2013');
+  eq(box.dataset.hbox, 'rest');
+  N.editor.undo();
+  eq(N.editor.root().querySelector('table.pr-habits').rows[2].cells[1].dataset.hbox, 'empty', 'undone');
+  clickCell(N.editor.root().querySelector('table.pr-habits').rows[2].cells[1]);
+  const text = N.editor.serialize().body;
+  assert(text.includes('\u2713') && text.includes('pr-habits'), text);
+  assert(!/data-h|--hp/.test(text), 'a drawn mark was saved: ' + text);
+  assert(N.convert.sanitize(N.editor.root().innerHTML).includes('pr-habits'), 'a pasted tracker is an ordinary table');
+});
+
+test('habits: the header shows how often and the streak; rest days keep it, today still open does too', async () => {
+  const table = await habits([[4], [3, '\u2713'], [2, '\u2013', 'x'], [1, '\u2713', '5 pages'], [0, '', '']]);
+  // Run: 3 ago and 1 ago done, 2 ago a rest day, today open: 2 of 3 counted days (4 ago, 3 ago, 1 ago, today: 2 of 4).
+  eq(table.rows[0].cells[1].dataset.hstat, '50% \u00b7 \ud83d\udd25 2');
+  eq(table.rows[0].cells[2].dataset.hstat, '40% \u00b7 \ud83d\udd25 2');
+  eq(table.rows[4].cells[2].dataset.hbox, undefined, '"5 pages" is text, not a box');
+  eq(table.rows[5].dataset.hday, 'today');
+});
+
+test('habits: "+" below adds the next day, or the days up to today; "+" at the right adds a habit', async () => {
+  let table = await habits([[4]]);
+  eq(table.dataset.hnext, '+ 4 days, up to today');
+  const b = table.getBoundingClientRect();
+  eq(document.elementFromPoint(b.left + 20, b.bottom + 14), table, 'the button below is not the table');
+  mouse(table, b.left + 20, b.bottom + 14);
+  eq(table.rows.length, 6);
+  eq(table.rows[5].querySelector('time').getAttribute('datetime'), P().iso(P().today()));
+  eq(table.dataset.hnext, '+ ' + P().dateLabel(P().addDays(P().today(), 1)));
+  N.editor.undo();
+  eq(N.editor.root().querySelector('table.pr-habits').rows.length, 2, 'undone');
+  table = N.editor.root().querySelector('table.pr-habits');
+  const c = table.getBoundingClientRect();
+  eq(document.elementFromPoint(c.right + 12, c.top + 10), table, 'the button at the right is not the table');
+  mouse(table, c.right + 12, c.top + 10);
+  eq(table.rows[0].cells.length, 4);
+  eq(getSelection().toString(), 'New habit');
+  eq(table.rows[1].cells[3].dataset.hbox, 'empty');
+});
+
+test('habits: Space ticks the box the caret is in, Tab in the last cell adds a day, /habits inserts one', async () => {
+  const table = await habits([[0]]);
+  const key = (k, shift = false) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey: shift, bubbles: true, cancelable: true }));
+  N.editor.internals.placeCaret(table.rows[1].cells[1], 0);
+  key(' ');
+  eq(table.rows[1].cells[1].textContent, '\u2713');
+  N.editor.internals.placeCaret(table.rows[1].cells[2], 0);
+  key('Tab');
+  eq(table.rows.length, 3);
+  eq(table.rows[2].querySelector('time').getAttribute('datetime'), P().iso(P().addDays(P().today(), 1)));
+  N.editor.internals.placeCaret(N.editor.root().lastElementChild, 0);
+  P().insertHabits();
+  eq(N.editor.root().querySelectorAll('table.pr-habits').length, 2);
 });

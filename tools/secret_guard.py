@@ -2,9 +2,9 @@
 
 Two kinds of checks, run by the git hooks in .githooks before every commit and push:
 
-* General ones, the same for everyone: no notes database, cookie store, iCloud session or other app
-  data file, nothing that starts like a SQLite database, no Apple session cookie with its value, no
-  private key.
+* General ones, the same for everyone: no notes database (which holds the version history too), cookie
+  store, iCloud session or other app data file, nothing that starts like a SQLite database, no encrypted
+  locked note, version or attachment, no Apple session cookie with its value, no private key.
 * Personal ones: the secrets of this computer's user. They are never written down. Only a short,
   keyed fingerprint of each one is kept, outside the repository (in ~/.config/cahier,
   readable only by the user). It finds a secret inside any text or file, but it is too short to tell
@@ -52,7 +52,7 @@ FORBIDDEN_PATHS = [
     "icloud-cache.json", "*/icloud-cache.json", "icloud-import-log.json", "*/icloud-import-log.json",
     "icloud-assets.json", "*/icloud-assets.json", "mediakeys/*", "*/mediakeys/*",
     "attachments/*", "*/attachments/*", "storage/*", "*/storage/*", "*.keyring", "*.env", ".env",
-    "secret-guard.json", "*/secret-guard.json", "webkit/*", "*/webkit/*",
+    "secret-guard.json", "*/secret-guard.json", "webkit/*", "*/webkit/*", "*.locked",
 ]
 GUARD_SHAPE = re.compile(rb'"key"\s*:\s*"[0-9a-f]{64}"\s*,\s*"entries"')
 CONTENT_RULES = [
@@ -60,6 +60,10 @@ CONTENT_RULES = [
     (re.compile(rb"X-APPLE-(?:WEBAUTH|DS-WEB-SESSION)[A-Z-]*[\"']?\s*[=:]\s*[\"']?[A-Za-z0-9+/%_.-]{20,}"),
      "an Apple session cookie with its value"),
     (re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "a private key"),
+    # Locked notes and their versions, encrypted (crypto.py): safe to read without the password, but
+    # still nobody else's business, and never something the code needs.
+    (re.compile(rb'\{"v": ?\d+, ?"n": ?"[A-Za-z0-9+/]{20,}=*", ?"c": ?"'), "an encrypted locked note or version"),
+    (re.compile(rb"DNLOCK1\x00"), "an encrypted photo or file of a locked note"),
 ]
 
 

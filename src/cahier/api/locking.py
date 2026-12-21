@@ -71,6 +71,13 @@ class LockingApi:
             for row in self.store.locked_notes():
                 plain = crypto.decrypt(old_keys, row["locked_payload"])
                 self.store.update_locked_payload(row["id"], crypto.encrypt(new_keys, plain))
+            for v in self.store.version_bodies(locked=True):
+                try:
+                    plain = crypto.decrypt(old_keys, v["body"])
+                except ValueError:  # a damaged version can't be read with any password: it goes
+                    self.store.delete_version(v["id"])
+                    continue
+                self.store.set_version_body(v["id"], crypto.encrypt(new_keys, plain), locked=True)
             # Attachments are rewritten next to the old files first and only swapped in once the notes
             # are saved with the new password.
             for name in os.listdir(self.store.attachments_dir):
@@ -111,6 +118,11 @@ class LockingApi:
         if self.keys is None:
             raise PermissionError("locked")
         body, originals = self._seal_attachments(data.get("body", ""))
+        # Its history is encrypted with it, photos and files included, in the same transaction.
+        for v in self.store.version_bodies(note_id, locked=False):
+            sealed, plain = self._seal_attachments(v["body"])
+            self.store.set_version_body(v["id"], crypto.encrypt(self.keys, sealed), locked=True)
+            originals += [p for p in plain if p not in originals]
         meta = self.store.set_locked(note_id, crypto.encrypt(self.keys, body), data.get("title", ""))
         self._discard_plain(originals)
         return meta
@@ -129,9 +141,31 @@ class LockingApi:
         if self.keys is None:
             raise PermissionError("locked")
         row = self.store.note_row(note_id)
-        body = self._unseal_attachments(crypto.decrypt(self.keys, row["locked_payload"]))
+        done = {}
+        body = self._unseal_attachments(crypto.decrypt(self.keys, row["locked_payload"]), done)
         body = rewrite_legacy_uris(body, self.store.attachments_dir)
-        return {"body": body, "meta": self.store.remove_lock(note_id, body)}
+        # Its history becomes readable again with it; committed together by remove_lock.
+        try:
+            for v in self.store.version_bodies(note_id, locked=True):
+                try:
+                    plain = self._unseal_attachments(crypto.decrypt(self.keys, v["body"]), done)
+                except ValueError:  # damaged: it could never be read
+                    self.store.delete_version(v["id"])
+                    continue
+                self.store.set_version_body(v["id"], rewrite_legacy_uris(plain, self.store.attachments_dir), locked=False)
+            meta = self.store.remove_lock(note_id, body)
+        except Exception:
+            self.store.db.rollback()
+            raise
+        return {"body": body, "meta": meta}
+
+    def readVersion(self, version):
+        """A version as the page shows it: one of a locked note decrypted, which needs the password."""
+        if not version.get("locked"):
+            return version
+        if self.keys is None:
+            raise PermissionError("locked")
+        return dict(version, body=crypto.decrypt(self.keys, version["body"]))
 
     # ------------------------------------------- attachments of locked notes
 
@@ -189,9 +223,10 @@ class LockingApi:
 
         return ATTACHMENT_REF.sub(repl, body), originals
 
-    def _unseal_attachments(self, body):
-        """The other way round, when a lock is removed. Encrypted files stay: a duplicate may use them."""
-        done = {}
+    def _unseal_attachments(self, body, done=None):
+        """The other way round, when a lock is removed. Encrypted files stay: a duplicate may use them.
+        done maps encrypted files to the plain copies already made (shared by a note and its versions)."""
+        done = {} if done is None else done
 
         def repl(m):
             uri = html.unescape(m.group(2))

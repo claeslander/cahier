@@ -83,8 +83,7 @@ class Notes:
     def save_note(self, note_id, data, locked_payload=None):
         """Store editor output. For locked notes the body arrives encrypted in locked_payload."""
         now = time.time()
-        if locked_payload is None:
-            self.maybe_snapshot_before_edit(note_id)
+        self.maybe_snapshot_before_edit(note_id)  # a locked note's: its encrypted payload, as it was
         if locked_payload is not None:
             self.db.execute(
                 "UPDATE notes SET title = ?, snippet = '', body = '', plain = '', thumbnail = NULL,"
@@ -120,8 +119,9 @@ class Notes:
                 " thumbnail = NULL, title = coalesce(?, title), updated_at = ? WHERE id = ?",
                 (payload, title, time.time(), note_id),
             )
-            # Older versions hold the plaintext: a locked note keeps no history.
-            self.db.execute("DELETE FROM versions WHERE note_id = ?", (note_id,))
+            # The caller encrypted the note's history first (api/locking.py lockNote). Any version still in
+            # plaintext goes: a locked note's history is never readable without the password.
+            self.db.execute("DELETE FROM versions WHERE note_id = ? AND NOT locked", (note_id,))
             self._set_tags(note_id, ())
         self.db.commit()
         if payload is not None:

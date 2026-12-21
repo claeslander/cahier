@@ -135,7 +135,7 @@
 
   function versionMenuItems(id = S.currentNoteId) {
     const n = id != null ? S.notes.get(id) : null;
-    if (!n || n.deletedAt || n.locked || n.readOnly) return [];
+    if (!n || n.deletedAt || n.readOnly || (n.locked && !S.lock.unlocked)) return [];  // a locked note's: encrypted
     return ['-', { label: 'Version History…', icon: 'undo', action: () => showVersions(id) }];
   }
 
@@ -165,6 +165,7 @@
       buttons: [{ label: 'Close', value: null }, { label: 'Restore This Version', value: 'restore', primary: true }],
       onOpen(sheet) {
         sheet.classList.add('versions-sheet');
+        if (S.notes.get(id).locked) sheet.classList.add('locked-history');  // closed with the locked notes (locking.js)
         const preview = sheet.querySelector('.versions-preview');
         const pick = async (vid) => {
           selected = vid;

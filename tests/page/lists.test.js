@@ -228,3 +228,35 @@ test('Tab in the last cell of a table adds a row and goes to its first cell', as
   eq(rows.length, 2);
   eq(Array.from(rows[1].cells, (c) => c.contains(getSelection().anchorNode)), [true, false, false], 'the cell with the caret');
 });
+
+test('a table moves by dragging the grip in its toolbar; Escape cancels and undo puts it back', async () => {
+  N.editor.mount(N.app.currentNote(), '<h1>First note</h1><div>One</div><div>Two</div><table class="nt-table"><tbody><tr><td>a</td><td>b</td></tr></tbody></table><div><br></div>');
+  const ed = N.editor.root();
+  ed.focus();
+  const order = () => Array.from(ed.children).map((el) => (el.tagName === 'TABLE' ? 'table' : el.textContent || '-'));
+  const line = (text) => Array.from(ed.children).find((el) => el.textContent === text);
+  const mouse = (target, type, x, y) => target.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }));
+  async function drag(to, cancel = false) {
+    caretIn(ed.querySelector('td'));
+    const tools = document.getElementById('table-tools');
+    await until(() => !tools.hidden && ed.contains(tools._td), 'the table\'s toolbar');
+    const grip = tools.querySelector('[data-tt="move"]');
+    const a = grip.getBoundingClientRect();
+    const b = to.getBoundingClientRect();
+    mouse(grip, 'mousedown', a.left + 5, a.top + 5);
+    mouse(document, 'mousemove', b.left + 5, b.top + 1);
+    assert(document.querySelector('.img-drop-bar'), 'nothing shows where it lands');
+    if (cancel) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    mouse(document, 'mouseup', b.left + 5, b.top + 1);
+    assert(!document.querySelector('.img-drop-bar'), 'the bar stayed');
+  }
+  await drag(line('One'), true);
+  eq(order(), ['First note', 'One', 'Two', 'table', '-'], 'after Escape');
+  await drag(line('One'));
+  eq(order(), ['First note', 'table', 'One', 'Two', '-']);
+  assert(ed.querySelector('td').contains(getSelection().anchorNode), 'the caret left the table');
+  N.editor.undo();
+  eq(order(), ['First note', 'One', 'Two', 'table', '-'], 'undone');
+  await drag(ed.lastElementChild);
+  eq(order(), ['First note', 'One', 'Two', 'table', '-'], 'dropped where it was');
+});

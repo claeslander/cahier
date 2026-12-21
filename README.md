@@ -63,8 +63,8 @@ Plugins come with Cahier and are off until you turn them on in Settings → Plug
   <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd>.
 - **Productivity** (beta: still being finished, so it may change): toggles, callouts and dividers; `/due` for
   a date (`tomorrow`, `fri`, `10 dec`); every open to-do of every note in one **Tasks** view by when it's due
-  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>); templates; and today's note
-  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>).
+  (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>); a habit tracker with streaks (`/habits`); templates; and
+  today's note (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>).
 - **Math**: formulas. Type `$x^2$`, or press <kbd>Ctrl</kbd>+<kbd>M</kbd>; `\pi` and a space become π.
 - **iCloud Notes**: your iCloud notes in a place of their own next to your local ones (see below).
 - **Importers** for **Obsidian** (and any folder of Markdown files), **Notion**, **Evernote** and

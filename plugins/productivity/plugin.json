@@ -6,9 +6,9 @@
   "api": 1,
   "runtime": "native",
   "main": "plugin.py",
-  "page": ["page.js", "tasks.js"],
+  "page": ["page.js", "tasks.js", "habits.js"],
   "pageStyles": ["page.css"],
-  "description": "Toggles, callouts, due dates (/due), templates and a daily note, plus your open to-dos in one list.",
+  "description": "Toggles, callouts, due dates (/due), a habit tracker, templates and a daily note, plus your open to-dos in one list.",
   "author": "Cahier",
   "license": "MIT",
   "homepage": "https://github.com/claeslander/cahier"

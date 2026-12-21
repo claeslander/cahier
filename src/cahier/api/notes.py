@@ -91,7 +91,7 @@ class NotesApi:
         return self.store.versions(note_id)
 
     def noteVersion(self, version_id):
-        return self.store.version(version_id)
+        return self.readVersion(self.store.version(version_id))
 
     def snapshotNote(self, note_id, reason):
         """Save the current content as a version (e.g. right before restoring an older one)."""

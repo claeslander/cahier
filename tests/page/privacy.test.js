@@ -163,6 +163,33 @@ test('dragging text keeps the note readable; another window blurs it', async () 
   }
 });
 
+test('a locked note has a history: readable only while it is open, blurred with it, closed with it', async () => {
+  await lockedNote();
+  const id = N.editor.noteId();
+  await N.editor.flush();
+  await N.call('snapshotNote', id, 'edit');  // a version of the encrypted note as it is
+  const item = N.app._.versionMenuItems().find((i) => i.label === 'Version History\u2026');
+  assert(item, 'no Version History for an open locked note');
+  N.editor.root().blur();  // as when it is opened from the note list: the note itself blurs
+  assert(blurred(), 'the note is readable without the caret');
+  item.action();
+  const preview = await until(() => document.querySelector('.versions-sheet.locked-history .versions-preview'), 'its history');
+  await until(() => preview.textContent.includes('One two'), 'the old version, decrypted');
+  await nextFrames();
+  eq(getComputedStyle(preview).filter, 'none', 'the history is blurred while the window is in use');
+  N.onWindowActive(false);
+  assert(getComputedStyle(preview).filter.includes('blur'), 'the history stays readable when the window is left');
+  N.onWindowActive(true);
+  eq(getComputedStyle(preview).filter, 'none', 'still blurred after coming back');
+  await N.app.closeLockedNotes();
+  await until(() => !document.querySelector('.versions-sheet'), 'the history to close with the locked notes');
+  assert(!N.app._.versionMenuItems().length, 'Version History offered while the locked notes are closed');
+  // Open them again, as typing the password does, for the tests after this one.
+  document.getElementById('unlock-input').value = 'secret words';
+  document.getElementById('unlock-form').requestSubmit();
+  await until(() => N.state.lock.unlocked && N.editor.isMounted() && !N.editor.isReadOnly(), 'the locked notes to open again');
+});
+
 test('leaving the note still blurs it', async () => {
   await lockedNote();
   N.editor.root().blur();

@@ -79,6 +79,12 @@ def _add_plugin_data(store):
     )""")
 
 
+def _add_locked_versions(store):
+    """Versions of locked notes are kept, encrypted: body holds the encrypted payload when locked is 1."""
+    if "locked" not in [r[1] for r in store.db.execute("PRAGMA table_info(versions)")]:
+        store.db.execute("ALTER TABLE versions ADD COLUMN locked INTEGER NOT NULL DEFAULT 0")
+
+
 # Numbered schema and data migrations, run once each, in order, inside one transaction per step.
 # PRAGMA user_version holds the number of the last one done. Never edit or remove a step that has
 # shipped: add a new one. Version 1 is the schema as it was before migrations existed.
@@ -86,5 +92,6 @@ MIGRATIONS = [
     (1, None),
     (2, _migrate_attachment_links),
     (3, _add_plugin_data),
+    (4, _add_locked_versions),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]

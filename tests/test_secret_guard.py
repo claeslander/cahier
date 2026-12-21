@@ -50,6 +50,16 @@ class SecretGuardTest(unittest.TestCase):
         self.assertTrue(g.check_blob("a.txt", b"X-APPLE-WEBAUTH-TOKEN=" + b"a" * 30, data))
         self.assertFalse(g.check_blob("src/app.py", b"print('hello')", data))
 
+    def test_locked_notes_and_their_versions_are_refused_even_encrypted(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+        from cahier import crypto
+        keys = crypto.Keys(b"k" * 32, b"m" * 32)
+        data = g._load()
+        self.assertTrue(g.check_blob("dump.json", crypto.encrypt(keys, "a version").encode(), data))
+        self.assertTrue(g.check_blob("x.bin", crypto.encrypt_bytes(keys, b"photo"), data))
+        self.assertTrue(g.check_blob("attachment/abc-photo.png.locked", b"", data))
+        self.assertFalse(g.check_blob("src/cahier/crypto.py", b'MAGIC = b"DNLOCK1\\0"', data))
+
 
 if __name__ == "__main__":
     unittest.main()

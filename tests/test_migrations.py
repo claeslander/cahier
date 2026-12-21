@@ -153,6 +153,19 @@ class SchemaTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 Store(d)
 
+    def test_versions_of_before_get_marked_plain(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = Store(d)
+            n = st.create_note(st.default_folder_id(), title="a", body="<div>a</div>")["id"]
+            st.add_version(n, "edit", "a", "<div>a</div>")
+            st.db.execute("ALTER TABLE versions DROP COLUMN locked")  # as a database of 0.3.5 has it
+            st.db.execute("PRAGMA user_version = 3")
+            st.commit()
+            st.close()
+            st = Store(d)
+            self.assertEqual([(v["title"], v["locked"]) for v in st.versions(n)], [("a", False)])
+            st.close()
+
     def test_failed_step_is_rolled_back(self):
         def boom(st):
             st.db.execute("UPDATE notes SET title = 'changed'")

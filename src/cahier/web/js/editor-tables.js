@@ -72,6 +72,40 @@
     updateTableTools();
   }
 
+  // Dragging the grip in the table's toolbar moves the table to another line, like a photo (see startBlockMove).
+  function startTableMove(e, td) {
+    const table = td.closest('table');
+    const tools = document.getElementById('table-tools');
+    const caret = _.rangeInEditor();
+    const keep = caret && caret.cloneRange();
+    _.startBlockMove(e, table, {
+      start: () => { tools.hidden = true; },
+      drop: (before) => moveTable(table, before),
+      end: () => {
+        if (!E.root().contains(td)) return;
+        if (keep && td.contains(keep.startContainer)) { _.sel().removeAllRanges(); _.sel().addRange(keep); } else _.placeCaret(td, 0);
+        updateTableTools();
+      },
+    });
+  }
+
+  // Put the table above the line before (null: at the end of the note), with a line to type on after it
+  // when it ends the note, and the empty line it leaves behind removed.
+  function moveTable(table, before) {
+    const root = E.root();
+    if (before === table || before === table.nextElementSibling) return;  // where it was
+    _.history().commit();
+    const prev = table.previousElementSibling;
+    const next = table.nextElementSibling;
+    root.insertBefore(table, before);
+    const empty = (el) => el && el.tagName === 'DIV' && !el.textContent.trim() && !el.querySelector('img, table, .nt-file, .nt-sketch');
+    // Two empty lines meet where the table was: one of them goes.
+    if (empty(prev) && empty(next) && prev.nextElementSibling === next) next.remove();
+    if (!table.nextElementSibling) table.after(N.el('<div><br></div>'));
+    E.changed();
+    _.history().commit();
+  }
+
   function removeTable(table) {
     const div = document.createElement('div');
     div.innerHTML = '<br>';
@@ -107,7 +141,8 @@
     if (!td || E.isReadOnly()) { tools.hidden = true; return; }
     if (!tools.firstChild) {
       const btn = (op, icon, title) => `<button data-tt="${op}" title="${title}">${N.icon(icon)}</button>`;
-      tools.innerHTML = btn('rowAbove', 'rowAbove', 'Add Row Above') + btn('rowBelow', 'rowBelow', 'Add Row Below') +
+      tools.innerHTML = '<button data-tt="move" class="tt-move" title="Move Table: drag it to another line">' + N.icon('grip') + '</button>' +
+        '<span class="tt-sep"></span>' + btn('rowAbove', 'rowAbove', 'Add Row Above') + btn('rowBelow', 'rowBelow', 'Add Row Below') +
         '<span class="tt-sep"></span>' + btn('colLeft', 'colLeft', 'Add Column Before') +
         btn('colRight', 'colRight', 'Add Column After') + '<span class="tt-sep"></span>' +
         btn('deleteRow', 'rowDelete', 'Delete Row') + btn('deleteCol', 'colDelete', 'Delete Column') +
@@ -115,7 +150,9 @@
       tools.addEventListener('mousedown', (e) => {
         e.preventDefault();
         const b = e.target.closest('[data-tt]');
-        if (b && tools._td && E.root().contains(tools._td)) tableOp(b.dataset.tt, tools._td);
+        if (!b || !tools._td || !E.root().contains(tools._td)) return;
+        if (b.dataset.tt === 'move') startTableMove(e, tools._td);
+        else tableOp(b.dataset.tt, tools._td);
       });
     }
     tools._td = td;

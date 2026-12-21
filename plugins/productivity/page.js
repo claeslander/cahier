@@ -1,6 +1,6 @@
 // Productivity, in Cahier's own page (a native plugin's page code: trusted, see plugin.json): the
 // building blocks of a workspace. Toggles, callouts and dividers; /due for a date;
-// templates; today's note. The Tasks view is in tasks.js.
+// templates; today's note. The Tasks view is in tasks.js, the habit tracker in habits.js.
 //
 // Everything is ordinary note content, so a note reads well without this plugin: a toggle is a line
 // with the lines it folds below it, a callout a line, a date its text (the core's <time class="nt-date">).
@@ -124,16 +124,18 @@
 
   // ----------------------------------------------------------- templates
 
+  // Templates: a few built in, which live here and never become notes, and your own: notes you saved as a
+  // template, in the Templates folder (made only when you save the first one).
   const TEMPLATES = 'Templates';
   const DAILY = 'Daily Notes';
-  const STARTERS = [
-    ['Meeting', '<h1>Meeting: </h1><div>{{date}}</div><h2>Attendees</h2><ul class="bullet"><li><br></li></ul><h2>Notes</h2><div><br></div><h2>Action items</h2><ul class="checklist"><li><br></li></ul>'],
-    ['Daily Note', '<h1>{{weekday}} {{date}}</h1><h2>Today</h2><ul class="checklist"><li><br></li></ul><h2>Notes</h2><div><br></div>'],
-    ['Project', '<h1>Project: </h1><div class="pr-callout">💡 What this project is for, in one line.</div><h2>Goals</h2><ul class="bullet"><li><br></li></ul><h2>To-dos</h2><ul class="checklist"><li><br></li></ul><div class="pr-toggle pr-closed"><div class="pr-toggle-head">Background</div><div><br></div></div>'],
-  ];
+
+  // Built-in templates: { name, detail, body() }. The Habit Tracker is added by habits.js.
+  P.BUILT_IN = [];
+  // Today's note, unless you saved a template whose title starts with "Daily".
+  const DAILY_NOTE = '<h1>{{weekday}} {{date}}</h1><h2>Today</h2><ul class="checklist"><li><br></li></ul><h2>Notes</h2><div><br></div>';
 
   const folderNamed = (name) => N.state.folders.find((f) => f.name === name && !f.parentId);
-  const notesIn = (folder) => Array.from(N.state.notes.values()).filter((n) => n.folderId === folder.id && !n.deletedAt);
+  const notesIn = (folder) => (folder ? Array.from(N.state.notes.values()).filter((n) => n.folderId === folder.id && !n.deletedAt) : []);
 
   async function folderFor(name) {
     const found = folderNamed(name);
@@ -143,37 +145,36 @@
     return folderNamed(name);
   }
 
-  // {{date}}, {{time}}, {{weekday}} in a template become today's.
-  function fill(html) {
+  // {{date}}, {{time}}, {{weekday}} in a template become today's; {{monday}} is this week's Monday.
+  function fill(html, esc = N.esc) {
     const now = new Date();
+    const long = (d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
     const vars = {
-      date: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(now),
+      date: long(now),
       time: new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(now),
       weekday: new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(now),
+      monday: long(addDays(now, -((now.getDay() + 6) % 7))),
     };
-    return html.replace(/\{\{\s*(date|time|weekday)\s*\}\}/g, (m, k) => N.esc(vars[k]));
+    return html.replace(/\{\{\s*(date|time|weekday|monday)\s*\}\}/g, (m, k) => esc(vars[k]));
   }
 
-  async function templates() {
-    const folder = await folderFor(TEMPLATES);
-    let list = notesIn(folder);
-    if (!list.length) {
-      for (const [, body] of STARTERS) await N.app.createNote({ folderId: folder.id, body });
-      list = notesIn(folder);
-    }
-    return list;
-  }
+  // Yours first, then the built-in ones.
+  P.templates = () => [
+    ...notesIn(folderNamed(TEMPLATES)).filter((n) => !n.locked).map((n) => ({ name: fill(n.title || 'New Note', String), detail: 'Yours', id: n.id })),
+    ...P.BUILT_IN,
+  ];
 
   P.newFromTemplate = async function () {
-    const list = await templates();
+    const list = P.templates();
     const picked = await N.ui.pick({
       label: 'New Note from Template', placeholder: 'Choose a template', icon: 'template', empty: 'No template with that name',
-      items: (q) => list.filter((n) => N.ui.matchScore(n.title || '', q) > 0).map((n) => ({ title: n.title || 'New Note', icon: 'template', value: n.id })),
+      items: (q) => list.filter((t) => N.ui.matchScore(t.name, q) > 0).map((t) => ({ title: t.name, detail: t.detail, icon: 'template', value: t })),
     });
-    if (picked == null) return;
-    const { body } = await N.call('getNote', picked);
+    if (!picked) return;
+    const body = picked.id != null ? (await N.call('getNote', picked.id)).body : picked.body();
     const current = N.app.currentNote();
-    const folderId = current && current.folderId !== folderNamed(TEMPLATES).id ? current.folderId : undefined;
+    const templates = folderNamed(TEMPLATES);
+    const folderId = current && !(templates && current.folderId === templates.id) ? current.folderId : undefined;
     await N.app.newNote({ body: fill(body), folderId });
     N.editor.changed();
   };
@@ -187,14 +188,14 @@
     N.ui.toast(`“${note.title || 'New Note'}” is now a template.`);
   };
 
-  // Today's note in Daily Notes: opened if there is one, else made from the Daily Note template.
+  // Today's note in Daily Notes: opened if there is one, else made from your Daily template or the built-in one.
   P.openToday = async function () {
     const folder = await folderFor(DAILY);
-    const title = fill('{{weekday}} {{date}}');
+    const title = fill('{{weekday}} {{date}}', String);
     const existing = notesIn(folder).find((n) => n.title === title);
     if (existing) { await N.app.openNote(existing.id); return; }
-    const tpl = notesIn(await folderFor(TEMPLATES)).find((n) => /^daily/i.test(n.title || ''));
-    const body = tpl ? (await N.call('getNote', tpl.id)).body : STARTERS[1][1];
+    const tpl = notesIn(folderNamed(TEMPLATES)).find((n) => /^daily/i.test(n.title || '') && !n.locked);
+    const body = tpl ? (await N.call('getNote', tpl.id)).body : DAILY_NOTE;
     const meta = await N.app.createNote({ folderId: folder.id, body: fill(body) });
     await N.app.openNote(meta.id);
   };

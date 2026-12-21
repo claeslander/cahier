@@ -43,3 +43,40 @@
 .pr-task-due.overdue { background: color-mix(in srgb, #e5484d 15%, transparent); color: #d93d42; }
 .pr-task-due.today { background: color-mix(in srgb, #f5a524 20%, transparent); color: #b7791f; }
 .pr-tasks-bar .push-btn { flex: none; width: auto; min-width: 72px; }
+
+/* The habit tracker (habits.js): what is drawn here comes from data-h* attributes, never saved. */
+.editor table.pr-habits { position: relative; min-width: 0; margin-bottom: 40px; }
+.editor table.pr-habits td { min-width: 0; text-align: center; vertical-align: middle; }
+.editor table.pr-habits td:first-child { text-align: left; white-space: nowrap; }
+.editor table.pr-habits tr:first-child td { font-size: 0.92em; font-weight: 600; min-width: 64px; }
+.editor table.pr-habits tr:first-child td:first-child { color: var(--secondary); font-weight: 500; }
+.editor table.pr-habits td[data-hstat]::after { content: attr(data-hstat); display: block; margin-top: 1px;
+  font-size: 11px; font-weight: 400; color: var(--secondary); white-space: nowrap; }
+.editor table.pr-habits time.nt-date { padding: 0; background: none; color: var(--text); }
+.editor table.pr-habits tr[data-hday="today"] td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.editor table.pr-habits tr[data-hday="today"] time.nt-date { color: var(--accent); font-weight: 600; }
+.editor table.pr-habits tr[data-hday="future"] time.nt-date { color: var(--secondary); }
+.editor table.pr-habits tr[data-hweek] td { border-top-width: 2px; }
+.editor table.pr-habits tr[data-hday] > td:first-child::after { content: ''; display: block; height: 3px; margin-top: 3px;
+  border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--hp, 0%), var(--separator) var(--hp, 0%)); }
+.editor table.pr-habits tr[data-hday="future"] > td:first-child::after { visibility: hidden; }
+.editor table.pr-habits td[data-hbox] { position: relative; color: transparent; caret-color: var(--text); cursor: pointer; }
+.editor table.pr-habits td[data-hbox]::before { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--check-border);
+  background: transparent no-repeat center / 11px; transition: background-color 0.12s, border-color 0.12s; }
+.editor table.pr-habits td[data-hbox="empty"]:hover::before { border-color: var(--accent); }
+.editor table.pr-habits td[data-hbox="done"]::before { background-color: var(--accent); border-color: var(--accent); background-image: var(--check-glyph); }
+.editor table.pr-habits td[data-hbox="rest"]::before { border-style: dashed;
+  background-image: linear-gradient(var(--secondary), var(--secondary)); background-size: 8px 1.5px; }
+.editor table.pr-habits tr[data-hday="future"] td[data-hbox="empty"]::before { opacity: 0.45; }
+/* The "+" buttons: drawn on the table itself, so a click on them is a click on it (habits.js). */
+.editor table.pr-habits::after { content: attr(data-hnext); position: absolute; left: 0; top: 100%; margin-top: 6px;
+  padding: 3px 8px; border-radius: 6px; font-size: 13px; color: var(--secondary); white-space: nowrap; cursor: pointer; }
+.editor table.pr-habits::before { content: '+'; position: absolute; left: 100%; top: 0; margin-left: 4px; width: 24px; height: 26px;
+  line-height: 26px; text-align: center; border-radius: 6px; font-size: 16px; color: var(--secondary); cursor: pointer; }
+.editor table.pr-habits:hover::after, .editor table.pr-habits:hover::before { background: var(--hover); color: var(--text); }
+.editor[contenteditable="false"] table.pr-habits::after, .editor[contenteditable="false"] table.pr-habits::before { display: none; }
+.editor[contenteditable="false"] table.pr-habits td[data-hbox] { cursor: default; }
+@media print {
+  .editor table.pr-habits::after, .editor table.pr-habits::before { display: none; }
+}

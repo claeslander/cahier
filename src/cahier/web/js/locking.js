@@ -84,6 +84,12 @@
 
   A.closeLockedNotes = async function () {
     await N.editor.flush();
+    // The history of a locked note, if open, goes with it: its earlier versions are as private.
+    for (const sheet of document.querySelectorAll('.versions-sheet.locked-history')) {
+      sheet.querySelector('.versions-preview').replaceChildren();
+      const close = Array.from(sheet.querySelectorAll('.push-btn')).find((b) => !b.classList.contains('primary'));
+      if (close) close.click();
+    }
     await N.call('closeLockedNotes');
     S.lock.unlocked = false;
     const n = _.currentNote();

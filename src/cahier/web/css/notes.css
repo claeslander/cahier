@@ -397,6 +397,8 @@ body.list-focused:not(.window-inactive) .note-list.multi .note-row.selected::aft
 .link-btn { color: var(--accent-text); font-weight: 600; font-size: 12px; }
 .link-btn:hover { text-decoration: underline; }
 body.privacy-blur #editor, body.privacy-blur #table-tools, body.privacy-blur #img-frame { filter: blur(9px); }
+/* A locked note's history is opened on purpose (from the note list too): readable until the window is left. */
+body.window-inactive .locked-history .versions-preview { filter: blur(9px); }
 
 .editor {
   outline: none;
@@ -505,6 +507,7 @@ body.window-inactive #script-caret { display: none; }
 .table-tools button { width: 28px; height: 26px; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: var(--icon); }
 .table-tools button:hover { background: var(--hover); color: var(--text); }
 .table-tools .icon { width: 17px; height: 17px; }
+.table-tools .tt-move { cursor: grab; width: 22px; }
 .img-frame { position: absolute; z-index: 4; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
 .img-handle {
   position: absolute; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%;

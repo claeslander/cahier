@@ -243,7 +243,7 @@
         if (cls.includes('nt-audio')) {
           for (const k of ['title', 'data-duration', 'data-peaks']) if (node.hasAttribute(k)) el.setAttribute(k, node.getAttribute(k));
         }
-        if (tag === 'table') el.className = 'nt-table';
+        if (tag === 'table') el.className = ['nt-table', ...cls.filter((c) => c !== 'nt-table')].join(' ');  // and a plugin's kind of table
         if (/^(div|h1|h2|h3)$/.test(tag) && MONO_FONT.test(node.style.fontFamily || '')) el = document.createElement('pre');
       }
       if (el.tagName === 'PRE') {
@@ -361,7 +361,7 @@
         tbody.appendChild(row);
       }
       table.replaceChildren(tbody);
-      table.className = 'nt-table';
+      table.className = ['nt-table', ...Array.from(table.classList).filter((c) => c !== 'nt-table' && KEEP_CLASSES.has(c))].join(' ');
     });
   }
 

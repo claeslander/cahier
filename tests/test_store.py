@@ -149,13 +149,16 @@ class VersionTest(unittest.TestCase):
         self.store.snapshot_current(n, "before-restore")
         self.assertEqual(self.store.versions(n)[0]["reason"], "before-restore")
 
-    def test_locked_notes_get_no_versions(self):
+    def test_a_locked_note_keeps_only_encrypted_versions(self):
         n = self.store.create_note(self.store.default_folder_id())["id"]
         self.store.save_note(n, {"title": "secret", "body": "<div>secret</div>"})
         self.store.save_note(n, {"title": "secret 2", "body": "<div>secret 2</div>"})
-        self.assertTrue(self.store.versions(n))  # history exists before locking…
+        self.assertTrue(self.store.versions(n))  # plaintext history before locking...
         self.store.set_locked(n, "payload")
-        self.assertEqual(self.store.versions(n), [])  # …and is wiped when the note is locked
-        self.assertIsNone(self.store.snapshot_current(n, "edit"))
+        self.assertEqual(self.store.versions(n), [])  # ...that the store never keeps for a locked note
+        # From then on a version is the encrypted payload as it was, copied, without a title.
+        self.store.snapshot_current(n, "edit")
         self.store.save_note(n, {"title": "secret"}, locked_payload="payload2")
-        self.assertEqual(self.store.versions(n), [])
+        versions = self.store.versions(n)
+        self.assertEqual([(v["locked"], v["title"]) for v in versions], [(True, "")])
+        self.assertEqual(self.store.version(versions[0]["id"])["body"], "payload")

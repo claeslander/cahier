@@ -1,5 +1,18 @@
 # News
 
+## Unreleased
+
+- Productivity has a habit tracker (/habits, or the Habit Tracker template): a day on each row, a habit in each
+  column. A click ticks a box, Shift+click marks a rest day; each habit shows how often you did it and its
+  streak, today stands out, and "+" adds the next day (or the days up to today) or a habit.
+- New Note from Template no longer adds notes or a Templates folder of its own. The built-in templates live in
+  the app (Meeting and Project are gone); notes you save as a template are listed first.
+- Locked notes have a version history too, encrypted like the note. Locking a note encrypts its history
+  instead of deleting it; removing the lock makes it readable again. It only opens while your locked notes
+  are open, and blurs when you leave the window.
+- A table moves to another line by dragging the grip at the start of its toolbar, the same way a photo moves:
+  a bar shows where it lands, Escape cancels, Undo puts it back.
+
 ## 0.3.5 (2026-12-20)
 
 - Cahier tells you when there is a new version: a line at the bottom of the sidebar opens what is new and the

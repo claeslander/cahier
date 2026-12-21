@@ -88,6 +88,8 @@
     pause: S('<rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/>'),
     file: S('<path d="M14 3.5H7.5A2 2 0 0 0 5.5 5.5v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/>'),
     check: S('<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="2"/>'),
+    habits: S('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M9 9v10.5"/><path d="M11.8 14.2l1.8 1.8 3.6-4"/>'),
+    grip: S('<circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none"/>'),
     rowAbove: S('<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M12 3v6M9 6h6"/>'),
     rowBelow: S('<rect x="4" y="4" width="16" height="9" rx="2"/><path d="M12 15v6M9 18h6"/>'),
     colLeft: S('<rect x="11" y="4" width="9" height="16" rx="2"/><path d="M3 12h6M6 9v6"/>'),

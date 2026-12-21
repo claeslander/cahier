@@ -104,7 +104,7 @@ own entries there; plugins use the same calls. The sanitizer's schema (`N.conver
   or deleted.
 - `notes(id, folder_id, title, snippet, body, plain, thumbnail, created_at, updated_at, pinned, locked,
   locked_payload, deleted_at)`. Locked notes keep only their title in clear text.
-- `note_tags(note_id, tag)`, `settings(key, value as JSON)`, `versions(...)`.
+- `note_tags(note_id, tag)`, `settings(key, value as JSON)`, `versions(...)` (a locked note's are encrypted: `locked` = 1).
 - `imports(source, external_id, note_id, modified)`: notes and folders mirrored from elsewhere. A
   source registered as linked (`Store.register_source`; iCloud today) gives its notes `source` and
   `readOnly`.

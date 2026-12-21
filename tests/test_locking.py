@@ -160,3 +160,74 @@ class LockingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LockedHistoryTest(LockingTest):
+    """Versions of a locked note: encrypted like the note, never plaintext on disk."""
+
+    def versions(self, note_id):
+        return [self.api.noteVersion(v["id"]) for v in self.api.noteVersions(note_id)]
+
+    def test_locking_encrypts_the_history_and_its_photos(self):
+        uri = self.attachment()
+        note_id = self.note("<div>x</div>")
+        for body in (f'<div>SECRETPIN 1111</div><img src="{uri}">', "<div>SECRETPIN 2222</div>"):
+            self.store.save_note(note_id, {"title": "Bank", "body": body})
+            self.store.snapshot_current(note_id, "edit")
+        self.store.save_note(note_id, {"title": "Bank", "body": "<div>now</div>"})
+        self.store.commit()
+        self.assertTrue(self.disk_contains(b"SECRETPIN"))
+        self.api.lockNote(note_id, {"title": "Bank", "body": "<div>locked now</div>"})
+        self.assertFalse(self.disk_contains(b"SECRETPIN"))
+        self.assertFalse(self.disk_contains(b"SECRET-PHOTO"))
+        old = self.versions(note_id)
+        self.assertTrue(old and all(v["locked"] and v["title"] == "" for v in old))
+        body = next(v["body"] for v in old if "SECRETPIN 1111" in v["body"])
+        locked_uri = body.split('src="')[1].split('"')[0]
+        self.assertEqual(self.api.read_locked(locked_uri), SECRET)
+        self.api.closeLockedNotes()
+        with self.assertRaises(PermissionError):
+            self.api.noteVersion(old[0]["id"])
+        self.assertTrue(self.api.unlock("pw"))
+        self.assertEqual(self.versions(note_id)[0]["body"], old[0]["body"])
+
+    def test_editing_a_locked_note_keeps_encrypted_versions(self):
+        note_id = self.note("<div>x</div>")
+        self.api.lockNote(note_id, {"title": "Bank", "body": "<div>SECRETPIN first</div>"})
+        self.api.saveNote(note_id, {"title": "Bank", "body": "<div>SECRETPIN second</div>"})
+        self.assertEqual([v["body"] for v in self.versions(note_id)], ["<div>SECRETPIN first</div>"])
+        self.api.snapshotNote(note_id, "before-restore")
+        self.assertEqual(self.versions(note_id)[0]["body"], "<div>SECRETPIN second</div>")
+        self.store.close()
+        self.store = Store(self.tmp.name)
+        self.api.store = self.store
+        self.assertFalse(self.disk_contains(b"SECRETPIN"))
+
+    def test_password_change_and_removing_the_lock_take_the_history_along(self):
+        uri = self.attachment()
+        note_id = self.note("<div>x</div>")
+        self.api.lockNote(note_id, {"title": "Bank", "body": f'<div>SECRETPIN old</div><img src="{uri}">'})
+        self.api.saveNote(note_id, {"title": "Bank", "body": "<div>new</div>"})
+        self.assertTrue(self.api.changeLockPassword("pw", "other"))
+        self.api.closeLockedNotes()
+        self.assertTrue(self.api.unlock("other"))
+        self.assertIn("SECRETPIN old", self.versions(note_id)[0]["body"])
+        self.api.removeLock(note_id)
+        self.api.closeLockedNotes()
+        old = self.versions(note_id)[0]  # readable without the password again
+        self.assertFalse(old["locked"])
+        self.assertIn("SECRETPIN old", old["body"])
+        plain_uri = old["body"].split('src="')[1].split('"')[0]
+        with open(file_path(plain_uri, self.store.attachments_dir), "rb") as fh:
+            self.assertEqual(fh.read(), SECRET)
+
+    def test_a_damaged_version_does_not_block_anything(self):
+        note_id = self.note("<div>x</div>")
+        self.api.lockNote(note_id, {"title": "Bank", "body": "<div>one</div>"})
+        self.api.saveNote(note_id, {"title": "Bank", "body": "<div>two</div>"})
+        vid = self.api.noteVersions(note_id)[0]["id"]
+        self.store.set_version_body(vid, "damaged", locked=True)
+        self.store.commit()
+        self.assertTrue(self.api.changeLockPassword("pw", "new"))
+        self.assertEqual(self.api.noteVersions(note_id), [])
+        self.assertIn("two", self.api.getNote(note_id)["body"])
