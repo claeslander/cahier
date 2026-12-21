@@ -1,6 +1,6 @@
 # News
 
-## Unreleased
+## 0.3.6 (unreleased)
 
 - Productivity has a habit tracker (/habits, or the Habit Tracker template): a day on each row, a habit in each
   column. A click ticks a box, Shift+click marks a rest day; each habit shows how often you did it and its
