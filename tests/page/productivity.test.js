@@ -112,7 +112,8 @@ test('a template makes only the new note: no Templates folder, no template notes
   const ed = N.editor.root();
   const rows = ed.querySelectorAll('table.pr-habits tr');
   eq(rows.length, 8);
-  eq(Array.from(rows[0].children).map((td) => td.textContent).join(' '), 'Day Exercise Read Water Sleep');
+  eq(Array.from(rows[0].children).map((td) => td.textContent).join(' '), 'Day Sport Read Sleep Notes');
+  eq(rows[1].cells[4].dataset.hbox, undefined, 'the notes column has no boxes');
   eq(rows[1].querySelector('time').getAttribute('datetime'), P().iso(P().today()));
   eq(rows[1].dataset.hday, 'today');
   eq(rows[1].cells[1].dataset.hbox, 'empty');
@@ -150,7 +151,7 @@ test('its items are in the \u22ef menu: all of its page code ran', () => {
 // --------------------------------------------------------------- habits
 
 const mouse = (target, x, y, shift = false) => target.dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, button: 0, shiftKey: shift, bubbles: true, cancelable: true }));
-const clickCell = (td, shift) => { const b = td.getBoundingClientRect(); mouse(td, b.left + b.width / 2, b.top + b.height / 2, shift); };
+const clickCell = (td, shift) => { const b = td.getBoundingClientRect(); mouse(td, b.left + 20, b.top + b.height / 2, shift); };
 const ago = (n) => P().dateHtml(P().addDays(P().today(), -n));
 
 async function habits(rows) {
@@ -179,11 +180,11 @@ test('habits: a click ticks a box, Shift+click marks a rest day, undo takes it b
   assert(N.convert.sanitize(N.editor.root().innerHTML).includes('pr-habits'), 'a pasted tracker is an ordinary table');
 });
 
-test('habits: the header shows how often and the streak; rest days keep it, today still open does too', async () => {
+test('habits: under each habit is how often and the streak; rest days keep it, today still open does too', async () => {
   const table = await habits([[4], [3, '\u2713'], [2, '\u2013', 'x'], [1, '\u2713', '5 pages'], [0, '', '']]);
-  // Run: 3 ago and 1 ago done, 2 ago a rest day, today open: 2 of 3 counted days (4 ago, 3 ago, 1 ago, today: 2 of 4).
-  eq(table.rows[0].cells[1].dataset.hstat, '50% \u00b7 \ud83d\udd25 2');
-  eq(table.rows[0].cells[2].dataset.hstat, '40% \u00b7 \ud83d\udd25 2');
+  // Run: 3 ago and 1 ago done, 2 ago a rest day, today open.
+  eq(table.rows[0].cells[1].dataset.hstat, '2\n\ud83d\udd25 2');
+  eq(table.rows[0].cells[2].dataset.hstat, '2\n\ud83d\udd25 2');
   eq(table.rows[4].cells[2].dataset.hbox, undefined, '"5 pages" is text, not a box');
   eq(table.rows[5].dataset.hday, 'today');
 });
@@ -192,8 +193,8 @@ test('habits: "+" below adds the next day, or the days up to today; "+" at the r
   let table = await habits([[4]]);
   eq(table.dataset.hnext, '+ 4 days, up to today');
   const b = table.getBoundingClientRect();
-  eq(document.elementFromPoint(b.left + 20, b.bottom + 14), table, 'the button below is not the table');
-  mouse(table, b.left + 20, b.bottom + 14);
+  eq(document.elementFromPoint(b.left + 20, b.bottom + 18), table, 'the button below is not the table');
+  mouse(table, b.left + 20, b.bottom + 18);
   eq(table.rows.length, 6);
   eq(table.rows[5].querySelector('time').getAttribute('datetime'), P().iso(P().today()));
   eq(table.dataset.hnext, '+ ' + P().dateLabel(P().addDays(P().today(), 1)));
@@ -221,4 +222,24 @@ test('habits: Space ticks the box the caret is in, Tab in the last cell adds a d
   N.editor.internals.placeCaret(N.editor.root().lastElementChild, 0);
   P().insertHabits();
   eq(N.editor.root().querySelectorAll('table.pr-habits').length, 2);
+});
+
+test('habits: progress after the last habit leaves rest days and notes out, and a click on it ticks nothing', async () => {
+  const ed = await openWith('First note', '<table class="nt-table pr-habits"><tbody><tr><td>Day</td><td>Run</td><td>Read</td><td>Notes</td></tr>' +
+    `<tr><td>${ago(1)}</td><td>\u2713</td><td>\u2013</td><td>Great day</td></tr><tr><td>${ago(0)}</td><td>\u2713</td><td><br></td><td><br></td></tr>` +
+    `<tr><td>${ago(-1)}</td><td><br></td><td><br></td><td><br></td></tr></tbody></table><div><br></div>`);
+  const table = ed.querySelector('table.pr-habits');
+  eq(Array.from(table.rows).slice(1).map((tr) => tr.cells[2].dataset.hprog).join(), '100%,50%,');
+  eq(table.rows[0].cells[3].dataset.hstat, undefined, 'notes are not counted');
+  const cell = table.rows[2].cells[2];
+  const b = cell.getBoundingClientRect();
+  mouse(cell, b.right - 20, b.top + b.height / 2);
+  eq(cell.dataset.hbox, 'empty');
+  clickCell(table.rows[2].cells[3]);
+  eq(table.rows[2].cells[3].textContent, '', 'a click in the notes ticked something');
+  P().addHabit(table);
+  eq(Array.from(table.rows[0].cells).map((td) => td.textContent).join(), 'Day,Run,Read,New habit,Notes');
+  eq(table.rows[2].cells[2].dataset.hprog, undefined, 'the progress moved along');
+  eq(table.rows[2].cells[3].dataset.hprog, '33%');
+  assert(!/data-h|--hp|style=/.test(N.editor.serialize().body), 'something drawn was saved');
 });

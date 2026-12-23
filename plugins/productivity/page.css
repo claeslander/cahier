@@ -44,36 +44,61 @@
 .pr-task-due.today { background: color-mix(in srgb, #f5a524 20%, transparent); color: #b7791f; }
 .pr-tasks-bar .push-btn { flex: none; width: auto; min-width: 72px; }
 
-/* The habit tracker (habits.js): what is drawn here comes from data-h* attributes, never saved. */
-.editor table.pr-habits { position: relative; min-width: 0; margin-bottom: 40px; }
-.editor table.pr-habits td { min-width: 0; text-align: center; vertical-align: middle; }
-.editor table.pr-habits td:first-child { text-align: left; white-space: nowrap; }
-.editor table.pr-habits tr:first-child td { font-size: 0.92em; font-weight: 600; min-width: 64px; }
-.editor table.pr-habits tr:first-child td:first-child { color: var(--secondary); font-weight: 500; }
-.editor table.pr-habits td[data-hstat]::after { content: attr(data-hstat); display: block; margin-top: 1px;
-  font-size: 11px; font-weight: 400; color: var(--secondary); white-space: nowrap; }
+/* The habit tracker (habits.js): what is drawn here comes from data-h* attributes, never saved. The day's
+   progress is drawn in the padding of its last habit's cell (--hprog wide). */
+.editor table.pr-habits { --hcol: max(56px, calc(var(--hlen, 0) * 8px)); --hprog: 124px; --hplus: 4px;
+  position: relative; min-width: 0; margin-bottom: calc(var(--hplus) + 36px); }
+.editor table.pr-habits[data-hsum="1"] { --hplus: 24px; }
+.editor table.pr-habits[data-hsum="2"] { --hplus: 40px; }
+.editor table.pr-habits[data-hicons] { --hcol: 22px; }
+.editor table.pr-habits td { box-sizing: content-box; width: var(--hcol); min-width: var(--hcol); padding: 6px 4px; border: 1px solid var(--separator);
+  text-align: center; vertical-align: middle; }
+.editor table.pr-habits tr > td:first-child { width: auto; min-width: 0; padding: 6px 12px 6px 4px; border-left: none; text-align: left; white-space: nowrap; }
+.editor table.pr-habits tr > td:last-child { border-right: none; }
+.editor table.pr-habits tr:first-child td { border-top: none; font-size: 0.85em; line-height: 1.7; vertical-align: top; color: var(--secondary); }
+.editor table.pr-habits[data-hicons] td[data-hhead="habit"], .editor table.pr-habits[data-hicons] td[data-hhead="last"] { font-size: 1.05em; line-height: calc(1.7 * 0.85 / 1.05); }
+.editor table.pr-habits td:is([data-hhead="notes"], [data-hnote]) { width: auto; min-width: 130px; padding: 6px 10px; text-align: left; }
+.editor table.pr-habits td[data-hnote] { font-size: 0.92em; overflow-wrap: anywhere; }
+.editor table.pr-habits td[data-hhead="day"]::before, .editor table.pr-habits td[data-hhead="notes"]::before { content: ''; display: inline-block;
+  width: 20px; height: 1.7em; vertical-align: top; background: no-repeat left center / 14px; }
+.editor table.pr-habits td[data-hhead="day"]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15' rx='2.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+.editor table.pr-habits td[data-hhead="notes"]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h9'/%3E%3C/svg%3E"); }
+/* The header's cells are not positioned, so what is drawn in them hangs from the table, at their own left edge. */
+.editor table.pr-habits td[data-hhead="last"], .editor table.pr-habits td[data-hprog] { padding-right: calc(var(--hprog) + 4px);
+  /* Twice: the see-through borders between cells are painted by both cells too. */
+  --hline: linear-gradient(var(--separator), var(--separator)) no-repeat right var(--hprog) top / 1px 100%;
+  background: var(--hline), var(--hline); }
+.editor table.pr-habits td[data-hhead="last"]::before { content: 'Progress'; display: block; position: absolute;
+  margin-left: calc(var(--hcol) + 14px); padding-left: 20px; line-height: 1.7;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 3.5h11M6.5 20.5h11M8 3.5v3.5l4 5 4-5V3.5M8 20.5V17l4-5 4 5v3.5'/%3E%3C/svg%3E") no-repeat left center / 14px; }
+.editor table.pr-habits[data-hicons] td[data-hhead="last"]::before { font-size: calc(0.85em / 1.05); }
+.editor table.pr-habits td[data-hstat]::after { content: attr(data-hstat); display: block; position: absolute; top: 100%; width: var(--hcol);
+  margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--secondary); text-align: center; white-space: pre; pointer-events: none; }
+.editor table.pr-habits td[data-hprog] { position: relative; }
+.editor table.pr-habits td[data-hprog]::after { content: attr(data-hprog); position: absolute; top: 0; right: 0; bottom: 0; width: var(--hprog);
+  box-sizing: border-box; padding-left: 10px; display: flex; align-items: center;
+  font-size: 12px; color: var(--text); cursor: default; }
+.editor table.pr-habits td[data-hprog]:not([data-hprog=""])::after { background: linear-gradient(to right, var(--secondary) var(--hp, 0%), var(--separator) var(--hp, 0%)) no-repeat 50px center / 64px 4px; }
 .editor table.pr-habits time.nt-date { padding: 0; background: none; color: var(--text); }
-.editor table.pr-habits tr[data-hday="today"] td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.editor table.pr-habits tr[data-hday="today"] td { background-color: color-mix(in srgb, var(--accent) 7%, transparent); }
 .editor table.pr-habits tr[data-hday="today"] time.nt-date { color: var(--accent); font-weight: 600; }
 .editor table.pr-habits tr[data-hday="future"] time.nt-date { color: var(--secondary); }
 .editor table.pr-habits tr[data-hweek] td { border-top-width: 2px; }
-.editor table.pr-habits tr[data-hday] > td:first-child::after { content: ''; display: block; height: 3px; margin-top: 3px;
-  border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--hp, 0%), var(--separator) var(--hp, 0%)); }
-.editor table.pr-habits tr[data-hday="future"] > td:first-child::after { visibility: hidden; }
 .editor table.pr-habits td[data-hbox] { position: relative; color: transparent; caret-color: var(--text); cursor: pointer; }
 .editor table.pr-habits td[data-hbox]::before { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--check-border);
   background: transparent no-repeat center / 11px; transition: background-color 0.12s, border-color 0.12s; }
+.editor table.pr-habits td[data-hbox][data-hprog]::before { left: calc((100% - var(--hprog)) / 2); }
 .editor table.pr-habits td[data-hbox="empty"]:hover::before { border-color: var(--accent); }
 .editor table.pr-habits td[data-hbox="done"]::before { background-color: var(--accent); border-color: var(--accent); background-image: var(--check-glyph); }
 .editor table.pr-habits td[data-hbox="rest"]::before { border-style: dashed;
   background-image: linear-gradient(var(--secondary), var(--secondary)); background-size: 8px 1.5px; }
 .editor table.pr-habits tr[data-hday="future"] td[data-hbox="empty"]::before { opacity: 0.45; }
 /* The "+" buttons: drawn on the table itself, so a click on them is a click on it (habits.js). */
-.editor table.pr-habits::after { content: attr(data-hnext); position: absolute; left: 0; top: 100%; margin-top: 6px;
+.editor table.pr-habits::after { content: attr(data-hnext); position: absolute; left: -4px; top: 100%; margin-top: var(--hplus);
   padding: 3px 8px; border-radius: 6px; font-size: 13px; color: var(--secondary); white-space: nowrap; cursor: pointer; }
-.editor table.pr-habits::before { content: '+'; position: absolute; left: 100%; top: 0; margin-left: 4px; width: 24px; height: 26px;
-  line-height: 26px; text-align: center; border-radius: 6px; font-size: 16px; color: var(--secondary); cursor: pointer; }
+.editor table.pr-habits::before { content: '+'; position: absolute; left: 100%; top: 0; margin-left: 4px; width: 24px; height: calc(12px + 1.445 * var(--editor-size));
+  line-height: calc(12px + 1.445 * var(--editor-size)); text-align: center; border-radius: 6px; font-size: 16px; color: var(--secondary); cursor: pointer; }
 .editor table.pr-habits:hover::after, .editor table.pr-habits:hover::before { background: var(--hover); color: var(--text); }
 .editor[contenteditable="false"] table.pr-habits::after, .editor[contenteditable="false"] table.pr-habits::before { display: none; }
 .editor[contenteditable="false"] table.pr-habits td[data-hbox] { cursor: default; }

@@ -1,5 +1,11 @@
 # News
 
+## 0.3.7 (unreleased)
+
+- The habit tracker looks calmer and shows more: the day's progress as a percentage and a bar, a Notes column
+  for a few words about the day, and under each habit how often you did it and its streak. A column you call
+  Notes is for text in any tracker. The Habit Tracker template also has to-dos and notes.
+
 ## 0.3.6 (2026-12-21)
 
 - Productivity has a habit tracker (/habits, or the Habit Tracker template): a day on each row, a habit in each
