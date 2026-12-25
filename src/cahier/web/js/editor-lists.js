@@ -50,10 +50,11 @@
       if (b === caretBlock) caretLi = li;
       b.remove();
     }
-    // Join with an adjacent list of exactly the same kind, like Notes does.
-    const prev = list.previousElementSibling;
-    if (prev && prev.tagName === list.tagName && kindOf(prev) === kind) { while (list.firstChild) prev.appendChild(list.firstChild); list.remove(); }
-    _.restoreSelectionRelative(caretLi || (list.isConnected ? list.lastElementChild : prev.lastElementChild), offset ?? 1e9);
+    const lastLi = list.lastElementChild;
+    // Join with the lists of exactly the same kind above and below, like Notes does.
+    _.joinLists(list, list.nextElementSibling);
+    _.joinLists(list.previousElementSibling, list);
+    _.restoreSelectionRelative(caretLi || lastLi, offset ?? 1e9);
   }
 
   function unList(items) {
@@ -65,41 +66,44 @@
     while (n) { const next = n.nextSibling; tail.appendChild(n); n = next; }
     let anchor = list;
     let caretDiv = null;
+    const lines = [];
     for (const li of items) {
       const div = document.createElement('div');
       while (li.firstChild) div.appendChild(li.firstChild);
       if (!div.firstChild) div.innerHTML = '<br>';
       anchor.after(div);
       anchor = div;
+      lines.push(div);
       if (li === caretItem) caretDiv = div;
       li.remove();
     }
     if (tail.firstChild) anchor.after(tail);
     if (!list.firstElementChild) list.remove();
+    // Out of the lists around it too: what comes after goes on in a list of its own.
+    for (let outer = lines[0].parentElement; /^(UL|OL)$/.test(outer.tagName); outer = lines[0].parentElement) {
+      const rest = outer.cloneNode(false);
+      while (anchor.nextSibling) rest.appendChild(anchor.nextSibling);
+      outer.after(...lines);
+      if (rest.firstChild) anchor.after(rest);
+      if (!outer.firstElementChild) outer.remove();
+    }
     if (caretDiv) _.restoreSelectionRelative(caretDiv, offset);
+    return lines;
   }
 
   E.toggleList = function (kind) {
     if (E.isReadOnly()) return;
     _.ensureSelection();
     _.history().commit();
+    if (_.listLines(kind)) { _.history().commit(); return; }
     const r = _.rangeInEditor();
     const startLi = _.closestIn(r.startContainer, 'li');
     const list = startLi && startLi.parentElement;
     if (list && /^(UL|OL)$/.test(list.tagName)) {
       const endLi = _.closestIn(r.endContainer, 'li');
       const items = endLi && endLi.parentElement === list ? selectedSiblings(startLi, endLi) : [startLi];
-      const wantTag = kind === 'numbered' ? 'OL' : 'UL';
-      if (kindOf(list) === kind) unList(items);
-      else if (list.tagName === wantTag) setKind(list, kind);
-      else {
-        const replacement = document.createElement(wantTag.toLowerCase());
-        while (list.firstChild) replacement.appendChild(list.firstChild);
-        const off = caretOffsetIn(startLi);
-        list.replaceWith(replacement);
-        setKind(replacement, kind);
-        _.restoreSelectionRelative(startLi, off);
-      }
+      if (kindOf(list) === kind) _.keepSelection(() => unList(items));
+      else _.keepSelection(() => changeKind(list, kind));
     } else {
       const a = _.lineBlock(r.startContainer);
       const b = r.collapsed ? a : _.lineBlock(r.endContainer) || a;
@@ -110,14 +114,26 @@
     _.history().commit();
   };
 
+  function changeKind(list, kind) {
+    const tag = kind === 'numbered' ? 'OL' : 'UL';
+    let now = list;
+    if (list.tagName !== tag) {
+      now = document.createElement(tag);
+      now.append(...list.childNodes);
+      list.replaceWith(now);
+    }
+    setKind(now, kind);
+    _.joinLists(now, now.nextElementSibling);
+    _.joinLists(now.previousElementSibling, now);
+  }
+
   // Enter in an empty list item leaves the list (or outdents a nested one).
   function exitEmptyListItem() {
     const r = _.rangeInEditor();
     const li = r && r.collapsed && _.closestIn(r.startContainer, 'li');
     if (!li || li.textContent.replace(/\u200b/g, '') !== '' || li.querySelector('img, ul, ol')) return false;
     _.history().commit();
-    if (li.parentElement.parentElement.closest('ul, ol') && li.parentElement.parentElement !== E.root()) _.exec('outdent');
-    else unList([li]);
+    if (isList(li.parentElement.parentElement)) { outdentItems([li]); _.placeCaret(li, 0); } else unList([li]);
     E.changed();
     _.history().commit();
     return true;
@@ -163,6 +179,13 @@
     return items;
   }
 
+  // The items with the nested lists between them, which move along.
+  function upTo(items) {
+    const out = [];
+    for (let n = items[0]; n; n = n.nextElementSibling) { out.push(n); if (n === items[items.length - 1]) break; }
+    return out;
+  }
+
   function indentItems(items) {
     const list = items[0].parentElement;
     let nested = items[0].previousElementSibling;
@@ -170,7 +193,7 @@
       nested = list.cloneNode(false);
       items[0].before(nested);
     }
-    for (const li of items) nested.appendChild(li);
+    for (const n of upTo(items)) nested.appendChild(n);
     const below = nested.nextElementSibling;
     if (isList(below) && below.tagName === nested.tagName) {  // one nested list, not two in a row
       while (below.firstChild) nested.appendChild(below.firstChild);
@@ -183,16 +206,27 @@
     const list = items[0].parentElement;
     const outer = list.parentElement;
     if (!isList(outer) && !(outer && outer.tagName === 'LI')) {
-      unList(items);
+      for (const li of items) unList([li]);
       return false;
     }
+    const moving = upTo(items);
     const tail = list.cloneNode(false);  // the items after them stay nested, below them
     for (let n = items[items.length - 1].nextSibling; n;) { const next = n.nextSibling; tail.appendChild(n); n = next; }
     let anchor = outer.tagName === 'LI' ? outer : list;
-    for (const li of items) { anchor.after(li); anchor = li; }
+    for (const n of moving) { anchor.after(n); anchor = n; }
     if (tail.firstChild) anchor.after(tail);
     if (!list.firstElementChild) list.remove();
     return true;
+  }
+
+  // What goes on a line of its own (a table, a divider) replaces an empty list item, not the end of the list.
+  function leaveEmptyItem() {
+    const r = _.rangeInEditor();
+    const li = r && _.closestIn(r.startContainer, 'li');
+    if (!li || li.textContent.trim() || li.querySelector('img, .nt-file, ul, ol')) return;
+    _.history().commit();
+    unList([li]);
+    E.changed();
   }
 
   function moveItems(move) {
@@ -200,9 +234,7 @@
     const items = r ? itemsToMove(r) : [];
     if (!items.length) return false;
     _.history().commit();
-    const caretItem = _.closestIn(r.startContainer, 'li');
-    const offset = _.saveSelectionRelative(caretItem);
-    if (move(items)) _.restoreSelectionRelative(caretItem, offset);
+    _.keepSelection(() => move(items));
     E.changed();
     _.history().commit();
     return true;
@@ -251,5 +283,5 @@
     return true;
   }
 
-  Object.assign(_, { kindOf, unList, exitEmptyListItem, toggleChecked, autoFormat });
+  Object.assign(_, { kindOf, unList, makeList, changeKind, leaveEmptyItem, exitEmptyListItem, toggleChecked, autoFormat });
 })(window.N);

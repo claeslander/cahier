@@ -52,9 +52,8 @@ test('the note list and the folder list say what they are', () => {
   assert(['tree', 'navigation', 'list'].includes(document.getElementById('sidebar-scroll').getAttribute('role')), 'the sidebar has no role');
 });
 
-test('the editor is a named text box', () => {
+test('the editor has a role and a name', () => {
   const ed = N.editor.root();
-  eq(ed.getAttribute('role'), 'textbox');
-  eq(ed.getAttribute('aria-multiline'), 'true');
+  eq(ed.getAttribute('role'), 'group');  // not textbox: see mount in editor.js
   assert(nameOf(ed) || ed.getAttribute('aria-label'), 'the editor has no name');
 });

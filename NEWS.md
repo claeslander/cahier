@@ -2,9 +2,20 @@
 
 ## 0.3.7 (unreleased)
 
+- Productivity has smart tables (/smart): each column has a type, chosen from the icon before its name. Boxes to
+  tick, a status shown as a coloured label, dates, numbers and progress bars, with totals under the table; a
+  column can also sort the table. "Make Table Smart" in the command palette does it to a table you already have.
 - The habit tracker looks calmer and shows more: the day's progress as a percentage and a bar, a Notes column
   for a few words about the day, and under each habit how often you did it and its streak. A column you call
   Notes is for text in any tracker. The Habit Tracker template also has to-dos and notes.
+- A table with more columns than fit scrolls sideways by itself; the rest of the note stays in place.
+- Editing lines is steadier. A heading or list item stays when you empty it or type a slash command in it, with
+  the caret where you were typing, also after a space, in a table cell and at the bottom of the window. Styles,
+  quotes and lists work on a selection of several lines, and keep it selected. Joining lines with Backspace or
+  Delete gives them one look, and at a table the caret goes into it instead of disappearing.
+- Two headings of the same level look the same, also when one has bold text in it.
+- Typing €, – or a curly quote below a picture no longer makes the note go blank (a fault in WebKitGTK 2.54).
+- Lists work in table cells.
 
 ## 0.3.6 (2026-12-21)
 

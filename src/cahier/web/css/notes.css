@@ -413,17 +413,23 @@ body.window-inactive .locked-history .versions-preview { filter: blur(9px); }
   flex: 1 0 auto;
   padding-bottom: 140px;
 }
+/* Nothing you type in may be positioned, or get a layer of its own another way (contain, transform, opacity, ...).
+   WebKit takes a positioned element away with its text: emptying it, or typing a slash command in it, lost the
+   heading or list item and the caret with it. And after a table that scrolls, an empty line with a layer isn't
+   painted, so the caret in it is invisible. What is drawn beside a line (::before) is absolute without left or top,
+   which puts it at the start of the line, and moved from there with margins. tests/page/editing.test.js guards this. */
 .editor ::selection, .editor::selection { background: var(--text-sel); }
 .editor > :first-child { margin-top: 0; }
 .editor h1 { font-size: 1.9em; font-weight: 700; line-height: 1.2; margin: 0.15em 0 0.12em; letter-spacing: -0.01em; }
 .editor h2 { font-size: 1.45em; font-weight: 700; line-height: 1.25; margin: 0.35em 0 0.1em; }
 .editor h3 { font-size: 1.13em; font-weight: 600; line-height: 1.3; margin: 0.3em 0 0.05em; }
+/* Bold in a heading is as bold as the heading, not bolder: two headings of a level look the same. */
+.editor :is(h1, h2, h3) :is(b, strong) { font-weight: inherit; }
 .editor div, .editor p { margin: 0; }
 /* Folding (editor-fold.js): an arrow in the margin left of a heading with lines under it (FOLDABLE there),
    shown on hover and always while folded; it points down when open and right when folded. */
-.editor > :is(h1, h2, h3) { position: relative; }
 .editor > :is(h1:has(+ :not(h1)), h2:has(+ :not(h1, h2)), h3:has(+ :not(h1, h2, h3)), .nt-folded)::before {
-  content: ""; position: absolute; left: -22px; top: 0; width: 20px; height: 1.25em; cursor: pointer; opacity: 0;
+  content: ""; position: absolute; margin-left: -22px; width: 20px; height: 1.25em; cursor: pointer; opacity: 0;
   background: var(--secondary); -webkit-mask: var(--fold-arrow) center / 12px no-repeat; mask: var(--fold-arrow) center / 12px no-repeat;
   transform: rotate(90deg); transition: transform 0.12s ease;
 }
@@ -443,13 +449,12 @@ body.window-inactive #script-caret { display: none; }
 .editor hr { height: 1px; margin: 14px 0; border: 0; background: var(--rule); }
 :root.high-contrast .editor hr { background: var(--separator); }
 .editor ul, .editor ol { margin: 0; padding-left: 28px; }
-.editor li { position: relative; }
 .editor ul.dashed { list-style: none; }
-.editor ul.dashed > li::before { content: "–"; position: absolute; left: -18px; }
+.editor ul.dashed > li::before { content: "–"; position: absolute; margin-left: -18px; }
 .editor ul.checklist { list-style: none; padding-left: 0; }
 .editor ul.checklist > li { padding-left: 25px; margin: 0.18em 0; }
 .editor ul.checklist > li::before {
-  content: ""; position: absolute; left: 1px; top: calc(0.725em - 8px);
+  content: ""; position: absolute; margin: calc(0.725em - 8px) 0 0 -24px;
   width: 16px; height: 16px; border-radius: 4px;
   border: 1.5px solid var(--check-border); background: transparent no-repeat center / 11px;
   cursor: pointer; transition: background-color 0.12s, border-color 0.12s;
@@ -466,7 +471,12 @@ body.window-inactive #script-caret { display: none; }
 .editor [data-indent="7"] { margin-left: 196px; }
 .editor [data-indent="8"] { margin-left: 224px; }
 .editor a { color: var(--link); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--link) 55%, transparent); text-underline-offset: 2px; cursor: pointer; }
-.editor table.nt-table { border-collapse: collapse; margin: 0.4em 0; min-width: 45%; }
+/* A table wider than the note scrolls by itself: the table is the frame, its tbody the grid.
+   The scrollbar's room (11px) is always there, as the space below: with auto, WebKit now and then lays out what
+   follows without it, and the text under a wide table jumps while you type. */
+.editor table.nt-table { display: block; width: fit-content; min-width: 45%; max-width: 100%; box-sizing: border-box; margin: 0.4em 0 0;
+  border-collapse: collapse; overflow-x: scroll; overflow-y: hidden; }
+.editor table.nt-table > tbody { display: table; min-width: 100%; }
 .editor table.nt-table td { border: 1px solid var(--table-border); padding: 6px 10px; min-width: 70px; vertical-align: top; }
 .editor img.nt-img { max-width: 100%; height: auto; border-radius: 8px; margin: 4px 0; vertical-align: bottom; }
 :root[data-theme="dark"] .editor img.nt-sketch { filter: invert(1) hue-rotate(180deg); }
@@ -1043,7 +1053,7 @@ input.plugin-prompt { width: 100%; box-sizing: border-box; }
   .editor h3 { font-size: 12.5pt; margin: 12pt 0 3pt; }
   .editor h1, .editor h2, .editor h3 { break-after: avoid; page-break-after: avoid; }
   .editor p, .editor div, .editor li { orphans: 3; widows: 3; }
-  .editor table.nt-table { margin: 8pt 0; break-inside: avoid; page-break-inside: avoid; }
+  .editor table.nt-table { margin: 8pt 0; overflow: visible; break-inside: avoid; page-break-inside: avoid; }
   .editor table.nt-table td { border-color: #d1d1d6; padding: 5pt 9pt; }
   .editor tr, .editor img, .editor blockquote, .editor pre { break-inside: avoid; page-break-inside: avoid; }
   .editor img.nt-img { border-radius: 6px; max-height: 240mm; }

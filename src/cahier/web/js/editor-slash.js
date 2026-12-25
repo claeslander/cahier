@@ -157,17 +157,18 @@
     del.setEnd(node, Math.min(end, node.length));
     _.sel().removeAllRanges();
     _.sel().addRange(del);
-    // A heading holding only the "/query" is emptied by hand: WebKit would remove the heading and keep its
-    // bold and size for the text typed next.
-    const heading = _.closestIn(node, 'h1, h2, h3');
-    if (heading && del.toString() === heading.textContent) {
-      heading.innerHTML = '<br>';
-      _.placeCaret(heading, 0);
+    // A heading or a cell holding only the "/query" is emptied by hand: WebKit would keep the heading's bold and
+    // size for the text typed next, and take a table of one cell away.
+    const holder = _.closestIn(node, 'h1, h2, h3, td');
+    if (holder && del.toString() === holder.textContent) {
+      holder.innerHTML = '<br>';
+      _.placeCaret(holder, 0);
       E.changed();
     } else document.execCommand('delete', false, null);
     _.history().commit();
     if (cmd.inline) setInline(cmd.inline, !wasOn);
     else cmd.run();
+    _.showCaret();
   }
 
   // An emptied line reports a style as off while WebKit still types in it, so "off" is set twice to make it stick.

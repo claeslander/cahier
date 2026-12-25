@@ -92,16 +92,27 @@
     return document.execCommand(cmd, false, value);
   }
 
-  // Selection as child-index paths, exact for restoring a snapshot of the same HTML.
-  function nodePath(node) {
-    const path = [];
-    while (node && node !== root) {
-      const parent = node.parentNode;
-      if (!parent) return null;
-      path.unshift(Array.prototype.indexOf.call(parent.childNodes, node));
-      node = parent;
+  // Selection as child-index paths, exact for restoring a snapshot of the same HTML. Counted the way that HTML
+  // is read back: texts next to each other are one text, empty ones are gone.
+  function readBack(nodes) {
+    let count = 0;
+    let text = 0;  // length of the text run the nodes end in
+    for (const n of nodes) {
+      if (n.nodeType !== 3) { count++; text = 0; } else if (n.length) { if (!text) count++; text += n.length; }
     }
-    return node === root ? path : null;
+    return { count, text };
+  }
+
+  function nodePath(node, offset) {
+    const path = [];
+    const before = (n) => readBack(Array.from(n.parentNode.childNodes).slice(0, Array.prototype.indexOf.call(n.parentNode.childNodes, n)));
+    let at = node.nodeType === 3 ? offset : readBack(Array.from(node.childNodes).slice(0, offset)).count;
+    for (let n = node; n && n !== root; n = n.parentNode) {
+      if (!n.parentNode) return null;
+      const { count, text } = before(n);
+      if (n.nodeType === 3 && text) { path.unshift(count - 1); at += text; } else path.unshift(count);
+    }
+    return root.contains(node) ? { path, at } : null;
   }
 
   function fromPath(path) {
@@ -116,9 +127,9 @@
   function saveSelection() {
     const r = rangeInEditor();
     if (!r) return null;
-    const sp = nodePath(r.startContainer);
-    const ep = nodePath(r.endContainer);
-    return sp && ep ? { sp, so: r.startOffset, ep, eo: r.endOffset } : null;
+    const start = nodePath(r.startContainer, r.startOffset);
+    const end = nodePath(r.endContainer, r.endOffset);
+    return start && end ? { sp: start.path, so: start.at, ep: end.path, eo: end.at } : null;
   }
 
   function restoreSelection(s) {
@@ -155,7 +166,7 @@
     }
     commit() {
       clearTimeout(this.timer);
-      if (!this.pending) return;
+      if (!this.pending) { this.markCaret(); return; }
       this.pending = false;
       const snap = this.snapshot();
       if (snap.html === this.stack[this.index].html) return;
@@ -166,7 +177,7 @@
     }
     // Refresh the caret stored with the current state so undo returns to where editing started.
     markCaret() {
-      if (!this.pending) this.stack[this.index].sel = saveSelection();
+      if (!this.pending) this.stack[this.index].sel = saveSelection() || this.stack[this.index].sel;
     }
     undo() {
       this.commit();
@@ -182,9 +193,11 @@
     }
     apply(snap) {
       _.hideImageFrame();
+      const scrolled = N.$$('table', root).map((table) => table.scrollLeft);  // wide tables stay where they were
       root.innerHTML = snap.html;
       _.hydrateAudio(root);
       hydrateExtensions(root);
+      N.$$('table', root).forEach((table, i) => { if (scrolled[i]) table.scrollLeft = scrolled[i]; });
       restoreSelection(snap.sel);
       markDirty();
     }
@@ -210,8 +223,9 @@
     ed.id = 'editor';
     ed.className = 'editor';
     ed.setAttribute('contenteditable', readOnly ? 'false' : 'true');
-    ed.setAttribute('role', 'textbox');
-    ed.setAttribute('aria-multiline', 'true');
+    // Not a textbox: WebKitGTK (seen in 2.54.3) then tells screen readers of each edit with offsets in the text of the
+    // whole note, and crashes when a character like € or – comes after a picture. The lines are read out as usual.
+    ed.setAttribute('role', 'group');
     ed.setAttribute('aria-label', 'Note');
     if (readOnly) ed.setAttribute('aria-readonly', 'true');
     ed.spellcheck = true;
@@ -341,6 +355,7 @@
   E.insertBlock = function (block, range = null) {
     if (!root || readOnly) throw new Error('readonly');
     useRange(range);
+    _.leaveEmptyItem();
     const r = rangeInEditor();
     let line = r ? r.startContainer : null;
     while (line && line.parentNode !== root) line = line.parentNode;
@@ -573,15 +588,75 @@
     return true;
   }
 
+  // The line that holds the whole selection, as the nodes it is made of: a block, or text straight in a table
+  // cell, a quote or the note, up to a line break. Null when the selection is more than that.
+  function lineNodes(r) {
+    const block = blockOf(r.startContainer);
+    if (block && !/^(TD|BLOCKQUOTE|LI)$/.test(block.tagName)) return block.contains(r.endContainer) ? { block, nodes: [...block.childNodes] } : null;
+    const host = block || root;
+    const childAt = (node, offset) => {
+      if (node === host) return host.childNodes[offset] || host.lastChild;
+      while (node && node.parentNode !== host) node = node.parentNode;
+      return node;
+    };
+    const inline = (n) => n && !(n.nodeType === 1 && /^(DIV|P|H1|H2|H3|PRE|UL|OL|BLOCKQUOTE|TABLE|HR)$/.test(n.tagName));
+    const isBreak = (n) => n.nodeName === 'BR';
+    let first = childAt(r.startContainer, r.startOffset);
+    if (!inline(first)) return null;
+    while (inline(first.previousSibling) && !isBreak(first.previousSibling)) first = first.previousSibling;
+    const nodes = [];
+    for (let n = first; inline(n); n = n.nextSibling) { nodes.push(n); if (isBreak(n)) break; }
+    return nodes.includes(childAt(r.endContainer, r.endOffset)) ? { block: null, nodes } : null;
+  }
+
+  // Makes the selection's line a block of another kind, with the caret where it was. By hand, because WebKit's
+  // formatBlock leaves an empty line behind in a table cell and puts the caret before a space at the end.
+  function restyleLine(tag) {
+    const r = rangeInEditor();
+    const line = r && lineNodes(r);
+    if (!line) return false;
+    const { block, nodes } = line;
+    if (block && (block.attributes.length || block.querySelector('div, p, h1, h2, h3, pre, ul, ol, blockquote, table') ||
+        (block.tagName === 'PRE' && /\n./.test(block.textContent)))) return false;
+    const el = document.createElement(tag);
+    // An end of the selection between nodes, not in a text, is kept as the node before it.
+    const point = (node, offset) => (node.nodeType === 3 || (node !== block && nodes.some((n) => n.contains(node)))
+      ? [node, offset] : [null, node.childNodes[offset - 1]]);
+    const ends = [point(r.startContainer, r.startOffset), point(r.endContainer, r.endOffset)];
+    if (block) block.replaceWith(el); else nodes[0].before(el);
+    el.append(...nodes);
+    const last = el.lastChild;
+    if (last && last.nodeName === 'BR' && nodes.length > 1) last.remove();
+    if (!el.firstChild) el.innerHTML = '<br>';
+    const range = document.createRange();
+    ends.forEach(([node, at], i) => {
+      const set = (n, o) => (i ? range.setEnd(n, o) : range.setStart(n, o));
+      if (node) set(node, at);
+      else set(el, at && at.parentNode === el ? Array.prototype.indexOf.call(el.childNodes, at) + 1 : 0);
+    });
+    sel().removeAllRanges();
+    sel().addRange(range);
+    E.changed();
+    return true;
+  }
+
+  // Scrolls the caret's line into view: one that became a heading can stick out at the bottom.
+  function showCaret() {
+    const r = rangeInEditor();
+    const block = r && blockOf(r.startContainer);
+    if (block && block.offsetHeight < document.getElementById('editor-scroll').clientHeight / 2) block.scrollIntoView({ block: 'nearest' });
+  }
+
   E.setStyle = function (style) {
     if (readOnly || !STYLE_TAGS[style]) return;
     ensureSelection();
     history.commit();
     const r = rangeInEditor();
-    const list = r && closestIn(r.startContainer, 'ul, ol');
-    if (list) exec(list.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
-    if (!restyleEmptyHeading(style)) exec('formatBlock', `<${STYLE_TAGS[style]}>`);
+    const tag = STYLE_TAGS[style];
+    const inText = r && r.collapsed && !closestIn(r.startContainer, 'li') && closestIn(r.startContainer, 'td, blockquote');  // one of its lines, not all of it
+    if (!restyleEmptyHeading(style) && !(inText && restyleLine(tag)) && !_.styleLines(tag)) exec('formatBlock', `<${tag}>`);
     history.commit();
+    showCaret();
   };
 
   const INLINE_STATE = { bold: 'bold', italic: 'italic', underline: 'underline', strike: 'strikeThrough',
@@ -627,18 +702,9 @@
     if (readOnly) return;
     ensureSelection();
     history.commit();
-    const r = rangeInEditor();
-    const q = closestIn(r.startContainer, 'blockquote');
-    if (q) {
-      const div = document.createElement('div');
-      while (q.firstChild) div.appendChild(q.firstChild);
-      if (!div.firstChild) div.innerHTML = '<br>';
-      const s = saveSelectionRelative(q);
-      q.replaceWith(div);
-      restoreSelectionRelative(div, s);
-      E.changed();
-    } else exec('formatBlock', '<blockquote>');
+    if (!_.quoteLines()) exec('formatBlock', '<blockquote>');
     history.commit();
+    showCaret();
   };
 
   function saveSelectionRelative(el) {
@@ -845,6 +911,8 @@
       return;
     }
     if (mod && e.shiftKey && key === 'v') { plainPaste = true; return; }
+    // Typing over a selection of several lines: they go first, then the key does what it does.
+    if ((e.key.length === 1 || e.key === 'Enter') && (!(mod || e.altKey) || e.getModifierState('AltGraph'))) _.deleteLines();
     if (N.isTab(e) && !mod && !e.altKey) {
       e.preventDefault();
       const r = rangeInEditor();
@@ -875,8 +943,9 @@
         _.unList([li]);
         E.changed();
         history.commit();
-      }
+      } else if (!e.shiftKey && (_.deleteLines() || _.joinLines(true))) e.preventDefault();
     }
+    if (e.key === 'Delete' && !mod && !e.shiftKey && (_.deleteLines() || _.joinLines(false))) e.preventDefault();
   }
 
   function atStartOf(el, r) {
@@ -889,11 +958,16 @@
   function onBeforeInput(e) {
     if (e.inputType === 'historyUndo') { e.preventDefault(); E.undo(); }
     else if (e.inputType === 'historyRedo') { e.preventDefault(); E.redo(); }
-    else if (history) history.markCaret();
+    else if (history) {
+      history.markCaret();
+      if (e.inputType === 'deleteByCut' && _.deleteLines()) e.preventDefault();
+      else if (/^delete/.test(e.inputType)) _.beforeDelete();
+    }
   }
 
   function onInput(e) {
     if (!root || e.target !== root) return;
+    if (/^delete/.test(e.inputType)) _.afterDelete();
     if (e.inputType === 'insertText') joinScripts();
     if (e.inputType === 'insertText' && !readOnly && (dividerRule() || applyInputRules())) { E.changed(); return; }
     if (e.inputType === 'insertText' && extensions.some((x) => x.input && x.input(e))) { E.changed(); return; }
@@ -1152,6 +1226,8 @@
       const rr = hits[0].getBoundingClientRect();
       const sr = scroller.getBoundingClientRect();
       if (rr.bottom > sr.bottom || rr.top < sr.top) scroller.scrollTop += rr.top - sr.top - sr.height / 3;
+      const cell = _.closestIn(hits[0].startContainer, 'td');
+      if (cell) cell.scrollIntoView({ block: 'nearest' });  // a column scrolled out of a wide table
     }
   };
 
@@ -1189,7 +1265,7 @@
   Object.assign(_, {
     history: () => history, BLOCK_RE, rangeInEditor, closestIn, blockOf, placeCaret, placeCaretAtEnd,
     placeCaretAtStart, ensureSelection, exec, sel, lineBlock, saveSelectionRelative, restoreSelectionRelative,
-    inlineOn, useRange,
+    inlineOn, useRange, showCaret,
   });
 
   E.internals = {

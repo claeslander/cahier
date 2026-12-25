@@ -9,6 +9,7 @@
   E.insertTable = function (rows = 2, cols = 2) {
     if (E.isReadOnly()) return;
     _.ensureSelection();
+    _.leaveEmptyItem();
     const r = _.rangeInEditor();
     if (r && _.closestIn(r.startContainer, 'table')) return;
     _.history().commit();
@@ -69,6 +70,8 @@
     }
     E.changed();
     _.history().commit();
+    const now = _.rangeInEditor() && _.closestIn(_.rangeInEditor().startContainer, 'td');
+    if (now) now.scrollIntoView({ block: 'nearest' });
     updateTableTools();
   }
 
@@ -126,6 +129,7 @@
       r.selectNodeContents(target);
       _.sel().removeAllRanges();
       _.sel().addRange(r);
+      target.scrollIntoView({ block: 'nearest' });
     }
   }
 

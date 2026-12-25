@@ -40,6 +40,8 @@ test('no slash command blurs the locked note it is used in', async () => {
     if (cmd.inline || system.includes(cmd.id)) continue;
     await lockedNote();
     cmd.run();
+    // A sandboxed plugin's dialog comes when the plugin answers; left alone it would open during a later test.
+    if (cmd.source === 'org.cahier.example.callouts') await until(() => N.ui.overlayOpen(), `/${cmd.id} to open`);
     await nextFrames();
     assert(!blurred(), `/${cmd.id} blurs the note`);
     if (N.ui.overlayOpen()) { opened.push(cmd.id); await closeOverlay(); }

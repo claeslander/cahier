@@ -1,6 +1,7 @@
 // Productivity, in Cahier's own page (a native plugin's page code: trusted, see plugin.json): the
 // building blocks of a workspace. Toggles, callouts and dividers; /due for a date;
-// templates; today's note. The Tasks view is in tasks.js, the habit tracker in habits.js.
+// templates; today's note. The Tasks view is in tasks.js, the habit tracker in habits.js, the smart
+// table in smart.js.
 //
 // Everything is ordinary note content, so a note reads well without this plugin: a toggle is a line
 // with the lines it folds below it, a callout a line, a date its text (the core's <time class="nt-date">).
@@ -76,12 +77,16 @@
     try { return fn(); } finally { for (const [t, cls] of marked) t.className = cls; }
   }
 
-  // A date picked by typing it ("tomorrow", "fri", "10 dec"). In a to-do it is when that is due.
+  // A date picked by typing it ("tomorrow", "fri", "10 dec"); extra: more to choose from.
+  P.pickDate = (label, extra = []) => N.ui.pick({
+    label, placeholder: 'A date: tomorrow, fri, in 3 days, 10 dec', icon: 'calendar', empty: 'No date like that',
+    items: (q) => [...P.parseDates(q).map((x) => ({ title: x.name ? `${x.name} · ${P.dateLabel(x.date)}` : P.dateLabel(x.date), icon: 'calendar', value: x.date })),
+      ...(q.trim() ? [] : extra)],
+  });
+
+  // In a to-do the date is when that is due.
   async function insertDate(range) {
-    const date = await N.ui.pick({
-      label: 'Due Date', placeholder: 'A date: tomorrow, fri, in 3 days, 10 dec', icon: 'calendar', empty: 'No date like that',
-      items: (q) => P.parseDates(q).map((x) => ({ title: x.name ? `${x.name} · ${P.dateLabel(x.date)}` : P.dateLabel(x.date), icon: 'calendar', value: x.date })),
-    });
+    const date = await P.pickDate('Due Date');
     if (!date) { N.editor.internals.useRange(range); return; }  // closed without a choice: back to writing
     N.editor.insertHtml(P.dateHtml(date) + ' ', range);
     markDates(N.editor.root());

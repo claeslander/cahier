@@ -260,3 +260,41 @@ test('a table moves by dragging the grip in its toolbar; Escape cancels and undo
   await drag(ed.lastElementChild);
   eq(order(), ['First note', 'One', 'Two', 'table', '-'], 'dropped where it was');
 });
+
+test('a table wider than the note scrolls by itself, the note does not; a small one is as before', async () => {
+  const cells = (n) => Array.from({ length: n }, (_, i) => `<td>Column${i}</td>`).join('');
+  N.editor.mount(N.app.currentNote(), `<h1>First note</h1><table class="nt-table"><tbody><tr>${cells(30)}</tr></tbody></table>` +
+    `<table class="nt-table"><tbody><tr>${cells(2)}</tr></tbody></table><div><br></div>`);
+  const ed = N.editor.root();
+  ed.focus();
+  const scroller = document.getElementById('editor-scroll');
+  const [wide, small] = ed.querySelectorAll('table');
+  eq(scroller.scrollWidth, scroller.clientWidth, 'the note scrolls sideways');
+  assert(wide.scrollWidth > wide.clientWidth + 200, 'the wide table does not scroll');
+  assert(wide.getBoundingClientRect().right <= ed.getBoundingClientRect().right + 1, 'the wide table sticks out');
+  eq([small.scrollWidth, small.scrollHeight], [small.clientWidth, small.clientHeight], 'the small table scrolls');
+  assert(Math.abs(small.tBodies[0].offsetWidth - ed.clientWidth * 0.45) < 3, 'the small table has another width');
+  caretIn(wide.querySelectorAll('td')[28]);
+  await press();
+  assert(wide.scrollLeft > 200, 'Tab went to a cell out of sight');
+  assert(!/scroll|style=/.test(ed.innerHTML.match(/<table[^>]*>/)[0]), 'something was written on the table');
+});
+
+test('the text under a wide table stays where it is while you type', async () => {
+  const row = `<tr>${'<td>Column</td>'.repeat(30)}</tr>`;
+  N.editor.mount(N.app.currentNote(), `<h1>First note</h1><table class="nt-table"><tbody>${row}${row}</tbody></table><div><br></div><h2>Heading</h2><div>text</div>`);
+  const ed = N.editor.root();
+  ed.focus();
+  await wait(50);
+  caretIn(ed.lastElementChild);
+  const tops = new Set();
+  const measure = () => tops.add(ed.querySelector('h2').getBoundingClientRect().top);
+  measure();
+  for (let i = 0; i < 8; i++) {
+    document.execCommand('insertText', false, 'a');
+    measure();
+    await wait(25);
+    measure();
+  }
+  eq(tops.size, 1, 'the heading jumped: ' + [...tops]);
+});

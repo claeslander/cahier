@@ -191,19 +191,19 @@ test('habits: under each habit is how often and the streak; rest days keep it, t
 
 test('habits: "+" below adds the next day, or the days up to today; "+" at the right adds a habit', async () => {
   let table = await habits([[4]]);
-  eq(table.dataset.hnext, '+ 4 days, up to today');
-  const b = table.getBoundingClientRect();
-  eq(document.elementFromPoint(b.left + 20, b.bottom + 18), table, 'the button below is not the table');
-  mouse(table, b.left + 20, b.bottom + 18);
+  eq(table.tBodies[0].dataset.hnext, '+ 4 days, up to today');
+  const b = table.tBodies[0].getBoundingClientRect();
+  eq(document.elementFromPoint(b.left + 20, b.bottom + 18), table.tBodies[0], 'the button below is not the table');
+  mouse(table.tBodies[0], b.left + 20, b.bottom + 18);
   eq(table.rows.length, 6);
   eq(table.rows[5].querySelector('time').getAttribute('datetime'), P().iso(P().today()));
-  eq(table.dataset.hnext, '+ ' + P().dateLabel(P().addDays(P().today(), 1)));
+  eq(table.tBodies[0].dataset.hnext, '+ ' + P().dateLabel(P().addDays(P().today(), 1)));
   N.editor.undo();
   eq(N.editor.root().querySelector('table.pr-habits').rows.length, 2, 'undone');
   table = N.editor.root().querySelector('table.pr-habits');
-  const c = table.getBoundingClientRect();
-  eq(document.elementFromPoint(c.right + 12, c.top + 10), table, 'the button at the right is not the table');
-  mouse(table, c.right + 12, c.top + 10);
+  const c = table.tBodies[0].getBoundingClientRect();
+  eq(document.elementFromPoint(c.right + 12, c.top + 10), table.tBodies[0], 'the button at the right is not the table');
+  mouse(table.tBodies[0], c.right + 12, c.top + 10);
   eq(table.rows[0].cells.length, 4);
   eq(getSelection().toString(), 'New habit');
   eq(table.rows[1].cells[3].dataset.hbox, 'empty');
