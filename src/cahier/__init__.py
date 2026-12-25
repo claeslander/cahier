@@ -1,6 +1,6 @@
 """Cahier: a fast, private notes app for Linux."""
 
-__version__ = "0.3.6"
+__version__ = "0.3.7"
 
 APP_ID = "io.github.claeslander.Cahier"
 APP_NAME = "Cahier"

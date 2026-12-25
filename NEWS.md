@@ -1,6 +1,6 @@
 # News
 
-## 0.3.7 (unreleased)
+## 0.3.7 (2026-12-25)
 
 - Productivity has smart tables (/smart): each column has a type, chosen from the icon before its name. Boxes to
   tick, a status shown as a coloured label, dates, numbers and progress bars, with totals under the table; a
