@@ -77,4 +77,20 @@ test('slash commands are on from the start', async () => {
   N.app.openSettings();
   const box = await until(() => document.querySelector('.settings-sheet input[name="slashCommands"]'), 'the setting');
   assert(box.checked, 'off in Settings');
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await until(() => !N.ui.overlayOpen(), 'the settings to close');
+});
+
+test('Enter in the same moment as the last letter runs the command that was typed', async () => {
+  const kinds = { title: 'H1', heading: 'H2', subheading: 'H3', monostyled: 'PRE', quote: 'BLOCKQUOTE', bulleted: 'UL', numbered: 'OL', checklist: 'UL', dashed: 'UL' };
+  const wrong = [];
+  for (const [word, tag] of Object.entries(kinds)) {
+    const ed = await startWith('<div><br></div>');
+    N.editor.internals.placeCaret(ed.lastChild, 0);
+    type(`/${word}`);  // no wait: the menu still shows what it did after "/"
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    if (ed.lastChild.tagName !== tag || ed.textContent.includes('/')) wrong.push(`/${word}: ${ed.innerHTML}`);
+    N.editor.closeSlash();
+  }
+  eq(wrong, []);
 });

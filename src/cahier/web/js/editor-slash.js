@@ -180,6 +180,8 @@
   // Returns true when the key was consumed by the open menu.
   function slashKey(e) {
     if (!slash) return false;
+    updateSlash();  // a key right after a letter comes before the menu has followed that letter
+    if (!slash) return false;
     const n = slash.items.length;
     if (e.key === 'Escape' && n) { e.preventDefault(); e.stopPropagation(); closeSlash(); return true; }
     if (!n) { if (e.key === 'Escape') closeSlash(); return false; }

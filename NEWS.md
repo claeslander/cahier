@@ -8,6 +8,7 @@
   start of monostyled text is no longer lost when the note is opened again.
 - Bold leaves a heading as it is, instead of making it lighter than other headings; also in exported notes.
 - What is open on top of a locked note (a formula, a link, a sketch) is blurred with it when you leave the window.
+- Enter right after typing a slash command runs that command, not the one that was first in the menu before it.
 - Markdown export and import keep nested lists nested, and the lines of a quote or toggle on lines of their own.
 
 ## 0.3.7 (2026-12-25)
