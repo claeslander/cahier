@@ -81,11 +81,29 @@
     const out = document.createElement('div');
     walk(doc.body, out);
     fixHeadings(out);
+    fixWrappers(out);
     fixLists(out);
     fixTables(out);
     liftBlocks(out);
     return out.innerHTML;
   };
+
+  // Lines sit next to each other: a <b> or a <div> around whole lines (Google Docs, web pages) goes, and the text
+  // between the lines becomes lines of its own.
+  const LINES = 'div, h1, h2, h3, pre, ul, ol, blockquote, table, hr';
+  function fixWrappers(root) {
+    for (const el of root.querySelectorAll('div, b, strong, i, em, u, s, a, span, sup, sub')) {
+      if (el.className || !el.querySelector(LINES) || el.querySelector('.nt-block') || el.closest('.nt-block, li')) continue;
+      let run = null;
+      for (const n of Array.from(el.childNodes)) {
+        if (n.nodeType === 1 && (n.matches(LINES) || n.querySelector(LINES))) { run = null; continue; }
+        if (!run && n.nodeType === 3 && !n.nodeValue.trim()) { n.remove(); continue; }
+        if (!run) { run = document.createElement('div'); n.before(run); }
+        run.appendChild(n);
+      }
+      el.replaceWith(...el.childNodes);
+    }
+  }
 
   // Tables and lists must sit at the top level, not inside a <div> line; empty <div>s are dropped.
   function liftBlocks(root) {
@@ -248,6 +266,8 @@
       }
       if (el.tagName === 'PRE') {
         el.textContent = textWithBreaks(node).replace(JUNK_CHARS, '');
+        if (!el.textContent) el.innerHTML = '<br>';
+        else if (el.textContent[0] === '\n') { el.firstChild.deleteData(0, 1); el.prepend(document.createElement('br')); }  // HTML drops a newline there
         dst.appendChild(el);
         continue;
       }
@@ -331,6 +351,21 @@
         ul.className = 'checklist';
       }
     });
+    // An item is one line: the lines other editors put in it (Google Docs: <li><p>) become its text, with a break
+    // between them. A list in an item goes after it, as in the editor.
+    for (const li of root.querySelectorAll('li')) {
+      for (const el of Array.from(li.querySelectorAll('div, h1, h2, h3, pre')).reverse()) {
+        if (el.closest('li') !== li || el.closest('table, .nt-block') || el.className) continue;
+        const text = (n) => n && (n.nodeType !== 3 || n.nodeValue.trim()) && !/^(BR|UL|OL)$/.test(n.nodeName);
+        if (text(el.previousSibling)) el.before(document.createElement('br'));
+        if (text(el.nextSibling)) el.after(document.createElement('br'));
+        el.replaceWith(...el.childNodes);
+      }
+      for (const list of Array.from(li.children).filter((c) => /^(UL|OL)$/.test(c.tagName)).reverse()) li.after(list);
+      while (li.lastChild && li.lastChild.nodeType === 3 && !li.lastChild.nodeValue.trim()) li.lastChild.remove();
+      if (!li.firstChild) li.innerHTML = '<br>';
+    }
+    root.querySelectorAll('ul, ol').forEach((list) => list.childNodes.forEach((n) => { if (n.nodeType === 3 && !n.nodeValue.trim()) n.remove(); }));
     root.querySelectorAll('li[data-cl]').forEach((li) => li.removeAttribute('data-cl'));
   }
 
@@ -450,6 +485,21 @@
     return cells.map((c) => c.trim());
   }
 
+  // Takes the first list off the items: up to one of another kind, or one further out; items further in become a
+  // list next to them, as the editor nests them.
+  function listHtml(items) {
+    const { kind, indent } = items[0];
+    const tag = kind === 'numbered' ? 'ol' : 'ul';
+    let html = `<${tag}${kind === 'numbered' ? '' : ` class="${kind}"`}>`;
+    while (items.length && items[0].indent > indent - 2) {
+      if (items[0].indent >= indent + 2) { html += listHtml(items); continue; }
+      if (items[0].kind !== kind) break;
+      const it = items.shift();
+      html += `<li${it.checked ? ' data-checked="true"' : ''}>${it.text.split('\n').map(inlineMd).join('<br>') || '<br>'}</li>`;
+    }
+    return `${html}</${tag}>`;
+  }
+
   C.markdownToHtml = function (md) {
     const lines = md.replace(/\r\n?/g, '\n').split('\n');
     const out = [];
@@ -479,7 +529,8 @@
       if (/^\s*>/.test(line)) {
         const buf = [];
         while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
-        out.push(`<blockquote>${buf.map(inlineMd).join('<br>')}</blockquote>`);
+        const blocks = buf.some((l) => /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|```|>|\|)/.test(l));  // headings, lists... in the quote
+        out.push(`<blockquote>${blocks ? C.markdownToHtml(buf.join('\n')) : buf.map(inlineMd).join('<br>')}</blockquote>`);
         continue;
       }
       if (/^\s*\|.*\|\s*$/.test(line)) {
@@ -495,22 +546,19 @@
       }
       if (/^(\s*)([-*+]|\d+[.)])\s+(.*)$/.test(line)) {
         const items = [];
-        let kind = null;
-        while (i < lines.length && (m = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/))) {
-          let text = m[3];
+        while (i < lines.length) {
+          m = lines[i].match(/^(\s*)([-*+]|\d+[.)])(?:\s+(.*))?$/);
+          if (!m && /^\s{2,}\S/.test(lines[i])) { items[items.length - 1].text += `\n${lines[i++].trim()}`; continue; }  // a break in an item
+          if (!m) break;
+          let text = m[3] || '';
           let checked = null;
-          const cb = text.match(/^\[( |x|X)\]\s+(.*)$/);
-          if (cb) { checked = cb[1] !== ' '; text = cb[2]; }
-          const k = cb ? 'checklist' : /\d/.test(m[2]) ? 'numbered' : m[2] === '-' ? 'dashed' : 'bullet';
-          if (kind && k !== kind) break;
-          kind = k;
-          items.push({ text, checked });
+          const cb = text.match(/^\[( |x|X)\](?:\s+(.*))?$/);
+          if (cb) { checked = cb[1] !== ' '; text = cb[2] || ''; }
+          const kind = cb ? 'checklist' : /\d/.test(m[2]) ? 'numbered' : m[2] === '-' ? 'dashed' : 'bullet';
+          items.push({ text, checked, kind, indent: m[1].replace(/\t/g, '    ').length });
           i++;
         }
-        const tag = kind === 'numbered' ? 'ol' : 'ul';
-        const cls = kind === 'numbered' ? '' : ` class="${kind}"`;
-        out.push(`<${tag}${cls}>` + items.map((it) =>
-          `<li${it.checked ? ' data-checked="true"' : ''}>${inlineMd(it.text) || '<br>'}</li>`).join('') + `</${tag}>`);
+        while (items.length) out.push(listHtml(items));
         continue;
       }
       out.push(line.trim() ? `<div>${inlineMd(line)}</div>` : '<div><br></div>');
@@ -558,11 +606,12 @@
     const kind = list.tagName === 'OL' ? 'numbered' : list.classList.contains('checklist') ? 'checklist' : 'bullet';
     let n = 0;
     return Array.from(list.children).map((li) => {
+      if (li.tagName !== 'LI') return listMd(li, depth + 1);  // the editor nests a list next to the items
       const nested = Array.from(li.children).filter((c) => c.tagName === 'UL' || c.tagName === 'OL');
       const text = Array.from(li.childNodes).filter((c) => !nested.includes(c)).map(inline).join('').trim();
       const marker = kind === 'numbered' ? `${++n}.` : kind === 'checklist'
         ? (li.getAttribute('data-checked') === 'true' ? '- [x]' : '- [ ]') : '-';
-      return '  '.repeat(depth) + marker + ' ' + text +
+      return '  '.repeat(depth) + marker + ' ' + text.replace(/\n+/g, `\n${'  '.repeat(depth + 1)}`) +
         nested.map((l) => '\n' + listMd(l, depth + 1)).join('');
     }).join('\n');
   }
@@ -574,6 +623,17 @@
     if (node.nodeType === 3) return node.nodeValue.trim() ? node.nodeValue : '';
     if (node.nodeType !== 1) return '';
     const text = () => Array.from(node.childNodes).map(inline).join('');
+    // Lines in a quote or a toggle: each on its own.
+    const lines = () => {
+      const out = [];
+      let run = null;
+      for (const n of node.childNodes) {
+        if (n.nodeType === 1 && n.matches(LINES)) { out.push(blockMd(n, depth).trim()); run = null; continue; }
+        if (run === null) { run = out.length; out.push(''); }
+        out[run] += inline(n);
+      }
+      return out.join('\n');
+    };
     // A plugin block exports its fallback, as a paragraph of its own (never the plugin's view).
     if (node.classList.contains('nt-block')) {
       const fb = node.querySelector(':scope > .nt-block-fallback');
@@ -581,12 +641,13 @@
       return t ? t + '\n' : '';
     }
     switch (node.tagName) {
-      case 'H1': return '# ' + text().trim() + '\n';
-      case 'H2': return '## ' + text().trim() + '\n';
-      case 'H3': return '### ' + text().trim() + '\n';
-      case 'PRE': return '```\n' + node.textContent + '\n```\n';
+      case 'H1': case 'H2': case 'H3': {
+        const t = text().replace(/\s*\n\s*/g, ' ').trim();  // a heading is one line in Markdown
+        return t ? `${'#'.repeat(Number(node.tagName[1]))} ${t}\n` : '';
+      }
+      case 'PRE': return '```\n' + textWithBreaks(node) + '\n```\n';
       case 'HR': return '\n---\n';
-      case 'BLOCKQUOTE': return text().split('\n').map((l) => '> ' + l).join('\n') + '\n';
+      case 'BLOCKQUOTE': return lines().split('\n').map((l) => '> ' + l).join('\n') + '\n';
       case 'UL': case 'OL': return listMd(node, depth) + '\n';
       case 'TABLE': {
         const rows = Array.from(node.querySelectorAll('tr')).map((tr) =>
@@ -597,47 +658,9 @@
         return [line(rows[0]), '| ' + Array(cols).fill('---').join(' | ') + ' |', ...rows.slice(1).map(line)].join('\n') + '\n';
       }
       default: {
-        const t = text();
+        const t = lines();
         return t === '\n' ? '' : t;
       }
     }
   }
-
-  C.toHtmlDocument = function (title, bodyHtml) {
-    // The editor's player needs its scripts; an exported page gets the browser's own.
-    const tmp = document.createElement('div');
-    tmp.innerHTML = bodyHtml;
-    // Formulas as the Math plugin exports them (MathML, which browsers show on their own); without it,
-    // as their TeX.
-    for (const m of tmp.querySelectorAll('.nt-math')) {
-      const display = m.getAttribute('data-display') === 'true';
-      const out = document.createElement(display ? 'div' : 'span');
-      const tex = m.getAttribute('data-tex') || '';
-      if (C.formulaToExport) out.innerHTML = C.formulaToExport(tex, display);  // html-safe: KaTeX's MathML
-      else out.textContent = tex;
-      m.replaceWith(out);
-    }
-    for (const a of tmp.querySelectorAll('a.nt-audio')) {
-      const audio = document.createElement('audio');
-      audio.controls = true;
-      audio.setAttribute('src', a.getAttribute('href'));
-      a.replaceWith(audio);
-    }
-    bodyHtml = tmp.innerHTML;
-    return `<!doctype html>
-<html><head><meta charset="utf-8"><title>${N.esc(title || 'Note')}</title>
-<style>
-:root { --mono-font: ui-monospace, "SF Mono", "JetBrains Mono", "DejaVu Sans Mono", monospace; }
-body { font: 15px/1.45 -apple-system, "SF Pro Text", Inter, Cantarell, "Noto Sans", sans-serif; color: #1d1d1f; max-width: 760px; margin: 40px auto; padding: 0 24px; }
-h1 { font-size: 28px; } h2 { font-size: 21px; } h3 { font-size: 17px; }
-pre { font-family: var(--mono-font); font-size: 13px; white-space: pre-wrap; }
-blockquote { border-left: 3px solid #d0d0d5; margin: 0; padding-left: 12px; }
-hr { border: 0; height: 1px; margin: 14px 0; background: #d0d0d5; }
-ul.dashed { list-style: none; padding-left: 22px; } ul.dashed > li::before { content: "–"; margin-left: -16px; width: 16px; display: inline-block; }
-ul.checklist { list-style: none; padding-left: 4px; } ul.checklist > li::before { content: "○"; margin-right: 8px; color: #999; }
-ul.checklist > li[data-checked="true"]::before { content: "●"; color: #e5a900; }
-table { border-collapse: collapse; } td { border: 1px solid #ddd; padding: 6px 10px; vertical-align: top; }
-img { max-width: 100%; border-radius: 6px; } a { color: #b8860b; }
-</style></head><body>${bodyHtml}</body></html>`;
-  };
 })(window.N = window.N || {});

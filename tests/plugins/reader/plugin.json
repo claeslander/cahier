@@ -1,0 +1,14 @@
+{
+  "id": "org.cahier.test.reader",
+  "name": "Note Reader",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "web",
+  "main": "main.js",
+  "description": "Tests only: may read notes, and tries to get at the text of a locked one.",
+  "license": "MIT",
+  "permissions": ["notes:read"],
+  "contributes": {
+    "commands": [{ "id": "read", "title": "Read Everything" }]
+  }
+}

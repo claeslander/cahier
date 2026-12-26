@@ -13,16 +13,18 @@ import argparse
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-TIMEOUT = 60
+TIMEOUT = 120
 
 
 def make_data(folder):
@@ -37,7 +39,7 @@ def make_data(folder):
                        body='<h1>Table note</h1><table class="nt-table"><tbody><tr><td>A</td><td>B</td></tr>'
                             "</tbody></table><div><br></div>")
         examples = os.path.join(ROOT, "examples", "plugins")
-        st.set_setting("plugins.devFolders", [os.path.join(ROOT, "tests", "plugins", "probe")] +
+        st.set_setting("plugins.devFolders", [os.path.join(ROOT, "tests", "plugins", d) for d in ("probe", "reader")] +
                        [os.path.join(examples, d) for d in sorted(os.listdir(examples))])
         st.set_setting("icloudEnabled", False)
         builtin = os.path.join(ROOT, "plugins")
@@ -45,6 +47,22 @@ def make_data(folder):
                                            for d in os.listdir(builtin)})
     finally:
         st.close()
+
+
+SECRET = "GEHEIMWOORD"  # what the privacy tests write in locked notes only
+
+
+def leaks(folder, output):
+    """Where the secret of a locked note can be read after the app quit: a file, or what the app printed."""
+    found = []
+    for base, _dirs, names in os.walk(folder):
+        for name in names:
+            with open(os.path.join(base, name), "rb") as fh:
+                content = fh.read()
+            if any(SECRET.encode(coding) in content for coding in ("utf-8", "utf-16-le")):
+                found.append(os.path.relpath(os.path.join(base, name), folder))
+    lines = [l for l in output.splitlines() if "TESTRESULT " not in l and " BAD [" not in l]
+    return found + (["the app's output"] if any(SECRET in l for l in lines) else [])
 
 
 def run_file(path, verbose=False):
@@ -62,6 +80,7 @@ def run_file(path, verbose=False):
         except subprocess.TimeoutExpired as exc:  # its output arrives as bytes, whatever text= says
             text = lambda b: b.decode(errors="replace") if isinstance(b, bytes) else (b or "")
             output = text(exc.stdout) + text(exc.stderr) + f"\n(timed out after {TIMEOUT} s)"
+        leaked = leaks(tmp, output)
     results, done = [], None
     for line in output.splitlines():
         if "TESTRESULT " in line:
@@ -75,13 +94,33 @@ def run_file(path, verbose=False):
     for r in results:
         mark = "ok  " if r["ok"] else "FAIL"
         messages.append(f"  {mark} {name}: {r['name']}" + ("" if r["ok"] else f"\n       {r['error'].splitlines()[0]}"))
+    for place in leaked:
+        messages.append(f"  FAIL {name}: the text of a locked note can be read in {place}")
     if done is None:
         tail = "\n".join(l for l in output.splitlines() if "gfx" not in l and "LLVM" not in l)[-2000:]
         messages.append(f"  FAIL {name}: the tests did not finish ({time.time() - start:.0f} s). Output:\n{tail}")
-    failed = sum(1 for r in results if not r["ok"]) + (1 if done is None else 0)
+    failed = sum(1 for r in results if not r["ok"]) + (1 if done is None else 0) + len(leaked)
     if verbose:
         messages.append("\n".join(l for l in output.splitlines() if "gfx" not in l and "LLVM" not in l))
     return sum(1 for r in results if r["ok"]), failed, messages
+
+
+def run_side_by_side(files, verbose):
+    """Each file in an app on an invisible screen of its own, a few at the same time."""
+    def one(path):
+        cmd = [os.path.join(ROOT, "tools", "hidden"), sys.executable, os.path.abspath(__file__), "--show", path]
+        return subprocess.run(cmd + (["--verbose"] if verbose else []), capture_output=True, text=True)
+
+    passed = failed = 0
+    with ThreadPoolExecutor(max(1, min(6, (os.cpu_count() or 2) // 2))) as pool:
+        for path, proc in zip(files, pool.map(one, files), strict=True):
+            total = re.search(r"^Page tests: (\d+) passed, (\d+) failed$", proc.stdout, re.M)
+            print(proc.stdout[:total.start()].rstrip() if total else
+                  f"  FAIL {os.path.basename(path)}: did not run\n{proc.stdout}{proc.stderr}", flush=True)
+            passed += int(total.group(1)) if total else 0
+            failed += int(total.group(2)) if total else 1
+    print(f"Page tests: {passed} passed, {failed} failed")
+    return 1 if failed else 0
 
 
 def main():
@@ -97,12 +136,14 @@ def main():
             return 0
         print("Page tests need a display. On a server: xvfb-run -a python3 tests/page/run.py", file=sys.stderr)
         return 2
+    files = args.files or sorted(glob.glob(os.path.join(ROOT, "tests", "page", "*.test.js")))
     if not args.show:
         if shutil.which("xvfb-run"):
+            if len(files) > 1:
+                return run_side_by_side(files, args.verbose)
             hidden = os.path.join(ROOT, "tools", "hidden")
             os.execv(hidden, [hidden, sys.executable, os.path.abspath(__file__), "--show", *sys.argv[1:]])
         print("The app's windows will appear on your screen; to hide them: sudo apt install xvfb", file=sys.stderr)
-    files = args.files or sorted(glob.glob(os.path.join(ROOT, "tests", "page", "*.test.js")))
     passed = failed = 0
     for f in files:
         p, fl, messages = run_file(f, args.verbose)

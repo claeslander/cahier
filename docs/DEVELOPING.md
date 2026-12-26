@@ -44,7 +44,7 @@ packaging/install-local.sh        # add it to your app grid (--uninstall to remo
 | `src/cahier/notetext.py` | Reads a stored note's lines, links, checklist items and dates |
 | `src/cahier/updates.py` | Asks GitHub once a day for a newer version (`web/js/updates.js` shows it) |
 | `src/cahier/plugins/` | Plugin manifests, discovery, services, native runtime |
-| `src/cahier/web/js/` | The page: `app.js` (state, navigation), with `noteactions.js`, `menus.js`, `settings.js`, `locking.js`, `export.js` and `palette.js`; `editor.js` (the note), with `editor-lists.js`, `editor-lines.js`, `editor-tables.js`, `editor-attachments.js`, `editor-slash.js` and `editor-fold.js`; `registry.js` (extension points); `plugins.js` (plugin host) |
+| `src/cahier/web/js/` | The page: `app.js` (state, navigation), with `noteactions.js`, `menus.js`, `settings.js`, `locking.js`, `export.js` and `palette.js`; `editor.js` (the note), with `editor-lists.js`, `editor-lines.js`, `editor-paste.js`, `editor-tables.js`, `editor-attachments.js`, `editor-slash.js` and `editor-fold.js`; `registry.js` (extension points); `plugins.js` (plugin host) |
 | `tests/` | Unit tests (`unittest`), `tests/page/` page tests in the real app, `tests/fixtures/` |
 | `tools/` | `check`, `check_text.py`, `secret_guard.py`, `setup-dev` |
 | `plugins/` | The plugins shipped with Cahier (iCloud Notes, Math, Linked Notes, Productivity, importers) |
@@ -83,6 +83,12 @@ Writes a screenshot after running the JavaScript; `CAHIER_THEME=dark` for dark m
 `N.send('log', ...)` prints to the terminal. Check both styles (Settings → Style) when changing the look.
 
 ### Add a page test
+
+Edits are checked by the matrix tests (`tests/page/*-matrix.test.js`): each key, command and clipboard on every
+kind of line with every kind of text. A new kind of line or text goes in `tests/page/matrix.js`, and all of them
+try it. `privacy-matrix.test.js` does the edits in a locked note: a change to notes, search, plugins or anything
+opened on top of a note gets a check there that the text of a locked note can't be read. Its secret word is also
+looked for in every file the app wrote (`leaks` in `tests/page/run.py`).
 
 Add a `test(name, async () => ...)` to a file in `tests/page/` (`assert`, `eq`, `until` from
 `harness.js`; wait with `until`, never a fixed delay). The runner gives each file fresh data with a few

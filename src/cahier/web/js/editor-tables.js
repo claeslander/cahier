@@ -332,5 +332,5 @@
     target.scrollIntoView({ block: 'nearest' });
   }
 
-  Object.assign(_, { tableArrow, moveCell, updateTableTools, hideTableTools, moveToParagraph });
+  Object.assign(_, { tableOp, tableArrow, moveCell, updateTableTools, hideTableTools, moveToParagraph });
 })(window.N);

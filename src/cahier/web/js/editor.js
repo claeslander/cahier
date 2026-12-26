@@ -13,7 +13,6 @@
   let readOnly = true;
   let dirty = false;
   let savedRange = null;
-  let plainPaste = false;
   let saveTimer = null;
 
   E.root = () => root;
@@ -346,7 +345,9 @@
   E.insertHtml = function (html, range = null) {
     if (!root || readOnly) throw new Error('readonly');
     useRange(range);
-    exec('insertHTML', html);
+    const probe = document.createElement('div');
+    probe.innerHTML = html;
+    if (Array.from(probe.childNodes).some(_.isBlockNode) || probe.querySelector('.nt-block')) exec('insertHTML', html); else _.insertInline(html);
     if (N.plugins) N.plugins.hydrateBlocks(root);
   };
 
@@ -666,7 +667,10 @@
 
   E.toggleInline = function (kind) {
     if (readOnly) return;
+    const r = rangeInEditor();
+    if (kind === 'bold' && r && _.isBoldLine(blockOf(r.commonAncestorContainer))) return;
     exec(INLINE_STATE[kind]);
+    if (kind === 'bold') _.evenHeadings();
     updateScriptCaret();
   };
 
@@ -910,7 +914,7 @@
       E.toggleInline(key === '=' || key === '+' ? 'superscript' : 'subscript');
       return;
     }
-    if (mod && e.shiftKey && key === 'v') { plainPaste = true; return; }
+    if (mod && e.shiftKey && key === 'v') { _.pastePlainNext(); return; }
     // Typing over a selection of several lines: they go first, then the key does what it does.
     if ((e.key.length === 1 || e.key === 'Enter') && (!(mod || e.altKey) || e.getModifierState('AltGraph'))) _.deleteLines();
     if (N.isTab(e) && !mod && !e.altKey) {
@@ -927,11 +931,14 @@
       if (_.autoFormat() || linkifyBeforeCaret(' ')) e.preventDefault();
       return;
     }
-    if (e.key === 'Enter' && !mod && !e.shiftKey) {
+    if (e.key === 'Enter' && !mod) {
       beforeBreak();
-      if (_.exitEmptyListItem()) { e.preventDefault(); return; }
+      if (!e.shiftKey && _.exitEmptyListItem()) { e.preventDefault(); return; }
       linkifyBeforeCaret(null);
       history.commit();
+      const r = rangeInEditor();
+      const block = r && blockOf(r.startContainer);
+      if ((e.shiftKey || (block && block.tagName === 'TD')) && _.insertBreak()) { e.preventDefault(); showCaret(); }
     }
     if (e.key === 'Backspace' && !mod) {
       // Backspace at the very start of a checklist/list item first removes the list formatting.
@@ -986,137 +993,6 @@
     if (_.selectedImage()) _.updateImageFrame();
     updateScriptCaret();
     E.changed();
-  }
-
-  function onPaste(e) {
-    if (!root || !root.contains(e.target)) return;
-    e.preventDefault();
-    if (readOnly) return;
-    const dt = e.clipboardData;
-    const files = Array.from(dt.files || []);
-    const html = plainPaste ? '' : dt.getData('text/html');
-    const text = N.convert.stripJunk(dt.getData('text/plain') || '');
-    plainPaste = false;
-    const clean = html ? N.convert.sanitize(html) : '';
-    const probe = document.createElement('div');
-    probe.innerHTML = clean;
-    const htmlHasContent = !!(probe.textContent.trim() || probe.querySelector('table, img, .nt-file'));
-    // A bare image (screenshots, images copied from a browser) is stored as an attachment.
-    if (files.length && !(htmlHasContent && probe.textContent.trim())) { E.insertFiles(files); return; }
-    history.commit();
-    if (htmlHasContent) {
-      insertPastedHtml(clean);
-      _.hydrateAudio(root);
-      hydrateExtensions(root);
-      if (root.querySelector('img[src^="data:image/"]')) _.convertDataImages();
-    } else if (text) {
-      const t = text.trim();
-      const table = N.convert.tsvToTable(text);
-      if (/^(https?:\/\/|www\.)\S+$/i.test(t)) {
-        const href = /^www\./i.test(t) ? 'https://' + t : t;
-        exec('insertHTML', `<a href="${N.esc(href)}">${N.esc(t)}</a>&nbsp;`);
-      } else if (table) insertPastedHtml(table);
-      else if (text.includes('\n')) insertPastedHtml(N.convert.plainToHtml(text));
-      else exec('insertText', text);
-    }
-    E.changed();
-    history.commit();
-  }
-
-  const PASTE_BLOCK = /^(DIV|P|H1|H2|H3|PRE|UL|OL|TABLE|BLOCKQUOTE|HR)$/;
-  const isBlockNode = (n) => n.nodeType === 1 && PASTE_BLOCK.test(n.tagName);
-  const hasContent = (el) => !!(el.textContent.trim() || el.querySelector('img, table, .nt-file'));
-
-  // Insert sanitised HTML at the caret. Multi-line content is spliced in as real blocks: the current
-  // line is split at the caret, the first pasted line joins its start and the last joins its end.
-  function insertPastedHtml(html) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html;
-    // Wrap stray inline runs between blocks into divs.
-    let run = null;
-    for (const n of Array.from(tmp.childNodes)) {
-      if (isBlockNode(n)) { run = null; continue; }
-      if (n.nodeType === 3 && !n.nodeValue.trim() && !run) { n.remove(); continue; }
-      if (!run) { run = document.createElement('div'); n.before(run); }
-      run.appendChild(n);
-    }
-    const nodes = Array.from(tmp.childNodes);
-    if (!nodes.length) return;
-    ensureSelection();
-    let r = rangeInEditor();
-    if (!r.collapsed) { document.execCommand('delete', false, null); r = rangeInEditor(); }
-    const singleLine = nodes.length === 1 && nodes[0].tagName === 'DIV' && !nodes[0].querySelector('div, table, ul, ol');
-    if (singleLine) { exec('insertHTML', nodes[0].innerHTML); return; }
-    // Blocks can't go inside a list item, table cell or code block: paste below that whole block.
-    const container = closestIn(r.startContainer, 'td, li, pre');
-    if (container) {
-      let top = container;
-      while (top.parentNode !== root) top = top.parentNode;
-      const after = document.createElement('div');
-      after.innerHTML = '<br>';
-      top.after(after);
-      r = document.createRange();
-      r.setStart(after, 0);
-      r.collapse(true);
-      sel().removeAllRanges();
-      sel().addRange(r);
-    }
-    // The top-level block holding the caret (wrapping bare root text if needed).
-    let blk = r.startContainer;
-    if (blk === root) {
-      blk = root.childNodes[r.startOffset] || null;
-      if (!blk || !isBlockNode(blk)) { const d = document.createElement('div'); d.innerHTML = '<br>'; root.insertBefore(d, blk); blk = d; }
-      r = document.createRange(); r.setStart(blk, 0); r.collapse(true);
-    }
-    while (blk.parentNode !== root) blk = blk.parentNode;
-    if (!isBlockNode(blk)) blk = lineBlock(r.startContainer);
-    // Split the current line at the caret.
-    const tailRange = document.createRange();
-    tailRange.setStart(r.startContainer, r.startOffset);
-    tailRange.setEnd(blk, blk.childNodes.length);
-    const tail = blk.cloneNode(false);
-    tail.appendChild(tailRange.extractContents());
-    const headEmpty = !hasContent(blk);
-    const tailEmpty = !hasContent(tail);
-    blk.querySelectorAll('br').forEach((br) => { if (!br.nextSibling && hasContent(blk)) br.remove(); });
-
-    const mergeable = (n) => n && /^(DIV|P)$/.test(n.tagName) && !n.querySelector('div, table, ul, ol');
-    let removeHead = false;
-    if (mergeable(nodes[0])) {
-      // First pasted line continues the current one (an empty title line becomes the pasted title).
-      const first = nodes.shift();
-      if (headEmpty) blk.replaceChildren();
-      while (first.firstChild) blk.appendChild(first.firstChild);
-    } else if (headEmpty) removeHead = true;
-
-    let anchor = blk;
-    for (const n of nodes) { anchor.after(n); anchor = n; }
-
-    // Where the caret goes: the end of the last pasted line, before any text that followed the caret.
-    let caretHost = nodes.length ? anchor : blk;
-    while (caretHost && /^(UL|OL)$/.test(caretHost.tagName) && caretHost.lastElementChild) caretHost = caretHost.lastElementChild;
-    if (caretHost.tagName === 'TABLE') {
-      const line = tailEmpty ? document.createElement('div') : tail;
-      if (tailEmpty) line.innerHTML = '<br>';
-      caretHost.after(line);
-      if (removeHead) blk.remove();
-      placeCaret(line, 0);
-      return;
-    }
-    const marker = document.createElement('span');
-    caretHost.appendChild(marker);
-    if (!tailEmpty) {
-      if (mergeable(tail) || caretHost === blk || /^(DIV|P|LI|H1|H2|H3)$/.test(caretHost.tagName)) {
-        while (tail.firstChild) caretHost.appendChild(tail.firstChild);
-      } else anchor.after(tail);
-    }
-    if (removeHead) blk.remove();
-    const cr = document.createRange();
-    cr.setStartBefore(marker);
-    cr.collapse(true);
-    marker.remove();
-    sel().removeAllRanges();
-    sel().addRange(cr);
   }
 
   function onMouseDown(e) {
@@ -1265,13 +1141,13 @@
   Object.assign(_, {
     history: () => history, BLOCK_RE, rangeInEditor, closestIn, blockOf, placeCaret, placeCaretAtEnd,
     placeCaretAtStart, ensureSelection, exec, sel, lineBlock, saveSelectionRelative, restoreSelectionRelative,
-    inlineOn, useRange, showCaret,
+    inlineOn, useRange, showCaret, hydrateExtensions,
   });
 
   E.internals = {
     root: () => root, isReadOnly: () => readOnly, history: () => history, BLOCK_RE,
     rangeInEditor, closestIn, blockOf, placeCaret, placeCaretAtStart, sel, ensureSelection,
-    useRange,
+    useRange, tableOp: (op, td) => _.tableOp(op, td),
   };
 
   // ------------------------------------------------------------------ init
@@ -1281,7 +1157,7 @@
     scroller.addEventListener('keydown', onKeyDown);
     scroller.addEventListener('beforeinput', onBeforeInput);
     scroller.addEventListener('input', onInput);
-    scroller.addEventListener('paste', onPaste);
+    scroller.addEventListener('paste', _.onPaste);
     scroller.addEventListener('mousedown', onMouseDown);
     document.addEventListener('mousedown', () => { justReplaced = null; }, true);  // a click anywhere is another action
     scroller.addEventListener('click', onClick);

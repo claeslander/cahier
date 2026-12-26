@@ -95,4 +95,43 @@
     if (last) await A.selectNote(last.id);
     N.ui.toast(`Imported ${files.length} ${files.length === 1 ? 'note' : 'notes'}`);
   };
+
+  // A note as a web page of its own.
+  N.convert.toHtmlDocument = function (title, bodyHtml) {
+    // The editor's player needs its scripts; an exported page gets the browser's own.
+    const tmp = document.createElement('div');
+    tmp.innerHTML = bodyHtml;
+    // Formulas as the Math plugin exports them (MathML, which browsers show on their own); without it,
+    // as their TeX.
+    for (const m of tmp.querySelectorAll('.nt-math')) {
+      const display = m.getAttribute('data-display') === 'true';
+      const out = document.createElement(display ? 'div' : 'span');
+      const tex = m.getAttribute('data-tex') || '';
+      if (N.convert.formulaToExport) out.innerHTML = N.convert.formulaToExport(tex, display);  // html-safe: KaTeX's MathML
+      else out.textContent = tex;
+      m.replaceWith(out);
+    }
+    for (const a of tmp.querySelectorAll('a.nt-audio')) {
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.setAttribute('src', a.getAttribute('href'));
+      a.replaceWith(audio);
+    }
+    bodyHtml = tmp.innerHTML;
+    return `<!doctype html>
+<html><head><meta charset="utf-8"><title>${N.esc(title || 'Note')}</title>
+<style>
+:root { --mono-font: ui-monospace, "SF Mono", "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+body { font: 15px/1.45 -apple-system, "SF Pro Text", Inter, Cantarell, "Noto Sans", sans-serif; color: #1d1d1f; max-width: 760px; margin: 40px auto; padding: 0 24px; }
+h1 { font-size: 28px; } h2 { font-size: 21px; } h3 { font-size: 17px; } h1 b, h2 b, h3 b { font-weight: inherit; }
+pre { font-family: var(--mono-font); font-size: 13px; white-space: pre-wrap; }
+blockquote { border-left: 3px solid #d0d0d5; margin: 0; padding-left: 12px; }
+hr { border: 0; height: 1px; margin: 14px 0; background: #d0d0d5; }
+ul.dashed { list-style: none; padding-left: 22px; } ul.dashed > li::before { content: "–"; margin-left: -16px; width: 16px; display: inline-block; }
+ul.checklist { list-style: none; padding-left: 4px; } ul.checklist > li::before { content: "○"; margin-right: 8px; color: #999; }
+ul.checklist > li[data-checked="true"]::before { content: "●"; color: #e5a900; }
+table { border-collapse: collapse; } td { border: 1px solid #ddd; padding: 6px 10px; vertical-align: top; }
+img { max-width: 100%; border-radius: 6px; } a { color: #b8860b; }
+</style></head><body>${bodyHtml}</body></html>`;
+  };
 })(window.N = window.N || {});

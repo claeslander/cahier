@@ -25,7 +25,7 @@ export default [
   },
   {
     files: ['tests/page/**/*.js'],
-    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.browser, N: 'readonly', test: 'readonly', assert: 'readonly', eq: 'readonly', wait: 'readonly', until: 'readonly' } },
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.browser, N: 'readonly', test: 'readonly', assert: 'readonly', eq: 'readonly', wait: 'readonly', until: 'readonly', M: 'readonly' } },
     rules: common,
   },
 ];

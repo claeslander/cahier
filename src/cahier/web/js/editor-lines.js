@@ -244,6 +244,98 @@
     return true;
   }
 
+  // Bold, a link and so on that has nothing in it any more.
+  function prune(el) {
+    for (const n of N.$$('b, strong, i, em, u, s, strike, sup, sub, a, span', el).reverse()) {
+      if (!n.textContent && !n.className && !n.querySelector('img, br, input, canvas') && !n.closest('[contenteditable="false"]')) n.remove();
+    }
+  }
+
+  const deleteSelection = () => {
+    if (_.deleteLines()) return;
+    const r = _.rangeInEditor();
+    if (r && !r.collapsed) { _.beforeDelete(); document.execCommand('delete'); _.afterDelete(); }
+  };
+
+  // A line break in a line, as an element: WebKit puts a newline character in the text, which is only a space to
+  // whatever the text is copied to. Monostyled text keeps newlines, but HTML drops one at its very start.
+  function insertBreak() {
+    deleteSelection();
+    const r = _.rangeInEditor();
+    const block = r && _.blockOf(r.startContainer);
+    if (!block) return false;
+    if (block.tagName === 'PRE') {
+      _.exec('insertLineBreak');
+      const first = block.firstChild;
+      if (first && first.nodeType === 3 && first.nodeValue[0] === '\n') {
+        const at = _.rangeInEditor();
+        const offset = at.startContainer === first ? at.startOffset - 1 : 0;
+        first.deleteData(0, 1);
+        first.before(document.createElement('br'));
+        if (first.length) _.placeCaret(first, Math.max(0, offset)); else _.placeCaret(block, 1);
+      }
+      return true;
+    }
+    const br = document.createElement('br');
+    r.insertNode(br);
+    const rest = document.createRange();
+    rest.setStartAfter(br);
+    rest.setEnd(block, block.childNodes.length);
+    const after = rest.cloneContents();
+    if (!after.textContent && !after.querySelector('br, img, table, ul, ol')) br.after(document.createElement('br'));
+    _.placeCaret(br.parentNode, Array.prototype.indexOf.call(br.parentNode.childNodes, br) + 1);
+    E.changed();
+    return true;
+  }
+
+  // Sanitized HTML without lines of its own, at the caret. By hand, because WebKit's insertHTML wraps the text
+  // around it in spans that hold on to how it looked.
+  function insertInline(html) {
+    _.ensureSelection();
+    deleteSelection();
+    let r = _.rangeInEditor();
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    if (_.closestIn(r.startContainer, 'pre')) { _.exec('insertText', tmp.textContent); return; }
+    const block = _.lineBlock(r.startContainer === E.root() ? r.startContainer.childNodes[r.startOffset] || r.startContainer.lastChild : r.startContainer);
+    if (!block || !tmp.firstChild) return;
+    if (isEmpty(block) && !_.closestIn(r.startContainer, '[contenteditable="false"]')) {
+      block.replaceChildren();
+      r = document.createRange();
+      r.setStart(block, 0);
+    }
+    const link = tmp.querySelector('a') && _.closestIn(r.startContainer, 'a');
+    if (link) {  // a link goes next to another, not in it
+      const tail = document.createRange();
+      tail.setStart(r.startContainer, r.startOffset);
+      tail.setEndAfter(link);
+      const rest = tail.extractContents();
+      link.after(rest);
+      r = document.createRange();
+      r.setStartAfter(link);
+    }
+    let last = tmp.lastChild;
+    const nodes = document.createDocumentFragment();
+    nodes.append(...tmp.childNodes);
+    r.insertNode(nodes);
+    prune(block);
+    while (last.lastChild && last.nodeType === 1 && last.isContentEditable && !last.matches('a, .nt-file')) last = last.lastChild;
+    if (last.nodeType === 3) _.placeCaret(last, last.length);
+    else _.placeCaret(last.parentNode, Array.prototype.indexOf.call(last.parentNode.childNodes, last) + 1);
+    E.changed();
+  }
+
+  // Headings are bold as they are: taking bold off part of one would only make it look like another kind.
+  const isBoldLine = (line) => !!line && line !== E.root() && Number(getComputedStyle(line).fontWeight) >= 600;
+  function evenHeadings() {
+    keepSelection(() => {
+      for (const n of N.$$('span[style*="font-weight"]', E.root()).filter((s) => isBoldLine(_.blockOf(s)))) {
+        n.style.removeProperty('font-weight');
+        if (!n.getAttribute('style')) n.replaceWith(...n.childNodes);
+      }
+    });
+  }
+
   // What WebKit still deletes itself (in cells): the look it wraps moved text in goes.
   let styled = null;
   const spans = () => N.$$('span[style]', E.root());
@@ -255,7 +347,10 @@
     for (const span of spans()) if (!styled.has(span)) span.replaceWith(...span.childNodes);
     styled = null;
     if (caret && caret[0].isConnected && caret[0].nodeType === 3) _.placeCaret(...caret);
+    // Deleting a divider can leave the empty line before it without anything to stand on.
+    const bare = N.$$('div:empty, li:empty, blockquote:empty', E.root()).find((el) => !el.closest('[contenteditable="false"]'));
+    if (bare && !bare.className) { bare.innerHTML = '<br>'; _.placeCaret(bare, 0); }
   }
 
-  Object.assign(_, { joinLines, joinLists, styleLines, quoteLines, listLines, deleteLines, selectedLines, keepSelection, beforeDelete, afterDelete });
+  Object.assign(_, { insertBreak, insertInline, deleteSelection, evenHeadings, isBoldLine, prune, joinLines, joinLists, styleLines, quoteLines, listLines, deleteLines, selectedLines, keepSelection, beforeDelete, afterDelete });
 })(window.N);

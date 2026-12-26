@@ -1,5 +1,15 @@
 # News
 
+## 0.3.8 (unreleased)
+
+- Pasting is steadier: lists from Google Docs keep their items, several lines pasted in a quote or a toggle stay in
+  it, and pasted text no longer changes the look of the text around it.
+- Shift+Enter, and Enter in a table cell, make a line break that stays one when you copy the text. A line break at the
+  start of monostyled text is no longer lost when the note is opened again.
+- Bold leaves a heading as it is, instead of making it lighter than other headings; also in exported notes.
+- What is open on top of a locked note (a formula, a link, a sketch) is blurred with it when you leave the window.
+- Markdown export and import keep nested lists nested, and the lines of a quote or toggle on lines of their own.
+
 ## 0.3.7 (2026-12-25)
 
 - Productivity has smart tables (/smart): each column has a type, chosen from the icon before its name. Boxes to

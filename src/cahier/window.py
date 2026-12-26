@@ -493,10 +493,13 @@ class NotesWindow(Gtk.ApplicationWindow):
             return
         test = env("TEST")
         if test:
-            # Page tests (tests/page/run.py): the harness, then the test file, then run them.
-            here = os.path.join(PACKAGE_DIR, "..", "..", "tests", "page", "harness.js")
-            with open(here, encoding="utf-8") as fh, open(test, encoding="utf-8") as tf:
-                script = fh.read() + "\n" + tf.read() + "\nwindow.__runTests();"
+            # Page tests (tests/page/run.py): the harness and what matrix tests share, then the test file, then run them.
+            here = os.path.join(PACKAGE_DIR, "..", "..", "tests", "page")
+            script = ""
+            for path in (os.path.join(here, "harness.js"), os.path.join(here, "matrix.js"), test):
+                with open(path, encoding="utf-8") as fh:
+                    script += fh.read() + "\n"
+            script += "window.__runTests();"
             GLib.timeout_add(300, lambda: (self.eval_js(script), False)[1])
             return
         snapshot = env("SNAPSHOT")
