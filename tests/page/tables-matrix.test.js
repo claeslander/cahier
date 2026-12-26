@@ -75,3 +75,25 @@ for (const [what, put] of Object.entries(PUT)) {
     }
   });
 }
+
+M.matrix('deleting, cutting or typing over the text of cells keeps the table', async (report) => {
+  const EDITS = { Backspace: '', Delete: '', cut: '', Q: 'Q' };
+  for (const [rows, cols] of SHAPES) {
+    for (const [edit, typed] of Object.entries(EDITS)) {
+      for (let from = 0; from < rows * cols; from++) {
+        for (let to = from; to < rows * cols; to++) {
+          const table = openTable(rows, cols, AROUND['between lines'], 0, 0);
+          for (const td of N.$$('td', table)) td.innerHTML = 'one <b>two</b>';
+          E.internals.history().stack[0].html = E.root().innerHTML;
+          const all = N.$$('td', table);
+          M.select(all[from], 0, all[to], 7);
+          const wrong = M.edit(M.KEYS[edit], ({ text, at }) => ({ text: text.slice(0, at[0]) + typed + text.slice(at[1]), also: () => {
+            const now = E.root().querySelector('table');
+            return now && String(size(now)) === String([rows, cols]) ? '' : 'the table changed shape';
+          } }));
+          await report(`${edit}, ${rows}x${cols}, cells ${from}-${to}`, wrong);
+        }
+      }
+    }
+  }
+});

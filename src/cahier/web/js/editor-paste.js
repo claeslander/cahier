@@ -44,6 +44,44 @@
   const isBlockNode = (n) => n.nodeType === 1 && PASTE_BLOCK.test(n.tagName);
   const hasContent = (el) => !!(el.textContent.trim() || el.querySelector('img, table, .nt-file'));
 
+  // Lists and plain lines pasted in a list become items of it: the first joins the text before the caret, the last
+  // gets the text after it.
+  function pasteItems(nodes, r) {
+    const li = _.closestIn(r.startContainer, 'li');
+    const isText = (n) => /^(DIV|P)$/.test(n.tagName) && !n.className && !n.querySelector('div, table, ul, ol');
+    if (!li || !nodes.every((n) => /^(UL|OL)$/.test(n.tagName) || isText(n))) return false;
+    const items = nodes.flatMap((n) => {
+      if (/^(UL|OL)$/.test(n.tagName)) return Array.from(n.children);
+      const item = document.createElement('li');
+      item.append(...n.childNodes);
+      return [item];
+    });
+    if (items[0].tagName !== 'LI') return false;
+    const rest = document.createRange();
+    rest.setStart(r.startContainer, r.startOffset);
+    rest.setEnd(li, li.childNodes.length);
+    const tail = document.createElement('li');
+    tail.append(rest.extractContents());
+    _.prune(li);
+    _.prune(tail);
+    const [first, ...others] = items;
+    if (!hasContent(li)) {
+      li.replaceChildren();
+      if (first.dataset.checked) li.dataset.checked = first.dataset.checked;
+    }
+    li.append(...first.childNodes);
+    li.after(...others);
+    let end = others.length ? others[others.length - 1] : li;
+    while (end.tagName !== 'LI') end = end.lastElementChild;
+    if (end.lastChild && end.lastChild.nodeName === 'BR' && (end.childNodes.length > 1 || hasContent(tail))) end.lastChild.remove();
+    const before = end.lastChild;
+    if (hasContent(tail)) end.append(...tail.childNodes);
+    if (!end.firstChild) end.innerHTML = '<br>';
+    if (before && before.nodeType === 3) _.placeCaret(before, before.length);
+    else _.placeCaret(end, before && before.nodeName !== 'BR' ? Array.prototype.indexOf.call(end.childNodes, before) + 1 : 0);
+    return true;
+  }
+
   // Insert sanitised HTML at the caret. Multi-line content is spliced in as real blocks: the current
   // line is split at the caret, the first pasted line joins its start and the last joins its end.
   function insertPastedHtml(html) {
@@ -64,7 +102,8 @@
     if (!r.collapsed) { _.deleteSelection(); r = _.rangeInEditor(); }
     const singleLine = nodes.length === 1 && nodes[0].tagName === 'DIV' && !nodes[0].querySelector('div, table, ul, ol');
     if (singleLine) { _.insertInline(nodes[0].innerHTML); return; }
-    // Blocks can't go inside a list item, table cell or code block: paste below that whole block.
+    if (pasteItems(nodes, r)) return;
+    // Blocks can't go inside a table cell or code block, nor headings and tables in a list: paste below that whole block.
     const container = _.closestIn(r.startContainer, 'td, li, pre');
     if (container) {
       let top = container;

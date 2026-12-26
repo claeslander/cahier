@@ -73,6 +73,16 @@ class LockingTest(unittest.TestCase):
         self.api.lockNote(note_id, {"title": "Bank", "body": body})
         self.assertEqual(len(self.files()), 2)  # the plain one (still used) and the encrypted copy
 
+    def test_a_line_never_takes_the_place_of_the_title(self):
+        nid = self.note("<h1>Bank</h1><div>SECRETPIN</div>")
+        self.assertEqual(self.api.lockNote(nid, {"body": "<h1>Bank</h1>", "title": "Bank", "ownTitle": "heading"})["title"], "Bank")
+        for own in ("", "line"):
+            meta = self.api.saveNote(nid, {"body": "<div>SECRETPIN</div>", "title": "SECRETPIN", "ownTitle": own})
+            self.assertEqual(meta["title"], "Bank")
+        self.assertEqual(self.api.saveNote(nid, {"body": "<h1>Card</h1>", "title": "Card", "ownTitle": "heading"})["title"], "Card")
+        other = self.note("<h1><br></h1><div>SECRETPIN</div>", title="SECRETPIN")
+        self.assertEqual(self.api.lockNote(other, {"body": "", "title": "SECRETPIN", "ownTitle": ""})["title"], "")
+
     def test_attachments_added_to_a_locked_note_are_encrypted(self):
         note_id = self.note("<div>x</div>")
         self.api.lockNote(note_id, {"title": "Bank", "body": "<div>x</div>"})

@@ -9,7 +9,11 @@
 - Bold leaves a heading as it is, instead of making it lighter than other headings; also in exported notes.
 - What is open on top of a locked note (a formula, a link, a sketch) is blurred with it when you leave the window.
 - Enter right after typing a slash command runs that command, not the one that was first in the menu before it.
-- Markdown export and import keep nested lists nested, and the lines of a quote or toggle on lines of their own.
+- Markdown export and import keep nested lists nested, and the lines of a quote or toggle on lines of their own. Text
+  that looks like Markdown (---, *word*, 1.) comes back as the text it was, and so do bold and italic that touch.
+- Emptying or deleting the title of a locked note no longer makes its next line the title in the list.
+- List items pasted in a list become items of that list, instead of a list below it.
+- Deleting all the text in a table, or a selection over several cells, empties the cells and keeps the table.
 
 ## 0.3.7 (2026-12-25)
 

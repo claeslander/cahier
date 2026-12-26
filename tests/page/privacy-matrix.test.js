@@ -150,6 +150,16 @@ test('leaving a locked note for the list or the sidebar hides it, and another no
   await N.app.selectNote(id(), { force: true });
 });
 
+test('without its title a locked note keeps the old one: the next line does not become it', async () => {
+  for (const html of [`<h1><br></h1><div>${SECRET}</div>`, `<div>${SECRET}</div>`, `<ul><li>${SECRET}</li></ul>`, `<h2>${SECRET}</h2><h1>x</h1>`, `<div><br></div><div>${SECRET}</div>`]) {
+    E.mount(N.app.currentNote(), html);
+    E.focus();
+    E.changed();
+    await E.flush();
+    eq(N.state.notes.get(E.noteId()).title, 'First note', html.replace(SECRET, '...'));
+  }
+});
+
 test('a locked note is found by no search, and its text is in no list', async () => {
   mounted();
   E.changed();

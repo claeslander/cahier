@@ -452,10 +452,14 @@
   // --------------------------------------------------------- markdown -> html
 
   function inlineMd(s) {
-    // Formulas first, kept out of the way of the other rules (a_1 is no italic).
+    // Formulas, addresses and characters after a backslash first, kept out of the way of the other rules (a_1 is no
+    // italic).
     const maths = [];
-    s = s.replace(/\$\$([^$]+)\$\$|\$([^\s$](?:[^$]*[^\s$])?)\$(?!\d)/g, (m, block, inl) => {
-      maths.push(C.formulaHtml((block || inl).trim(), !!block));
+    s = s.replace(/^(\s*)\\\|/, '$1|');  // a line that starts with a pipe, and is no table
+    s = s.replace(/`[^`]+`|\$\$([^$]+)\$\$|\$([^\s$](?:[^$]*[^\s$])?)\$(?!\d)|\\([\\`*_~[\]$<>#+\-.)])|(?<![\w([])(https?:\/\/[^\s<]*[^\s<.,;:!?)\]'"*_~\\|])/g, (m, block, inl, escaped, url) => {
+      if (m[0] === '`') return m;
+      if (url) maths.push(`<a href="${N.esc(url)}">${N.esc(url)}</a>`);
+      else maths.push(escaped ? N.esc(escaped) : C.formulaHtml((block || inl).trim(), !!block));
       return `\u0000${maths.length - 1}\u0000`;
     });
     s = N.esc(s);
@@ -467,7 +471,7 @@
     s = s.replace(/(^|\W)_([^_\s][^_]*)_(?=\W|$)/g, '$1<i>$2</i>');
     s = s.replace(/~~([^~]+)~~/g, '<s>$1</s>');
     s = s.replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
-    s = s.replace(/&lt;(sup|sub)&gt;(.*?)&lt;\/\1&gt;/g, '<$1>$2</$1>');
+    for (let i = 0; i < 2; i++) s = s.replace(/&lt;(sup|sub|b|i)&gt;(.*?)&lt;\/\1&gt;/g, '<$1>$2</$1>');  // one in another too
     if (!/<a /.test(s)) s = linkifyEscaped(s);
     // eslint-disable-next-line no-control-regex -- NUL characters mark where a formula goes (above)
     return s.replace(/\u0000(\d+)\u0000/g, (m, i) => maths[+i]);
@@ -535,9 +539,11 @@
       }
       if (/^\s*\|.*\|\s*$/.test(line)) {
         const rows = [];
+        let headed = false;
         while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
           const cells = splitCells(lines[i].trim().slice(1, -1));
-          if (!cells.every((c) => /^:?-{2,}:?$/.test(c))) rows.push(cells);
+          if (rows.length !== 1 || headed || !cells.every((c) => /^:?-{2,}:?$/.test(c))) rows.push(cells);
+          else headed = true;  // only the line under the first row; a row of dashes further on is text
           i++;
         }
         out.push('<table class="nt-table"><tbody>' + rows.map((r) =>
@@ -575,8 +581,31 @@
     return blocks.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   };
 
+  // Text that would read back as something else gets backslashes; other text stays as it was typed.
+  function escapeMd(text, node) {
+    if (!/[\\`*_~[\]$<]/.test(text)) return text;
+    const probe = document.createElement('div');
+    probe.innerHTML = inlineMd(text);
+    const inEmphasis = node.parentElement && node.parentElement.closest('b, strong, i, em, s, strike, del, a');
+    if (probe.textContent === text && !probe.querySelector('.nt-math, img') && !(inEmphasis && /[*_~[\]]/.test(text))) return text;
+    return text.replace(/[\\`*_~[\]$<]/g, '\\$&');
+  }
+
+  // A line of text that starts like a heading, a list, a quote, a table or a divider.
+  const escapeLine = (line) => line.replace(/^(\s*)(?=(?:[-*+]|#{1,6})(?:\s|$)|>|\||(?:-{3,}|\*{3,}|_{3,})\s*$)/, '$1\\')
+    .replace(/^(\s*\d+)(?=[.)](?:\s|$))/, '$1\\');
+
+  // Asterisks that touch others can't be told apart: then the look is written as a tag.
+  const EMPHASIS = 'b, strong, i, em';
+  function touches(node) {
+    const inner = node.querySelector(EMPHASIS);
+    if (inner && inner.textContent !== node.textContent) return true;
+    return [node.previousSibling, node.nextSibling].some((n) => n && n.nodeType === 1 && (n.matches(EMPHASIS) || n.querySelector(EMPHASIS)));
+  }
+  const emphasis = (node, text, mark, tag) => (text.trim() && touches(node) ? `<${tag}>${text}</${tag}>` : wrap(text, mark));
+
   function inline(node) {
-    if (node.nodeType === 3) return node.nodeValue.replace(/\u00a0/g, ' ');
+    if (node.nodeType === 3) return escapeMd(node.nodeValue.replace(/\u00a0/g, ' '), node);
     if (node.nodeType !== 1) return '';
     const inner = () => Array.from(node.childNodes).map(inline).join('');
     if (node.classList.contains('nt-math')) {
@@ -584,18 +613,20 @@
       return node.getAttribute('data-display') === 'true' ? `$$${tex}$$` : `$${tex}$`;
     }
     switch (node.tagName) {
-      case 'B': case 'STRONG': return wrap(inner(), '**');
-      case 'I': case 'EM': return wrap(inner(), '*');
+      case 'B': case 'STRONG': return emphasis(node, inner(), '**', 'b');
+      case 'I': case 'EM': return emphasis(node, inner(), '*', 'i');
       case 'S': case 'STRIKE': case 'DEL': return wrap(inner(), '~~');
       case 'U': return `<u>${inner()}</u>`;
       case 'SUP': return `<sup>${inner()}</sup>`;
       case 'SUB': return `<sub>${inner()}</sub>`;
       case 'A': if (C.noteIdOf(node) != null) return `[[${node.textContent}]]`;
+        if (/^https?:/.test(node.textContent) && node.textContent === node.getAttribute('href')) return node.textContent;
         return node.classList.contains('nt-file')
         ? `[${node.querySelector('.nt-file-name')?.textContent || node.getAttribute('title') || 'Attachment'}](${node.getAttribute('href')})`
         : `[${inner()}](${node.getAttribute('href')})`;
       case 'IMG': return `![](${node.getAttribute('src')})`;
       case 'BR': return '\n';
+      case 'DIV': case 'LI': case 'H1': case 'H2': case 'H3': case 'PRE': case 'BLOCKQUOTE': return `${inner()}\n`;  // lines in a table cell
       default: return inner();
     }
   }
@@ -617,22 +648,24 @@
   }
 
   // A table cell on one line, its backslashes and pipes escaped so they read back as text (splitCells).
-  const cellMd = (s) => s.replace(/\n/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').trim();
+  const cellMd = (s) => s.trim().replace(/\n+/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').trim();
 
   function blockMd(node, depth) {
-    if (node.nodeType === 3) return node.nodeValue.trim() ? node.nodeValue : '';
+    if (node.nodeType === 3) return node.nodeValue.trim() ? escapeLine(escapeMd(node.nodeValue, node)) : '';
     if (node.nodeType !== 1) return '';
     const text = () => Array.from(node.childNodes).map(inline).join('');
     // Lines in a quote or a toggle: each on its own.
     const lines = () => {
       const out = [];
+      const texts = new Set();
       let run = null;
       for (const n of node.childNodes) {
         if (n.nodeType === 1 && n.matches(LINES)) { out.push(blockMd(n, depth).trim()); run = null; continue; }
         if (run === null) { run = out.length; out.push(''); }
         out[run] += inline(n);
+        texts.add(run);
       }
-      return out.join('\n');
+      return out.map((t, i) => (texts.has(i) ? t.split('\n').map(escapeLine).join('\n') : t)).join('\n');
     };
     // A plugin block exports its fallback, as a paragraph of its own (never the plugin's view).
     if (node.classList.contains('nt-block')) {

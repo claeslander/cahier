@@ -49,7 +49,7 @@ def make_data(folder):
         st.close()
 
 
-SECRET = "GEHEIMWOORD"  # what the privacy tests write in locked notes only
+MARKER = "GEHEIMWOORD"  # what the privacy tests write in locked notes only
 
 
 def leaks(folder, output):
@@ -59,10 +59,10 @@ def leaks(folder, output):
         for name in names:
             with open(os.path.join(base, name), "rb") as fh:
                 content = fh.read()
-            if any(SECRET.encode(coding) in content for coding in ("utf-8", "utf-16-le")):
+            if any(MARKER.encode(coding) in content for coding in ("utf-8", "utf-16-le")):
                 found.append(os.path.relpath(os.path.join(base, name), folder))
     lines = [l for l in output.splitlines() if "TESTRESULT " not in l and " BAD [" not in l]
-    return found + (["the app's output"] if any(SECRET in l for l in lines) else [])
+    return found + (["the app's output"] if any(MARKER in l for l in lines) else [])
 
 
 def run_file(path, verbose=False):

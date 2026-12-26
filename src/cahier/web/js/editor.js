@@ -443,9 +443,12 @@
     const tags = new Set();
     for (const m of text.matchAll(/(?<![\p{L}\p{N}#&/])#([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu)) tags.add(m[1].toLowerCase());
     const img = el.querySelector('img.nt-img');
+    const top = el.firstElementChild;
+    const heading = top && top.textContent.trim();
     return {
       body: el.innerHTML,
       title: (lines[0] || '').slice(0, 200),
+      ownTitle: heading ? (top.tagName === 'H1' ? 'heading' : 'line') : '',  // what the title is taken from (api/locking.py)
       snippet: lines.slice(1).join(' ').slice(0, 240),
       plain: text.slice(0, 200000),
       tags: Array.from(tags),

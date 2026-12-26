@@ -298,3 +298,21 @@ test('the text under a wide table stays where it is while you type', async () =>
   }
   eq(tops.size, 1, 'the heading jumped: ' + [...tops]);
 });
+
+test('list items and lines pasted in a list become items of it, at the caret', async () => {
+  const paste = (html, at, clip) => {
+    const ed = M.open(html);
+    const li = ed.querySelectorAll('li')[1];
+    M.caret(li, at);
+    M.paste(clip);
+    document.execCommand('insertText', false, '|');
+    return ed.innerHTML.replace('<h1>First</h1>', '');
+  };
+  const list = '<ul><li>one</li><li>two</li><li>three</li></ul>';
+  const items = '<ol><li>A</li><li>B</li></ol>';
+  eq(paste(list, 3, items), '<ul><li>one</li><li>twoA</li><li>B|</li><li>three</li></ul>');
+  eq(paste(list, 0, items), '<ul><li>one</li><li>A</li><li>B|two</li><li>three</li></ul>');
+  eq(paste(list, 1, '<p>A</p><p>B</p>'), '<ul><li>one</li><li>tA</li><li>B|wo</li><li>three</li></ul>');
+  eq(paste(list.replace('two', '<br>'), 0, items), '<ul><li>one</li><li>A</li><li>B|</li><li>three</li></ul>');
+  eq(paste(list, 3, '<h2>Head</h2><p>B</p>'), `${list}<h2>Head</h2><div>B|</div>`, 'a heading goes below the list');
+});

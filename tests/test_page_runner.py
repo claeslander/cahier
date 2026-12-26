@@ -12,13 +12,13 @@ spec.loader.exec_module(page_run)
 
 
 class Leaks(unittest.TestCase):
-    def test_finds_the_secret_in_files_and_output(self):
+    def test_finds_the_word_in_files_and_output(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(page_run.leaks(folder, "nothing here"), [])
             for name, coding in (("a.db", "utf-8"), ("b.db", "utf-16-le")):
                 with open(os.path.join(folder, name), "wb") as fh:
-                    fh.write(b"\0\1" + page_run.SECRET.encode(coding) + b"\0")
-            self.assertEqual(sorted(page_run.leaks(folder, f"[web] {page_run.SECRET}")), ["a.db", "b.db", "the app's output"])
+                    fh.write(b"\0\1" + page_run.MARKER.encode(coding) + b"\0")
+            self.assertEqual(sorted(page_run.leaks(folder, f"[web] {page_run.MARKER}")), ["a.db", "b.db", "the app's output"])
 
 
 if __name__ == "__main__":

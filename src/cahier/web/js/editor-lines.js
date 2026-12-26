@@ -211,11 +211,34 @@
     return true;
   }
 
+  // A selection that starts and ends in cells of one table empties what it covers; the cells stay. WebKit takes a
+  // table away when all its text goes.
+  function deleteInCells(r) {
+    const [from, to] = [r.startContainer, r.endContainer].map((n) => _.closestIn(n, 'td'));
+    if (!from || !to || from.closest('table') !== to.closest('table')) return false;
+    if (from === to && r.toString() !== from.textContent) return false;
+    _.history().commit();
+    const ends = [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
+    for (const td of N.$$('td', from.closest('table')).filter((c) => r.intersectsNode(c))) {
+      const part = document.createRange();
+      part.selectNodeContents(td);
+      if (td === from) part.setStart(ends[0], ends[1]);
+      if (td === to) part.setEnd(ends[2], ends[3]);
+      part.deleteContents();
+      prune(td);
+      if (isEmpty(td)) td.innerHTML = '<br>';
+    }
+    if (isEmpty(from)) _.placeCaret(from, 0); else _.placeCaret(ends[0], ends[1]);
+    E.changed();
+    return true;
+  }
+
   // Deletes a selection that ends in another line than it starts in: the rest of the last line joins the first.
   // False when WebKit can do it (within one line), or has to (a table cell).
   function deleteLines() {
     const r = _.rangeInEditor();
     if (!r || r.collapsed) return false;
+    if (deleteInCells(r)) return true;
     const lines = selectedLines(r);
     const [first, last] = [lines[0], lines[lines.length - 1]];
     if (lines.length < 2 || first.closest('td') || last.closest('td') || !first.contains(r.startContainer) || !last.contains(r.endContainer)) return false;

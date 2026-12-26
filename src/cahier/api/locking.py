@@ -123,7 +123,9 @@ class LockingApi:
             sealed, plain = self._seal_attachments(v["body"])
             self.store.set_version_body(v["id"], crypto.encrypt(self.keys, sealed), locked=True)
             originals += [p for p in plain if p not in originals]
-        meta = self.store.set_locked(note_id, crypto.encrypt(self.keys, body), data.get("title", ""))
+        # Of a note without a title of its own, the title is a line of its text: that stays private.
+        title = data.get("title", "") if data.get("ownTitle", "line") else ""
+        meta = self.store.set_locked(note_id, crypto.encrypt(self.keys, body), title)
         self._discard_plain(originals)
         return meta
 
@@ -132,6 +134,10 @@ class LockingApi:
         the answer says which ones, so the page shows the encrypted copies from then on."""
         text = data.get("body", "")
         body, originals = self._seal_attachments(text)
+        # The title is kept unencrypted, for the list. When it was emptied or deleted, the note keeps the one it had:
+        # the next line, which was private until then, must not take its place.
+        if data.get("ownTitle", "heading") != "heading":
+            data = dict(data, title=self.store.note_row(note_id)["title"])
         meta = self.store.save_note(note_id, data, crypto.encrypt(self.keys, body))
         self._discard_plain(originals)
         sealed = {m.group(2): self._sealed[m.group(2)] for m in ATTACHMENT_REF.finditer(text) if m.group(2) in self._sealed}

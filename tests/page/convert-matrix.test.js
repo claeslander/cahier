@@ -27,17 +27,14 @@ M.matrix('copying keeps every kind of line as it is', (report) => everyNote(repo
   return once === twice ? '' : `twice is not once\n      ${once}\n   => ${twice}`;
 }));
 
-// Not the texts that are Markdown themselves: they are exported as they were typed. Nor bold and italic that
-// touch: their asterisks run together.
-const MARKDOWN = /[*_#`~\\[]|^(1\.|[-+]) |^&gt;|^---$|</;
 M.matrix('Markdown and back keeps the text of every kind of line, each on its own line', (report) => everyNote(report, (html, name, kind) => {
-  if (kind === 'nested look' || MARKDOWN.test(ODD[kind].replace(/<\/?[bia]\b[^>]*>|<br>/g, ''))) return '';
   const md = C.toMarkdown(parse(html));
   const back = C.markdownToHtml(md);
   const [want, got] = [parse(html), parse(back)].map((el) => letters(el.textContent));
   if (want !== got) return `the text is "${got}", not "${want}"\n      ${html}\n   => ${JSON.stringify(md)} => ${back}`;
   const words = ['First', 'above', 'below', 'deep', ...(kind === 'plain' ? ['one two'] : [])];
   const joined = md.split('\n').find((l) => l[0] !== '|' && words.filter((w) => l.includes(w)).length > 1);
+  if (/above(one two|below)|one twobelow/.test(md)) return `lines run together in a cell\n   => ${JSON.stringify(md)}`;
   if (joined) return `lines run together: ${joined}\n      ${html}\n   => ${JSON.stringify(md)}`;
   const same = (t) => t.replace(/ +/g, ' ');
   const again = C.toMarkdown(parse(C.sanitize(back)));
