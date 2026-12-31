@@ -132,6 +132,8 @@ Then open **Cahier** from your app grid, or run `cahier`.
 | Undo / redo (notes) | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | List / gallery view | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> |
 | Switch place (with iCloud Notes) | <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, or <kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>Ctrl</kbd>+<kbd>→</kbd> |
+| Show or hide the folders | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> |
+| Fold or unfold all headings | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> |
 | Quit | <kbd>Ctrl</kbd>+<kbd>Q</kbd> |
 
 The full list, the plugins' shortcuts included, is under ⋯ → *Keyboard Shortcuts*.

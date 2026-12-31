@@ -82,3 +82,19 @@ test('Enter at the end of a folded heading opens it, with the new line right und
   eq(heading(ed, 'Packing').nextElementSibling.outerHTML, '<div><br></div>');
   eq(shown(ed).length, 8);
 });
+
+test('Ctrl+Alt+E folds all headings but the title, and opens them again', async () => {
+  const ed = await startWith(SECTIONS);
+  caretIn(ed.querySelector('h3 + div'));
+  const press = () => ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+  press();
+  eq(shown(ed), ['First note', 'Packing', 'Route']);
+  assert(heading(ed, 'Clothes').classList.contains('nt-folded'), 'a subheading stays open');
+  const at = getSelection().anchorNode;
+  eq((at.nodeType === 1 ? at : at.parentNode).textContent, 'Packing', 'the caret went to the wrong heading');
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));  // past selectionchange
+  eq(shown(ed), ['First note', 'Packing', 'Route'], 'the caret opened a fold');
+  press();
+  eq(shown(ed).length, 7);
+  eq(ed.querySelectorAll('.nt-folded').length, 0);
+});

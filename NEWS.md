@@ -14,6 +14,12 @@
 - Emptying or deleting the title of a locked note no longer makes its next line the title in the list.
 - List items pasted in a list become items of that list, instead of a list below it.
 - Deleting all the text in a table, or a selection over several cells, empties the cells and keeps the table.
+- Deleting a ticked checklist item no longer ticks the item below it. Deleting the last of
+  an item's text takes the item along, a new item left without text goes when you leave it, and an empty one can't be
+  ticked.
+- The folders can be hidden, with the button above the list, Ctrl+Alt+S or the ⋯ menu. The list then names the folder
+  it shows, and the switch between iCloud and Local moves above it.
+- Ctrl+Alt+E folds all headings of a note, and opens them again.
 
 ## 0.3.7 (2026-12-25)
 

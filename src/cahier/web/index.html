@@ -27,6 +27,8 @@
 
   <section id="list-pane">
     <div class="toolbar list-toolbar">
+      <div class="traffic traffic-inline" data-traffic></div>
+      <button class="tb-btn" data-action="toggleSidebar" title="Show or Hide Folders (Ctrl+Alt+S)" aria-label="Show or Hide Folders" data-icon="sidebar"></button>
       <div class="segmented" role="group">
         <button class="seg-btn" data-action="viewList" title="View as List (Ctrl+1)" data-icon="list"></button>
         <button class="seg-btn" data-action="viewGallery" title="View as Gallery (Ctrl+2)" data-icon="gallery"></button>
@@ -34,6 +36,7 @@
       <div class="tb-spacer"></div>
       <button class="tb-btn" data-action="deleteNote" title="Delete (Ctrl+Backspace)" data-icon="trash"></button>
     </div>
+    <div class="list-places"><div class="mode-switch" role="group" aria-label="Places"></div></div>
     <div id="list-header" class="list-header"></div>
     <div id="note-list" class="note-list" tabindex="0" role="listbox" aria-label="Notes"></div>
   </section>

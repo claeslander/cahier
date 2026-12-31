@@ -61,6 +61,145 @@ test('two levels in and out again, the caret staying where it was', async () => 
   eq(getSelection().anchorNode.textContent, 'three', 'the caret moved away');
 });
 
+const TICKED = '<ul class="checklist"><li data-checked="true">done</li><li>open</li><li>last</li></ul>';
+
+function select(from, to, toOffset) {
+  const r = document.createRange();
+  r.setStart(from, 0);
+  r.setEnd(to, toOffset);
+  getSelection().removeAllRanges();
+  getSelection().addRange(r);
+}
+
+async function pressKey(key) {
+  const handled = new Promise((resolve) => document.addEventListener('keydown', () => setTimeout(resolve), { capture: true, once: true }));
+  await N.call('testKey', key, false);
+  await handled;
+}
+
+for (const key of ['BackSpace', 'Delete']) {
+  test(`${key} on a whole ticked item (as a triple click selects it) leaves the item below unticked`, async () => {
+    const ed = await startWith(TICKED);
+    select(item(ed, 'done').firstChild, item(ed, 'open'), 0);
+    await pressKey(key);
+    eq(ed.querySelector('ul').outerHTML, '<ul class="checklist"><li>open</li><li>last</li></ul>');
+  });
+}
+
+test('an emptied ticked item joined with the one below takes the tick of that one', async () => {
+  const lines = '<ul class="checklist"><li data-checked="true"><br></li><li>open</li></ul>';
+  let ed = await startWith(lines);
+  caretIn(ed.querySelector('li'), true);
+  await pressKey('Delete');
+  eq(ed.querySelector('ul').outerHTML, '<ul class="checklist"><li>open</li></ul>', 'Delete in the empty one');
+  ed = await startWith(lines);
+  caretIn(item(ed, 'open'), true);
+  await pressKey('BackSpace');
+  eq(ed.querySelector('ul').outerHTML, '<ul class="checklist"><li>open</li></ul>', 'Backspace in the one below');
+  ed = await startWith('<ul class="checklist"><li><br></li><li data-checked="true">done</li></ul>');
+  caretIn(ed.querySelector('li'), true);
+  await pressKey('Delete');
+  eq(ed.querySelector('ul').outerHTML, '<ul class="checklist"><li data-checked="true">done</li></ul>', 'a tick stays with its text');
+});
+
+const boxes = (ed) => Array.from(ed.querySelectorAll('ul.checklist > li')).map((li) => li.textContent);
+
+test('a checklist item left without text goes when the caret leaves it, and undo brings it back', async () => {
+  const ed = await startWith(TICKED + '<div>after</div>');
+  caretIn(item(ed, 'last'));
+  await pressKey('Return');
+  eq(boxes(ed), ['done', 'open', 'last', ''], 'no new item to type in');
+  caretIn(ed.querySelector('ul + div'));
+  await until(() => boxes(ed).length === 3, 'the empty item to go');
+  eq(getSelection().anchorNode.textContent, 'after', 'the caret moved');
+  N.editor.undo();
+  eq(boxes(ed), ['done', 'open', 'last', '']);
+});
+
+test('deleting the last character of a checklist item takes the item along, without an empty line', async () => {
+  const caret = () => {  // the item it is in, and how much of its text is before it
+    const r = getSelection().getRangeAt(0);
+    const li = (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement).closest('li');
+    const before = document.createRange();
+    before.setStart(li, 0);
+    before.setEnd(r.startContainer, r.startOffset);
+    return [li.textContent, before.toString().length];
+  };
+  for (const key of ['BackSpace', 'Delete']) {
+    for (const [lines, left, at] of [[['one', 'x', 'two'], ['one', 'two'], ['one', 3]], [['x', 'two'], ['two'], ['two', 0]], [['one', 'x'], ['one'], ['one', 3]]]) {
+      const html = (texts) => `<ul class="checklist">${texts.map((t) => `<li${t === 'x' ? ' data-checked="true"' : ''}>${t}</li>`).join('')}</ul>`;
+      const ed = await startWith(html(lines) + '<div>after</div>');
+      caretIn(item(ed, 'x'), key === 'Delete');
+      await pressKey(key);
+      await until(() => !item(ed, 'x'), 'the character to go');
+      eq(ed.innerHTML, `<h1>First note</h1>${html(left)}<div>after</div>`, `${key} in ${lines}`);
+      eq(caret(), at, `the caret after ${key} in ${lines}`);
+      N.editor.undo();
+      eq(ed.querySelector('ul').outerHTML, html(lines), 'undo');
+    }
+  }
+});
+
+test('the only item of a checklist leaves a plain line; a nested one goes to the item above it', async () => {
+  let ed = await startWith('<ul class="checklist"><li>x</li></ul>');
+  caretIn(item(ed, 'x'));
+  await pressKey('BackSpace');
+  await until(() => !item(ed, 'x'), 'the character to go');
+  eq(ed.innerHTML, '<h1>First note</h1><div><br></div>');
+  ed = await startWith('<ul class="checklist"><li>one</li><ul class="checklist"><li>x</li></ul><li>two</li></ul>');
+  caretIn(item(ed, 'x'));
+  await pressKey('BackSpace');
+  await until(() => !item(ed, 'x'), 'the nested character to go');
+  eq(ed.innerHTML, '<h1>First note</h1><ul class="checklist"><li>one</li><li>two</li></ul>');
+  eq(getSelection().anchorNode.textContent, 'one');
+});
+
+test('so does deleting a selection over whole items, but typing over one keeps the box', async () => {
+  let ed = await startWith(TICKED);
+  select(item(ed, 'done').firstChild, item(ed, 'open').firstChild, 4);
+  await pressKey('Delete');
+  eq(ed.innerHTML, '<h1>First note</h1><ul class="checklist"><li>last</li></ul>');
+  ed = await startWith(TICKED);
+  select(item(ed, 'done').firstChild, item(ed, 'open').firstChild, 4);
+  await pressKey('a');
+  await until(() => ed.textContent.includes('a'), 'the letter');
+  eq(boxes(ed), ['a', 'last']);
+});
+
+test('a new item left empty goes with the note', async () => {
+  const ed = await startWith(TICKED);
+  caretIn(item(ed, 'last'));
+  await pressKey('Return');
+  N.editor.dropEmptyItem();  // what leaving the note does first
+  eq(boxes(ed), ['done', 'open', 'last']);
+});
+
+test('an empty item can not be ticked, and one that was not edited stays', async () => {
+  const ed = await startWith('<ul class="checklist"><li><br></li></ul><div>after</div>');
+  caretIn(ed.querySelector('li'), true);
+  N.editor.toggleCheckedAtCaret();
+  caretIn(ed.querySelector('ul + div'));
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));  // past selectionchange
+  eq(ed.querySelector('ul').outerHTML, '<ul class="checklist"><li><br></li></ul>');
+});
+
+test('Enter at the start of an item makes room above it, which stays while you go there', async () => {
+  const ed = await startWith('<ul class="checklist"><li>one</li><li>two</li></ul>');
+  caretIn(item(ed, 'two'), true);
+  await pressKey('Return');
+  eq(boxes(ed), ['one', '', 'two']);
+  caretIn(ed.querySelectorAll('li')[1], true);
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));  // past selectionchange
+  eq(boxes(ed), ['one', '', 'two']);
+});
+
+test('a ticked item that keeps some of its text keeps its tick', async () => {
+  const ed = await startWith(TICKED);
+  caretIn(item(ed, 'done'));
+  await pressKey('Delete');
+  eq(ed.querySelector('ul').outerHTML, '<ul class="checklist"><li data-checked="true">doneopen</li><li>last</li></ul>');
+});
+
 test('Shift+Tab on a top-level item makes it a plain line', async () => {
   const ed = await startWith('<ul class="bullet"><li>one</li><li>two</li></ul>');
   caretIn(item(ed, 'two'));

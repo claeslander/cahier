@@ -139,9 +139,60 @@
     return true;
   }
 
-  function toggleChecked(li) {
+  // A box without text is only there to type in. The empty checklist item an edit leaves the caret in goes when
+  // the caret does; those a template or an older note came with stay until they are edited.
+  let emptyItem = null;
+  let pointerDown = false;
+
+  function watchEmptyItem() {
+    const r = _.rangeInEditor();
+    const li = r && r.collapsed && _.closestIn(r.startContainer, 'ul.checklist > li');
+    emptyItem = li && _.isEmpty(li) ? li : null;
+    if (emptyItem) emptyItem.removeAttribute('data-checked');  // the tick was of the text that went
+  }
+
+  E.dropEmptyItem = function () {
+    const li = emptyItem;
+    emptyItem = null;
+    if (!li || E.isReadOnly() || !E.root().contains(li) || !_.isEmpty(li)) return;
     _.history().commit();
+    _.removeLine(li);
+    E.changed();
+    _.history().commit();
+  };
+
+  // Deleting the last of a checklist item's text takes the item along: the caret goes to the end of the item above,
+  // or to the one below the first. The only item of a list leaves a plain line to type on.
+  function dropEmptied() {
+    const r = _.rangeInEditor();
+    const li = r && r.collapsed && _.closestIn(r.startContainer, 'ul.checklist > li');
+    if (!li || !_.isEmpty(li)) return;
+    let list = li.parentElement;
+    while (isList(list.parentElement) || list.parentElement.tagName === 'LI') list = list.parentElement;
+    const items = _.allLines().filter((line) => list.contains(line));
+    const at = items.indexOf(li);
+    if (items.length < 2 || at < 0) unList([li]);
+    else {
+      _.removeLine(li);
+      if (at) _.placeCaretAtEnd(items[at - 1]); else _.placeCaretAtStart(items[1]);
+      _.showCaret();
+    }
+    E.changed();
+  }
+
+  function caretMoved() {
+    const r = _.rangeInEditor();  // null in a menu, a dialog or the search field: the caret comes back
+    if (emptyItem && !pointerDown && r && !r.intersectsNode(emptyItem)) E.dropEmptyItem();
+  }
+  document.addEventListener('selectionchange', caretMoved);
+  // Lines don't move under the pointer while it is selecting.
+  document.addEventListener('mousedown', () => { pointerDown = true; }, true);
+  for (const ev of ['mouseup', 'dragend']) document.addEventListener(ev, () => { pointerDown = false; setTimeout(caretMoved); }, true);
+
+  function toggleChecked(li) {
     const checked = li.getAttribute('data-checked') === 'true';
+    if (!checked && _.isEmpty(li)) return;  // nothing to tick off
+    _.history().commit();
     if (checked) li.removeAttribute('data-checked');
     else li.setAttribute('data-checked', 'true');
     if (!checked && N.state.settings.sortChecked) li.parentElement.appendChild(li);
@@ -283,5 +334,5 @@
     return true;
   }
 
-  Object.assign(_, { kindOf, unList, makeList, changeKind, leaveEmptyItem, exitEmptyListItem, toggleChecked, autoFormat });
+  Object.assign(_, { kindOf, unList, makeList, changeKind, leaveEmptyItem, exitEmptyListItem, watchEmptyItem, dropEmptied, toggleChecked, autoFormat });
 })(window.N);

@@ -44,3 +44,37 @@ test('with only Local, an empty sidebar toolbar row shrinks so the folders start
     document.body.classList.remove('single-part');
   }
 });
+
+test('with the folders hidden, the list has the places switch and names its folder; a new folder brings them back', async () => {
+  const seen = (el) => el.offsetParent !== null;
+  const sidebar = document.getElementById('sidebar');
+  const button = document.querySelector('.list-toolbar [data-action="toggleSidebar"]');
+  const places = document.querySelector('.list-places .mode-switch');
+  assert(seen(sidebar) && !seen(places), 'the switch shows twice');
+  document.getElementById('sidebar-scroll').querySelector('.sb-row[data-folder]').click();
+  await until(() => N.state.scope.type === 'folder', 'the folder to open');
+  button.click();
+  assert(!seen(sidebar), 'the folders still show');
+  assert(N.state.settings.sidebarHidden, 'not remembered');
+  eq(Array.from(places.querySelectorAll('.mode-btn')).filter(seen).map((b) => b.textContent), ['iCloud', 'Local']);
+  assert(places.querySelector('.active').dataset.place === 'local', 'the place is not marked');
+  eq(document.querySelector('.list-header-title').textContent, N.state.folders.find((f) => f.id === N.state.scope.id).name);
+  const [pane, bar] = [document.getElementById('list-pane'), document.querySelector('.list-toolbar')];
+  assert(bar.scrollWidth <= pane.clientWidth, 'the buttons above the list do not fit');
+  await N.app.newFolder();
+  assert(seen(sidebar), 'nowhere to type the name of the new folder');
+});
+
+test('with only Local, hidden folders leave no places switch above the list', () => {
+  const { classList } = document.body;
+  if (!N.state.settings.sidebarHidden) N.app.toggleSidebar();
+  const row = document.querySelector('.list-places');
+  assert(row.offsetHeight > 0, 'no switch with two places');
+  classList.add('single-part');
+  try {
+    eq(row.offsetHeight, 0);
+  } finally {
+    classList.remove('single-part');
+    N.app.toggleSidebar();
+  }
+});

@@ -132,6 +132,7 @@
       '-',
       { label: 'View as List', checked: S.view === 'list', shortcut: 'Ctrl+1', action: () => _.setView('list') },
       { label: 'View as Gallery', checked: S.view === 'gallery', shortcut: 'Ctrl+2', action: () => _.setView('gallery') },
+      { label: 'Show Folders', checked: !S.settings.sidebarHidden, shortcut: 'Ctrl+Alt+S', action: () => A.toggleSidebar() },
       {
         label: 'Sort By', submenu: [
           { label: 'Date Edited', checked: sortBy === 'updated', action: () => setSort('updated') },

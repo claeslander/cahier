@@ -56,15 +56,15 @@
     return out;
   }
 
-  function setFolded(heading, folded) {
+  function setFolded(headings, folded) {
     const history = _.history();
     if (history) history.commit();
-    mark(heading, 'nt-folded', folded);
+    for (const heading of headings) mark(heading, 'nt-folded', folded);
     refresh(E.root());
-    // The caret never stays in a line that is out of sight: it goes to the end of the heading.
+    // The caret never stays in a line that is out of sight: it goes to the end of the heading that shows.
     const r = _.rangeInEditor();
     const line = r && lineOf(r.startContainer);
-    if (line && line.classList.contains('nt-fold-hidden')) _.placeCaretAtEnd(heading);
+    if (line && line.classList.contains('nt-fold-hidden')) _.placeCaretAtEnd(foldersOf(line).pop());
     E.changed();  // saved with the note; nothing happens in a note that can't be edited
     if (history) history.commit();
   }
@@ -72,8 +72,18 @@
   // Folds or unfolds a heading; true when it did.
   E.toggleFold = function (heading) {
     if (!heading || !level(heading) || heading.parentNode !== E.root()) return false;
-    setFolded(heading, !heading.classList.contains('nt-folded'));
+    setFolded([heading], !heading.classList.contains('nt-folded'));
     return true;
+  };
+
+  // Folds every heading, or opens them all when none is left to fold. The note's title stays open: folding it
+  // would hide the other headings too.
+  E.toggleAllFolds = function () {
+    const ed = E.root();
+    if (!ed) return;
+    const open = Array.from(ed.children).filter((el) => el !== ed.firstElementChild && el.matches(FOLDABLE) && !el.classList.contains('nt-folded'));
+    if (open.length) setFolded(open, true);
+    else setFolded(Array.from(ed.children).filter((el) => el.classList.contains('nt-folded')), false);
   };
 
   // The heading whose arrow is under the pointer: the arrow sits in the margin left of the heading.

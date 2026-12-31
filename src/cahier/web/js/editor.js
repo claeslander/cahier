@@ -287,6 +287,7 @@
   // Called after any edit (native or our own DOM surgery).
   E.changed = function () {
     if (!root || readOnly) return;
+    _.watchEmptyItem();
     history.touch();
     markDirty();
   };
@@ -881,7 +882,16 @@
     }
   }
 
+  // Backspace, Delete and cut, not the app's own deleting (a typed slash command, "[] "), which goes on in the line.
+  let deleting = false;
+  function deleteSelected() {
+    if (!_.deleteLines()) return false;
+    _.dropEmptied();
+    return true;
+  }
+
   function onKeyDown(e) {
+    deleting = e.key === 'Backspace' || e.key === 'Delete';
     if (!root || !(e.target === root || root.contains(e.target))) return;
     if (_.slashKey(e)) { e.stopPropagation(); return; }
     const mod = N.isMod(e);
@@ -953,9 +963,9 @@
         _.unList([li]);
         E.changed();
         history.commit();
-      } else if (!e.shiftKey && (_.deleteLines() || _.joinLines(true))) e.preventDefault();
+      } else if (!e.shiftKey && (deleteSelected() || _.joinLines(true))) e.preventDefault();
     }
-    if (e.key === 'Delete' && !mod && !e.shiftKey && (_.deleteLines() || _.joinLines(false))) e.preventDefault();
+    if (e.key === 'Delete' && !mod && !e.shiftKey && (deleteSelected() || _.joinLines(false))) e.preventDefault();
   }
 
   function atStartOf(el, r) {
@@ -970,14 +980,18 @@
     else if (e.inputType === 'historyRedo') { e.preventDefault(); E.redo(); }
     else if (history) {
       history.markCaret();
-      if (e.inputType === 'deleteByCut' && _.deleteLines()) e.preventDefault();
+      if (e.inputType === 'deleteByCut' && deleteSelected()) e.preventDefault();
       else if (/^delete/.test(e.inputType)) _.beforeDelete();
     }
   }
 
   function onInput(e) {
     if (!root || e.target !== root) return;
-    if (/^delete/.test(e.inputType)) _.afterDelete();
+    if (/^delete/.test(e.inputType)) {
+      _.afterDelete();
+      if (deleting || e.inputType === 'deleteByCut') _.dropEmptied();
+      deleting = false;
+    }
     if (e.inputType === 'insertText') joinScripts();
     if (e.inputType === 'insertText' && !readOnly && (dividerRule() || applyInputRules())) { E.changed(); return; }
     if (e.inputType === 'insertText' && extensions.some((x) => x.input && x.input(e))) { E.changed(); return; }

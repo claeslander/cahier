@@ -141,7 +141,7 @@
     let title = '';
     if (s.searchIds) title = 'Search Results';
     else if (s.scope.type === 'trash') title = 'Recently Deleted';
-    if (s.view === 'gallery') {
+    if (s.view === 'gallery' || s.settings.sidebarHidden) {  // no sidebar to tell which folder this is
       const sc = s.scope;
       title = s.searchIds ? 'Search Results' : sc.type === 'folder' ? folderName(sc.id) : sc.type === 'trash'
         ? 'Recently Deleted' : sc.type === 'tag' ? '#' + sc.tag : sc.type === 'alltags' ? 'All Tags'

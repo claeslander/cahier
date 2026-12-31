@@ -43,6 +43,14 @@
     joinLists(before, after);
   }
 
+  // An emptied checklist item that takes the text of another line takes its tick too, or the lack of one: the
+  // tick belongs to the text that went.
+  function takeTick(keep, from) {
+    if (keep.tagName !== 'LI') return;
+    if (from.getAttribute('data-checked') === 'true' && _.kindOf(keep.parentElement) === 'checklist') keep.setAttribute('data-checked', 'true');
+    else keep.removeAttribute('data-checked');
+  }
+
   // Returns false when there is nothing to join here, and WebKit does what it does.
   function joinLines(back) {
     const r = _.rangeInEditor();
@@ -64,7 +72,7 @@
       removeLine(keep);
       _.placeCaretAtStart(gone);
     } else {
-      if (isEmpty(keep)) keep.replaceChildren();
+      if (isEmpty(keep)) { takeTick(keep, gone); keep.replaceChildren(); }
       else if (keep.lastChild.nodeName === 'BR') keep.lastChild.remove();
       const last = keep.lastChild;
       const length = last && last.nodeType === 3 ? last.length : 0;
@@ -258,6 +266,7 @@
     const count = first.childNodes.length;
     const before = first.lastChild;
     const length = before && before.nodeType === 3 ? before.length : 0;
+    if (isEmpty(first)) takeTick(first, last);
     if (!isEmpty(last)) first.append(...last.childNodes);
     removeLine(last);
     if (!first.firstChild || (isEmpty(first) && !first.querySelector('br'))) first.innerHTML = '<br>';
@@ -375,5 +384,5 @@
     if (bare && !bare.className) { bare.innerHTML = '<br>'; _.placeCaret(bare, 0); }
   }
 
-  Object.assign(_, { insertBreak, insertInline, deleteSelection, evenHeadings, isBoldLine, prune, joinLines, joinLists, styleLines, quoteLines, listLines, deleteLines, selectedLines, keepSelection, beforeDelete, afterDelete });
+  Object.assign(_, { allLines, isEmpty, removeLine, insertBreak, insertInline, deleteSelection, evenHeadings, isBoldLine, prune, joinLines, joinLists, styleLines, quoteLines, listLines, deleteLines, selectedLines, keepSelection, beforeDelete, afterDelete });
 })(window.N);

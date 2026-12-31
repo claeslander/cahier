@@ -57,7 +57,7 @@
     const app = document.getElementById('app');
     app.style.setProperty('--sidebar-w', (S.settings.sidebarWidth || 220) + 'px');
     app.style.setProperty('--list-w', (S.settings.listWidth || 300) + 'px');
-    body.classList.toggle('sidebar-hidden', S.settings.sidebarVisible === false);
+    body.classList.toggle('sidebar-hidden', !!S.settings.sidebarHidden);
     const glass = sidebarGlass();
     body.classList.toggle('glass', glass > 0);
     body.classList.toggle('no-transparency', noTransparency());
@@ -295,6 +295,7 @@
   async function leaveCurrent() {
     const prevId = N.editor.noteId();
     if (prevId == null) return;
+    N.editor.dropEmptyItem();
     const prev = S.notes.get(prevId);
     const discard = prev && !prev.deletedAt && !prev.locked && !prev.readOnly && N.editor.isEmpty();
     if (discard) {
@@ -534,6 +535,7 @@
       A.setSetting('collapsedFolders', Array.from(set));
     }
     if (S.settings.accountCollapsed) A.setSetting('accountCollapsed', false);
+    if (S.settings.sidebarHidden) A.toggleSidebar();  // its name is typed there
     await A.setScope({ type: 'folder', id: f.id });
     N.sidebar.beginRename(f.id);
   };
@@ -601,6 +603,17 @@
   A.currentNote = () => currentNote();
 
   // ---------------------------------------------------------- view modes
+
+  // The folders at the left, shown or hidden. Hidden, the list names the folder it shows and has the places switch.
+  A.toggleSidebar = function () {
+    const hide = !S.settings.sidebarHidden;
+    const focused = document.getElementById('sidebar').contains(document.activeElement);
+    A.setSetting('sidebarHidden', hide);
+    applyLayout();
+    N.notelist.render();
+    N.notelist.updateSelection();
+    if (hide && focused) document.getElementById('note-list').focus({ preventScroll: true });
+  };
 
   function setView(view) {
     S.view = view;
@@ -731,6 +744,8 @@
     describe('text.plainPaste', 'Paste and match style', 'Ctrl+Shift+V');
     cmd('view.list', 'View as List', 'Ctrl+1', () => setView('list'), { shortcutTitle: 'List / gallery view', keyLabel: 'Ctrl+1 / Ctrl+2' });
     cmd('view.gallery', 'View as Gallery', 'Ctrl+2', () => setView('gallery'), { shortcutTitle: null });
+    cmd('view.sidebar', 'Show or Hide Folders', 'Ctrl+Alt+S', () => A.toggleSidebar(), { icon: 'sidebar', when: () => !body.classList.contains('place-view') });
+    cmd('view.foldAll', 'Fold or Unfold All Headings', 'Ctrl+Alt+E', () => N.editor.toggleAllFolds(), { when: () => N.editor.isMounted() });
     cmd('text.bigger', 'Bigger Text', ['Ctrl+=', 'Ctrl++'], () => setTextSize(1), { shortcutTitle: 'Bigger / smaller text', keyLabel: 'Ctrl+= / Ctrl+-' });
     cmd('text.smaller', 'Smaller Text', 'Ctrl+-', () => setTextSize(-1), { shortcutTitle: null });
     cmd('text.resetSize', 'Default Text Size', 'Ctrl+0', () => { A.setSetting('textSize', 15); applyTextSize(); }, { shortcutTitle: null });
@@ -764,6 +779,7 @@
     deleteSelected: () => A.deleteSelected(),
     localCopy: () => A.localCopy(),
     recoverNote: () => A.recoverNote(),
+    toggleSidebar: () => A.toggleSidebar(),
     viewList: () => setView('list'),
     viewGallery: () => setView('gallery'),
     galleryBack,
@@ -871,7 +887,6 @@
     S.systemTheme = data.systemTheme;
     S.lock = { configured: data.lockConfigured, unlocked: false, hint: data.lockHint };
     S.view = S.settings.view === 'gallery' ? 'gallery' : 'list';
-    S.settings.sidebarVisible = true;  // the sidebar can't be hidden any more
     N.onWindowActive(data.windowActive);
     body.classList.toggle('rounded', !!data.rounded);
     body.classList.toggle('maximized', !!data.maximized);

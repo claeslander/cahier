@@ -162,6 +162,13 @@ body.resizing, body.resizing * { cursor: col-resize !important; }
 .divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; cursor: col-resize; }
 
 .sidebar-hidden #sidebar, .sidebar-hidden [data-divider="sidebar"] { display: none; }
+/* With the sidebar hidden, the window buttons and the places switch move to the list. */
+.sidebar-hidden.wm-left #list-pane { min-width: 270px; }
+.list-places { display: none; flex: none; padding: 2px 14px 8px; }
+.sidebar-hidden .list-places { display: block; }
+.list-places .mode-switch { display: flex; }
+.list-places .mode-btn { flex: 1; }
+body.single-part .list-places { display: none; }
 .view-gallery #list-pane { flex: 1; width: auto; }
 .view-gallery [data-divider="list"], .view-gallery #editor-pane { display: none; }
 .view-gallery.gallery-open #list-pane { display: none; }
@@ -212,7 +219,7 @@ body.place-view #editor-pane { display: none !important; }
 
 .traffic { display: flex; gap: 8px; align-items: center; }
 .traffic-inline { display: none; margin-right: 12px; margin-left: 8px; }
-.sidebar-hidden.view-gallery.gallery-open .editor-toolbar .traffic-gallery { display: flex; }
+.sidebar-hidden .list-toolbar .traffic-inline:not(.empty), .sidebar-hidden.view-gallery.gallery-open .editor-toolbar .traffic-gallery:not(.empty) { display: flex; }
 .gallery-back { display: none; }
 .gallery-open .gallery-back { display: inline-flex; }
 .tl {
