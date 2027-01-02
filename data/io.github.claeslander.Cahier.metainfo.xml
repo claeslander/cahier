@@ -41,6 +41,24 @@
     <binary>cahier</binary>
   </provides>
   <releases>
+    <release version="0.3.8" date="2027-01-02">
+      <description>
+        <ul>
+          <li>Pasting is steadier: lists from Google Docs keep their items, several lines pasted in a quote or a toggle stay in it, and pasted text no longer changes the look of the text around it.</li>
+          <li>Shift+Enter, and Enter in a table cell, make a line break that stays one when you copy the text. A line break at the start of monostyled text is no longer lost when the note is opened again.</li>
+          <li>Bold leaves a heading as it is, instead of making it lighter than other headings; also in exported notes.</li>
+          <li>What is open on top of a locked note (a formula, a link, a sketch) is blurred with it when you leave the window.</li>
+          <li>Enter right after typing a slash command runs that command, not the one that was first in the menu before it.</li>
+          <li>Markdown export and import keep nested lists nested, and the lines of a quote or toggle on lines of their own. Text that looks like Markdown (---, *word*, 1.) comes back as the text it was, and so do bold and italic that touch.</li>
+          <li>Emptying or deleting the title of a locked note no longer makes its next line the title in the list.</li>
+          <li>List items pasted in a list become items of that list, instead of a list below it.</li>
+          <li>Deleting all the text in a table, or a selection over several cells, empties the cells and keeps the table.</li>
+          <li>Deleting a ticked checklist item no longer ticks the item below it. Deleting the last of an item&#x27;s text takes the item along, a new item left without text goes when you leave it, and an empty one can&#x27;t be ticked.</li>
+          <li>The folders can be hidden, with the button above the list, Ctrl+Alt+S or the ⋯ menu. The list then names the folder it shows, and the switch between iCloud and Local moves above it.</li>
+          <li>Ctrl+Alt+E folds all headings of a note, and opens them again.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.7" date="2026-12-25">
       <description>
         <ul>

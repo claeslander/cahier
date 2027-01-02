@@ -1,6 +1,6 @@
 # News
 
-## 0.3.8 (unreleased)
+## 0.3.8 (2027-01-02)
 
 - Pasting is steadier: lists from Google Docs keep their items, several lines pasted in a quote or a toggle stay in
   it, and pasted text no longer changes the look of the text around it.
